@@ -1,0 +1,22 @@
+*.cmd text eol=crlf
+# 这两份随例路点绑定了建模时 XML 的原始字节，在所有平台检出时保留其换行。
+examples/V1_B125/robot/robot.xml text eol=crlf
+examples/Arm500_R2/robot/robot.xml text eol=crlf
+# 二维和三维使用同一份可移植发送端，Windows 检出也须与附包锁的原始字节一致。
+studio/gamepad_exchange.py text eol=lf
+# 离线计算包以这三份文件的原始字节生成入口、说明和构建器指纹。
+tools/build_compute_portable.py text eol=lf
+tools/compute_console.py text eol=lf
+docs/只计算便携版.md text eol=lf
+*.stl binary
+*.step binary
+*.png binary
+*.zip binary
+*.avi binary
+*.mp4 binary
+*.uf2 binary
+*.hex binary
+# 实验快照使用文件原始字节计算指纹，保留被测工程自己的换行与编码。
+assets/experiments/**/source/** binary
+# 原始双端观测与配对表保留采集时的 BOM、换行和指纹。
+assets/comparison/dual-pad/** binary

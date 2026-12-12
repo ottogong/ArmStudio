@@ -1,0 +1,77 @@
+{
+  "name": "v2-recovery",
+  "fps": 15,
+  "frames": 290,
+  "seconds": 19.333333333333332,
+  "decoded": 290,
+  "content_minimum_frame_peak": 255,
+  "changing_frame_pairs": 23,
+  "size": [
+    1280,
+    720
+  ],
+  "codec": "H.264 / yuv420p / faststart",
+  "audio": false,
+  "chapters": [
+    {
+      "frame": 0,
+      "section": "V2   /   手柄窗口找回",
+      "caption": "浮动手柄窗可以单独最小化。这次用屏幕摇杆试一次。"
+    },
+    {
+      "frame": 37,
+      "section": "V2   /   点动",
+      "caption": "按住屏幕摇杆，J1 开始转动。"
+    },
+    {
+      "frame": 70,
+      "section": "V2   /   最小化浮窗",
+      "caption": "现在只最小化手柄浮窗，三维工作台仍然打开。"
+    },
+    {
+      "frame": 97,
+      "section": "V2   /   找回原面板",
+      "caption": "点主窗口工具栏的「手柄面板」，可以把它收回三维视图旁。"
+    },
+    {
+      "frame": 136,
+      "section": "V2   /   面板已找回",
+      "caption": "面板已经回来，点动保持关闭。松开使能、回中，再按启用。"
+    },
+    {
+      "frame": 180,
+      "section": "V2   /   已就绪",
+      "caption": "看到「已就绪」后，再操作摇杆。"
+    },
+    {
+      "frame": 206,
+      "section": "V2   /   如还会卡住",
+      "caption": "在「工具 → 手柄窗口响应诊断」点开始记录，再重复操作。"
+    },
+    {
+      "frame": 241,
+      "section": "V2   /   留下本地记录",
+      "caption": "复现后点结束记录，可以把报告留给排查。"
+    }
+  ],
+  "poster_frame": 136,
+  "sha256": "78beb8c373953b483c228420fc45628249555785dc2a375b7341169f68c1e981",
+  "project": "V2_J1_J2",
+  "platform": "windows",
+  "capture": "Qt widget grabs, real simulation, manual cursor annotation; short holds and cuts",
+  "operation": {
+    "source": "屏幕摇杆与真实 Qt 工作台",
+    "windows_message": "WM_SYSCOMMAND/SC_MINIMIZE",
+    "controller_floating_minimized": true,
+    "main_stayed_visible": true,
+    "phase_while_minimized": "off",
+    "same_panel_docked": true,
+    "rearm_phase": "ready",
+    "hold_after_ms": 420,
+    "j1_target_while_active_deg": 35.142583681456,
+    "j1_held_target_deg": 31.74406547890693,
+    "diagnostic_created_and_finished": true,
+    "real_gamepad": false,
+    "real_robot": false
+  }
+}

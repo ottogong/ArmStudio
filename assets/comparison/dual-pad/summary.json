@@ -1,0 +1,114 @@
+{
+  "schema": "armstudio.pad-feedback/v1",
+  "receivers": {
+    "2d": {
+      "header": {
+        "event": "opened",
+        "schema": "armstudio.pad-feedback/v1",
+        "receiver": "block_sandbox",
+        "pid": 30228,
+        "mapping": {
+          "LX": {
+            "joint": "J1",
+            "rate": 60.0,
+            "inverse": false,
+            "limits": [
+              -45,
+              225
+            ]
+          },
+          "LY": {
+            "joint": "J2",
+            "rate": 60.0,
+            "inverse": false,
+            "limits": [
+              -135,
+              135
+            ]
+          }
+        },
+        "unit": "deg",
+        "model": "three-block kinematic",
+        "deadzone": 0.15
+      },
+      "samples": 244,
+      "distinct_frames": 117,
+      "dropped": 0,
+      "phases": [
+        "active",
+        "ready",
+        "waiting"
+      ],
+      "terminal_status": [],
+      "sim_s": 4.119999999999994,
+      "final_target_value_deg": [
+        24.900000000000002,
+        24.900000000000002,
+        0.0,
+        0.0
+      ],
+      "max_target_value_error_deg": 0.0
+    },
+    "3d": {
+      "header": {
+        "event": "opened",
+        "schema": "armstudio.pad-feedback/v1",
+        "receiver": "ArmStudio",
+        "pid": 29780,
+        "mapping": {
+          "LX": {
+            "joint": "J1",
+            "rate": 0.34,
+            "inverse": true,
+            "limits": [
+              -3.141592654,
+              3.141592654
+            ]
+          },
+          "LY": {
+            "joint": "J2",
+            "rate": 0.55,
+            "inverse": false,
+            "limits": [
+              -2.35619449,
+              2.35619449
+            ]
+          }
+        },
+        "unit": "rad",
+        "model": "MuJoCo position actuator",
+        "deadzone": 0.14
+      },
+      "samples": 217,
+      "distinct_frames": 115,
+      "dropped": 0,
+      "phases": [
+        "active",
+        "off",
+        "ready",
+        "waiting"
+      ],
+      "terminal_status": [
+        "已停用"
+      ],
+      "sim_s": 3.591999999999826,
+      "final_target_value_deg": [
+        -7.8166824489695115,
+        -7.8166824489695115,
+        0.0,
+        0.1764897191402777
+      ],
+      "max_target_value_error_deg": 1.0116999898397128
+    }
+  },
+  "common_frames": 115,
+  "only_2d": 2,
+  "only_3d": 0,
+  "conflicting_frames": 0,
+  "common_enabled_frames": 14,
+  "common_active_frames": 14,
+  "source_sessions": [
+    "0da3ad46c04d436992a800230d3b751a"
+  ],
+  "peak_same_frame_observation_skew_ms": 16.0
+}

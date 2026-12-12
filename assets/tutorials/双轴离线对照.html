@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>双轴构型与端面轨迹 · ArmStudio</title>
+<style>
+:root{color-scheme:light;--ink:#223344;--blue:#195994;--ochre:#875023;--brick:#a52922;--grid:#d4dce3}
+*{box-sizing:border-box}body{margin:0;background:#f2f3f4;color:var(--ink);font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:1160px;margin:auto;padding:22px 24px 28px}header{border-bottom:2px solid #34516c;margin-bottom:14px}h1{font-size:24px;margin:0}h2{font-size:17px;margin:0 0 6px}p{margin:5px 0 10px}.plots{display:grid;grid-template-columns:1fr 1fr;gap:12px}.card,.controls{background:white;border:1px solid #b9c3cc;padding:12px 14px;min-width:0}svg{display:block;width:100%;height:auto;overflow:visible;font:12px "Segoe UI","Microsoft YaHei",sans-serif}.heading,.tools,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.heading{justify-content:space-between;min-height:36px}.legend{margin:8px 0}.key{display:inline-flex;align-items:center;gap:6px}.sw{width:25px;border-top:3px solid var(--blue)}.alt{border-top:3px dashed var(--ochre)}.hit{color:var(--brick);font-weight:bold}label,button,select{font:inherit}button,select{border:1px solid #8998a5;border-radius:2px;background:#fafbfc;color:inherit;padding:3px 8px}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #1764a6;outline-offset:2px}.controls{margin-top:12px}.tools input{flex:1;min-width:125px;accent-color:var(--blue)}.tools output{min-width:98px;font-variant-numeric:tabular-nums}.tables{overflow-x:auto}table{margin-top:8px;border-collapse:collapse;width:100%;text-align:right;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid var(--grid);padding:5px 7px;white-space:nowrap}th:first-child,td:first-child,td:last-child{text-align:left}th{font-size:13px}.muted{color:#526271;font-size:13px}#gap{font-weight:600}ul{padding-left:20px;margin:5px 0}@media(max-width:720px){main{padding:12px}.plots{grid-template-columns:1fr}.card{padding:7px 10px}.tools{gap:5px}}@media print{.tools button,.tools input,select{display:none}.controls,.card{break-inside:avoid}}
+.jump{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin:8px 0 2px}.jump output{font-size:13px;overflow-wrap:anywhere}.jump button{max-width:100%;overflow-wrap:anywhere}.jump button:disabled{color:#66717a;border-color:#c7cdd2;background:#f3f4f5}.jump [hidden]{display:none}@media print{.jump button{display:none}}
+</style></head><body><main>
+<header><h1 id="title">双轴构型与端面轨迹</h1><p id="subtitle">拖动同一个游标，对照关节角和小臂端面的世界坐标。</p></header>
+<section class="plots"><article class="card"><div class="heading"><h2>关节构型</h2><span class="muted">度</span></div><svg id="angle" viewBox="0 0 460 276" role="img" aria-label="两轴关节角及当前游标"></svg></article>
+<article class="card"><div class="heading"><h2>端面世界轨迹</h2><label>投影 <select id="projection"><option>XY</option><option>XZ</option><option>YZ</option></select></label></div><svg id="world" viewBox="0 0 460 276" role="img" aria-label="世界坐标等比例投影及当前游标"></svg></article></section>
+<section class="controls"><div class="legend" id="legend"></div>
+<div class="tools"><label for="slider">路线进度</label><input id="slider" type="range" min="0" step="1" value="0" aria-label="同进度采样游标"><output id="position" for="slider"></output><button id="play" type="button">播放</button></div>
+<div class="jump" role="group" aria-labelledby="jump-label"><span id="jump-label"></span><button id="jump-prev" type="button"></button><button id="jump-next" type="button"></button><button id="jump-edge" type="button" hidden></button><output id="jump-note" aria-live="polite"></output></div>
+<div class="tables"><table><thead><tr id="columns"></tr></thead><tbody id="readout"></tbody></table></div><p id="gap"></p><ul id="notes" class="muted"></ul>
+<p class="muted" id="explanation">游标吸附到原始采样。进度表示这段路线的比例，播放速度仅用于浏览。红叉表示受阻采样，两点之间的碰撞状态未知。打开本文件不会连接机械臂或更改工程。</p></section>
+<noscript>双图需要浏览器启用 JavaScript。本页只使用文件内的采样和脚本，无网络请求。</noscript></main>
+<script type="application/json" id="payload">{"format":"armstudio.offline-path-plot/v1","names":["J1","J2"],"routes":[{"label":"关节直线","samples":[[0.0,-35.0,80.0,422.5223085833344,-145.29623560867682,120.0,false],[0.0125,-33.875,80.0,422.34851112334854,-137.00146923955344,120.0,false],[0.025,-32.75,80.0,422.0118902725531,-128.7117140514767,120.0,false],[0.0375,-31.625,80.0,421.51257580469417,-120.43016590287417,120.0,false],[0.05,-30.5,80.0,420.85076021500356,-112.16001748820345,120.0,false],[0.0625,-29.375,80.0,420.02669864598977,-103.90445710710813,120.0,false],[0.075,-28.25,80.0,419.040708789074,-95.66666743526672,120.0,false],[0.0875,-27.125,80.0,417.8931707621157,-87.4498242974113,120.0,false],[0.1,-26.0,80.0,416.5845269628685,-79.25709544298626,120.0,false],[0.1125,-24.875,80.0,415.1152818984278,-71.09163932492082,120.0,false],[0.125,-23.75,80.0,413.4860019907346,-62.956603881984904,120.00000000000001,false],[0.1375,-22.625,80.0,411.69731535820813,-54.85512532519907,120.0,false],[0.15,-21.5,80.0,409.74991157359455,-46.79032692876617,120.0,false],[0.1625,-20.375,80.0,407.64454139812307,-38.765317825987935,120.0,false],[0.175,-19.25,80.0,405.38201649207406,-30.783191810636794,120.0,false],[0.1875,-18.125,80.0,402.9632091018676,-22.847026144238473,120.0,false],[0.2,-17.0,80.0,400.3890517237973,-14.959880369728978,120.0,false],[0.2125,-15.874999999999998,80.0,397.66053674453326,-7.124795131943223,120.0,false],[0.225,-14.749999999999998,80.0,394.7787160585399,0.6552089946121054,120.0,false],[0.2375,-13.624999999999998,80.0,391.74470066254963,8.37713267024695,120.0,false],[0.25,-12.499999999999998,80.0,388.5596602272524,16.037998946390797,120.0,false],[0.2625,-11.374999999999998,80.0,385.22482264636636,23.634854413263184,120.0,false],[0.275,-10.249999999999995,80.0,381.74147356326046,31.16477033846851,120.0,false],[0.2875,-9.125000000000002,80.0,378.1109558753147,38.62484379607933,120.0,false],[0.3,-7.999999999999998,80.0,374.33466921620794,46.01219878576882,120.0,false],[0.3125,-6.874999999999998,80.0,370.41406941633215,53.32398734156349,120.0,false],[0.325,-5.749999999999998,80.0,366.35066794154204,60.55739062978896,120.0,false],[0.3375,-4.624999999999998,80.0,362.14603131045675,67.70962003578337,120.00000000000001,false],[0.35,-3.4999999999999987,80.0,357.8017804905364,74.77791823896222,119.99999999999999,false],[0.3625,-2.3749999999999987,80.0,353.31959027316867,81.7595602758163,120.0,false],[0.375,-1.2499999999999987,80.0,348.70118862800473,88.65185459043934,120.0,false],[0.3875,-0.12499999999999858,80.0,343.94835603679417,95.45214407217186,120.0,false],[0.4,1.0000000000000013,80.0,339.0629248069751,102.15780707996949,120.0,false],[0.4125,2.1250000000000013,80.0,334.04677836528504,108.76625845309451,120.0,false],[0.425,3.2500000000000013,80.0,328.90185053166397,115.27495050774486,120.0,false],[0.4375,4.375000000000002,80.0,323.63012477372996,121.68137401923495,120.0,false],[0.45,5.500000000000002,80.0,318.2336334421149,127.98305918934926,120.0,false],[0.4625,6.625000000000002,80.0,312.71445698695345,134.17757659849644,120.0,false],[0.475,7.750000000000002,80.0,307.07472315583186,140.26253814229761,120.0,false],[0.4875,8.875000000000002,80.0,301.316606173499,146.2355979522449,120.0,true],[0.5,10.000000000000002,80.0,295.4423259036624,152.09445330007915,120.0,true],[0.5125,11.124999999999995,80.0,289.45414699318815,157.8368454855353,120.0,true],[0.525,12.250000000000002,80.0,283.3543779990365,163.46056070711467,120.0,true],[0.5375,13.375000000000002,80.0,277.1453704982689,168.96343091554672,120.0,false],[0.55,14.500000000000007,80.0,270.829518181471,174.34333464961443,120.0,false],[0.5625,15.625000000000002,80.0,264.4092559299386,179.59819785401703,120.0,false],[0.575,16.749999999999996,80.0,257.88705887698484,184.7259946789584,120.0,false],[0.5875,17.875,80.0,251.2654414537294,189.72474826115027,120.0,false],[0.6,19.0,80.0,244.54695641973726,194.59253148593143,120.0,false],[0.6125,20.125000000000007,80.0,237.73419387888106,199.327467730206,120.0,false],[0.625,21.25,80.0,230.82978028080743,203.92773158591814,120.0,false],[0.6375,22.374999999999996,80.0,223.83637740838972,208.39154956378147,120.0,false],[0.65,23.5,80.0,216.7566813515609,212.71720077699302,120.0,false],[0.6625,24.624999999999996,80.0,209.5934214679188,216.9030176046673,120.00000000000001,false],[0.675,25.75,80.0,202.34935933050778,220.9473863347371,119.99999999999999,false],[0.6875,26.874999999999996,80.0,195.02728766317867,224.84874778606815,120.0,false],[0.7,28.0,80.0,187.63002926394122,228.60559790955568,120.0,false],[0.7125,29.125000000000007,80.0,180.1604359167215,232.21648836796186,120.0,false],[0.725,30.25,80.0,172.62138729194538,235.68002709427893,120.0,false],[0.7375,31.375000000000007,80.0,165.01578983636983,238.9948788283961,120.0,false],[0.75,32.5,80.0,157.34657565259326,242.1597656318688,120.0,false],[0.7625,33.62499999999999,80.0,149.61670136867352,245.17346738058805,120.0,false],[0.775,34.75,80.0,141.82914699829203,248.03482223516124,120.0,false],[0.7875,35.87499999999999,80.0,133.98691479190157,250.7427270888235,120.0,false],[0.8,37.0,80.0,126.09302807930109,253.29613799270646,120.0,false],[0.8125,38.12500000000001,80.0,118.15053010408562,255.69407055830024,120.0,false],[0.825,39.25,80.0,110.16248285041691,257.9356003369541,120.0,false],[0.8375,40.37500000000001,80.0,102.13196586257051,260.0198631762689,120.0,false],[0.85,41.5,80.0,94.06207505771341,261.9460555532444,120.0,false],[0.8625,42.62500000000001,80.0,85.95592153236795,263.71343488405216,120.0,false],[0.875,43.75,80.0,77.81663036302605,265.32131981031716,120.0,false],[0.8875,44.87499999999999,80.0,69.64733940137202,266.76909046179225,120.0,false],[0.9,46.0,80.0,61.4511980645808,268.05618869533214,120.0,false],[0.9125,47.12499999999999,80.0,53.23136612115878,269.1821183100666,120.0,false],[0.925,48.25,80.0,44.99101247279177,270.14644523869606,120.0,false],[0.9375,49.37499999999999,80.0,36.73331393267332,270.94879771483266,120.00000000000001,false],[0.95,50.5,80.0,28.461454000783203,271.58886641632375,120.0,false],[0.9625,51.62500000000001,80.0,20.178621636587263,272.0664045845002,120.0,false],[0.975,52.75,80.0,11.888010029632746,272.381228119308,120.0,false],[0.9875,53.87500000000001,80.0,3.59281536851333,272.53321565028153,120.0,false],[1.0,55.0,80.0,-4.703764391323056,272.52230858333445,120.0,false]],"reason":"","cancelled":false},{"label":"端面直线","samples":[[0.0,-35.0,80.0,422.5223085833344,-145.29623560867682,120.0,false],[0.0125,-34.994511217000465,81.7054382036187,417.1819826711513,-140.07350380627685,120.0,false],[0.025,-34.94618387173796,83.36059404143971,411.8416567589679,-134.85077200387653,120.0,false],[0.0375,-34.855507246701485,84.96741242225222,406.50133084678475,-129.62804020147635,120.0,false],[0.05,-34.72285808101407,86.52756858029795,401.1610049346015,-124.40530839907635,120.0,false],[0.0625,-34.54851846425763,88.04250098914915,395.82067902241835,-119.18257659667623,120.0,false],[0.075,-34.33269149317348,89.51343879245482,390.4803531102351,-113.9598447942761,120.0,false],[0.0875,-34.075515202334834,90.94142485367664,385.1400271980518,-108.73711299187589,120.0,false],[0.1,-33.77707516613141,92.32733528427461,379.79970128586854,-103.51438118947576,120.0,false],[0.1125,-33.43741608266695,93.67189612803017,374.4593753736854,-98.29164938707561,120.0,false],[0.125,-33.05655258274733,94.97569774158781,369.11904946150224,-93.06891758467545,119.99999999999999,false],[0.1375,-32.634479453585314,96.23920730607587,363.77872354931907,-87.84618578227536,120.0,false],[0.15,-32.17118142327935,97.46277982342251,358.4383976371357,-82.62345397987505,120.0,false],[0.1625,-31.666642615730552,98.6466678876245,353.09807172495255,-77.40072217747509,120.0,false],[0.175,-31.12085575441226,99.79103047130418,347.7577458127693,-72.17799037507486,120.0,false],[0.1875,-30.533831165830442,100.89594092808585,342.4174199005861,-66.95525857267477,120.0,false],[0.2,-29.905605608568525,101.96139437915906,337.0770939884028,-61.73252677027463,120.0,false],[0.2125,-29.236250930789982,102.9873146259812,331.7367680762197,-56.50979496787445,120.0,false],[0.225,-28.525882537531828,103.97356070895485,326.3964421640364,-51.28706316547441,120.0,false],[0.2375,-27.774667628852303,104.91993321297,321.0561162518532,-46.06433136307414,120.0,false],[0.25,-26.98283315087634,105.82618040405376,315.71579033967004,-40.84159956067404,120.0,false],[0.2625,-26.150673384168584,106.6920042663327,310.37546442748663,-35.618867758274,120.00000000000001,false],[0.275,-25.278557077960926,107.5170664945633,305.03513851530363,-30.396135955873703,120.0,false],[0.2875,-24.36693402500142,108.30099448422506,299.6948126031202,-25.173404153473605,120.0,false],[0.3,-23.416340960708773,109.0433873483198,294.354486690937,-19.95067235107345,120.0,false],[0.3125,-22.427406662511636,109.7438219774032,289.014160778754,-14.727940548673269,119.99999999999999,false],[0.325,-21.40085612135068,110.40185914691037,283.6738348665707,-9.505208746273224,120.0,false],[0.3375,-20.337513657931204,111.01704966353853,278.3335089543875,-4.282476943873043,120.0,false],[0.35,-19.238304861962394,111.58894053041688,272.99318304220424,0.940254858527001,120.0,false],[0.3625,-18.104257243700633,112.11708109920097,267.652857130021,6.162986660927156,120.0,false],[0.375,-16.936499503827495,112.60102916632337,262.3125312178378,11.385718463327365,120.0,false],[0.3875,-15.736259349989705,113.0403569607169,256.97220530565454,16.608450265727576,120.0,false],[0.4,-14.504859815864727,113.43465696173514,251.63187939347142,21.831182068127593,120.0,false],[0.4125,-13.243714070730944,113.78354747908324,246.29155348128816,27.05391387052769,120.0,false],[0.425,-11.954318743225372,114.08667792168136,240.95122756910493,32.27664567292784,120.0,false],[0.4375,-10.638245820973095,114.34373367981324,235.61090165692187,37.499377475328,120.0,false],[0.45,-9.297133226520033,114.5544405449044,230.2705757447386,42.72210927772821,120.0,false],[0.4625,-7.932674207770323,114.71856859396566,224.93024983255526,47.944841080128334,120.0,false],[0.475,-6.546605716113646,114.83593547115986,219.58992392037217,53.167572882528546,119.99999999999999,false],[0.4875,-5.140695975867474,114.90640900699825,214.24959800818883,58.39030468492854,120.0,false],[0.5,-3.716731472950629,114.92990912611103,208.90927209600574,63.6130364873288,120.0,false],[0.5125,-2.276503607538188,114.90640900699825,203.56894618382248,68.83576828972882,120.0,false],[0.525,-0.8217952638901431,114.83593547115986,198.22862027163927,74.05850009212911,120.0,false],[0.5375,0.6456324498677081,114.71856859396566,192.88829435945607,79.28123189452904,120.00000000000001,false],[0.55,2.124053048479246,114.5544405449044,187.54796844727278,84.50396369692928,120.0,false],[0.5625,3.6117868768304913,114.34373367981324,182.2076425350896,89.72669549932938,120.0,false],[0.575,5.107212476670882,114.08667792168136,176.86731662290634,94.9494273017295,120.0,false],[0.5875,6.608776942572471,113.78354747908323,171.52699071072323,100.17215910412978,120.0,false],[0.6,8.115005132175684,113.43465696173514,166.18666479853994,105.39489090652985,120.0,false],[0.6125,9.624507633649928,113.04035696071692,160.84633888635668,110.61762270892994,120.0,false],[0.625,11.135987432025427,112.60102916632339,155.5060129741736,115.84035451133005,120.0,false],[0.6375,12.648245253951721,112.11708109920096,150.16568706199038,121.06308631373031,120.0,false],[0.65,14.160183606024844,111.58894053041688,144.82536114980704,126.28581811613043,120.0,false],[0.6625,15.67080955389556,111.01704966353853,139.48503523762378,131.50854991853046,120.0,false],[0.675,17.17923631702678,110.40185914691037,134.14470932544074,136.73128172093072,120.00000000000001,false],[0.6875,18.684683776655284,109.74382197740319,128.80438341325737,141.95401352333087,120.0,false],[0.7,20.186478011994822,109.0433873483198,123.46405750107428,147.176745325731,120.0,false],[0.7125,21.684049992054646,108.30099448422507,118.12373158889095,152.39947712813114,120.0,false],[0.725,23.176933557947386,107.51706649456332,112.78340567670777,157.6222089305312,120.0,false],[0.7375,24.664762833728346,106.69200426633269,107.44307976452461,162.84494073293135,120.0,false],[0.75,26.14726920327965,105.82618040405374,102.1027538523413,168.06767253533158,120.0,false],[0.7625,27.624277987257674,104.91993321297001,96.76242794015805,173.29040433773173,120.0,false],[0.775,29.09570494841429,103.97356070895482,91.4221020279749,178.51313614013188,120.0,false],[0.7875,30.561552746439148,102.98731462598118,86.08177611579163,183.73586794253202,120.0,false],[0.8,32.02190745557849,101.96139437915906,80.74145020360851,188.95859974493206,120.0,false],[0.8125,33.47693525033653,100.89594092808584,75.40112429142529,194.18133154733232,120.0,false],[0.825,34.926879357181015,99.79103047130418,70.06079837924212,199.40406334973244,120.0,false],[0.8375,36.37205736392235,98.64666788762449,64.72047246705878,204.62679515213256,120.0,false],[0.85,37.812858973837926,97.46277982342252,59.38014655487578,209.84952695453262,120.0,false],[0.8625,39.24974428917937,96.23920730607587,54.03982064269228,215.0722587569329,120.0,false],[0.875,40.683242708940696,94.9756977415878,48.69949473050927,220.29499055933297,120.0,false],[0.8875,42.113952529242354,93.6718961280302,43.35916881832594,225.5177223617331,120.0,false],[0.9,43.54254134204876,92.32733528427461,38.018842906142716,230.74045416413318,120.0,false],[0.9125,44.969747340007395,90.94142485367662,32.67851699395952,235.96318596653344,120.0,false],[0.925,46.39638165302122,89.5134387924548,27.338191081776404,241.18591776893354,120.0,false],[0.9375,47.823331867161635,88.04250098914916,21.997865169593066,246.4086495713336,120.0,false],[0.95,49.25156691061925,86.52756858029791,16.657539257409788,251.6313813737338,120.0,false],[0.9625,50.682143537235994,84.96741242225221,11.317213345226673,256.8541131761339,120.0,false],[0.975,52.11621469949038,83.3605940414397,5.976887433043421,262.07684497853404,120.0,false],[0.9875,53.55504018488103,81.70543820361868,0.636561520860196,267.2995767809343,120.0,false],[1.0,55.0,80.0,-4.703764391323056,272.52230858333445,120.0,false]],"reason":"","cancelled":false}],"index":40}</script>
+<script>
+"use strict";
+const data=JSON.parse(document.querySelector("#payload").textContent),routes=data.routes,names=data.names;
+const el=id=>document.getElementById(id),slider=el("slider"),project=el("projection"),play=el("play");
+const base=routes.reduce((a,b)=>a.samples.length>=b.samples.length?a:b).samples,colors=["#195994","#875023"];
+const trial=data.mode==="gamepad-trial",phaseName={neutral:"等回中",ready:"已就绪",active:"使能中",off:"已释放"};
+// Keep exact sensor/path samples even if two routes used different progress grids.
+const progress=Array.from(new Set(routes.flatMap(route=>route.samples.map(row=>row[0])))).sort((a,b)=>a-b);
+function lowerBound(items,value,get){
+ let lo=0,hi=items.length;
+ while(lo<hi){const mid=(lo+hi)>>>1;if(get(items[mid])<value)lo=mid+1;else hi=mid}
+ return lo;
+}
+const scalar=x=>x, rowProgress=row=>row[0];
+const R={x:60,y:15,w:375,h:202},dims=[[3,4],[3,5],[4,5]],axis=["X","Y","Z"];
+function node(tag,props={},parent,text){const n=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(props))n.setAttribute(k,v);if(text!==undefined)n.textContent=text;parent.append(n);return n}
+function html(tag,par,txt,cl){const n=document.createElement(tag);if(cl)n.className=cl;if(txt!==undefined)n.textContent=txt;par.append(n);return n}
+const ranges=Array.from({length:6},()=>[Infinity,-Infinity]);for(const route of routes)for(const v of route.samples)for(let k=1;k<=5;k++){ranges[k][0]=Math.min(ranges[k][0],v[k]);ranges[k][1]=Math.max(ranges[k][1],v[k])}
+if(trial){for(const row of base)for(let i=1;i<=2;i++)if(row[6+i]!==null){ranges[i][0]=Math.min(ranges[i][0],row[6+i]);ranges[i][1]=Math.max(ranges[i][1],row[6+i])}
+ el("title").textContent="手柄试走 · 关节与端面反馈";document.title=el("title").textContent+" · ArmStudio";
+ el("subtitle").textContent="选取一拍，核对手柄给出的关节目标、仿真的实际角度和小臂端面位置。";
+ el("explanation").textContent="世界轨迹取自当拍仿真端面。此记录没有目标端面和碰撞字段。播放速度只用于浏览，打开文件不会驱动机械臂。";
+ if(data.trace.reason)html("li",el("notes"),"收尾 · "+data.trace.reason)}
+const span=k=>ranges[k][1]-ranges[k][0];let win=0;for(let i=1;i<3;i++)if(span(dims[i][0])*span(dims[i][1])>span(dims[win][0])*span(dims[win][1]))win=i;project.selectedIndex=win;
+for(const [i,r] of routes.entries()){const k=html("span",el("legend"),undefined,"key");html("span",k,undefined,i?"sw alt":"sw");html("span",k,r.label+" · "+r.samples.length+" 点");if(r.reason||r.cancelled)html("li",el("notes"),r.label+" · "+(r.reason||"计算已取消，仅显示已生成的采样。"))}
+if(trial){const k=html("span",el("legend"),undefined,"key");html("span",k,undefined,"sw alt");html("span",k,"驱动目标 · 仅关节图")}else html("span",el("legend"),"× 受阻采样","hit");
+for(const h of [trial?"来源":"路线",names[0]+" (°)",names[1]+" (°)","X (mm)","Y (mm)","Z (mm)",trial?"手柄阶段":"当前采样"])html("th",el("columns"),h);
+function num(v){return Number(v.toFixed(3)).toString()}
+function tickStep(raw){let n=Math.pow(10,Math.floor(Math.log10(raw)));return ([1,2,5,10].find(x=>x*n>=raw)||10)*n}
+function chart(id,ix,iy,lx,ly){
+ const s=el(id);s.replaceChildren();const mx=(ranges[ix][0]+ranges[ix][1])/2,my=(ranges[iy][0]+ranges[iy][1])/2;
+ const ratio=Math.max(span(ix)*1.17/R.w,span(iy)*1.17/R.h,(id==="angle"?4:8)/R.h);
+ const halfx=ratio*R.w/2,halfy=ratio*R.h/2;
+ const X=v=>R.x+R.w/2+(v-mx)/ratio,Y=v=>R.y+R.h/2-(v-my)/ratio;
+ node("rect",{x:R.x,y:R.y,width:R.w,height:R.h,fill:"#f8fafb",stroke:"#9aaab8"},s);
+ const step=tickStep(ratio*56);
+ for(let i=Math.ceil((mx-halfx)/step),j=0;j<15 && i*step<=mx+halfx;i++,j++){
+  let x=X(i*step);node("line",{x1:x,y1:R.y,x2:x,y2:R.y+R.h,stroke:"#d4dce3"},s);node("text",{x,y:R.y+R.h+17,"text-anchor":"middle",fill:"#3f5263"},s,num(i*step))}
+ for(let i=Math.ceil((my-halfy)/step),j=0;j<12 && i*step<=my+halfy;i++,j++){
+  let y=Y(i*step);node("line",{x1:R.x,y1:y,x2:R.x+R.w,y2:y,stroke:"#d4dce3"},s);node("text",{x:R.x-6,y:y+4,"text-anchor":"end",fill:"#3f5263"},s,num(i*step))}
+ node("text",{x:R.x+R.w/2,y:264,"text-anchor":"middle",fill:"#223344"},s,lx);
+ node("text",{transform:"translate(14 112) rotate(-90)","text-anchor":"middle",fill:"#223344"},s,ly);
+ const markers=[];for(const [k,r] of routes.entries()){
+   const a=r.samples;let last=null,path="",hits="",seen=new Set();
+   for(let i=0;i<a.length;i++){let p=a[i],x=X(p[ix]),y=Y(p[iy]);
+     if(!last||Math.abs(x-last[0])+Math.abs(y-last[1])>.43||i===a.length-1){path+=(last?"L":"M")+x.toFixed(2)+" "+y.toFixed(2);last=[x,y]}
+     if(p[6]){const cell=Math.round(x/4)+","+Math.round(y/4);if(!seen.has(cell)){seen.add(cell);hits+="M"+(x-2.5)+" "+(y-2.5)+"l5 5m0 -5l-5 5"}}}
+   node("path",{d:path,fill:"none",stroke:colors[k],"stroke-width":k?2.5:3,"stroke-dasharray":k?"6 4":"none"},s);
+   if(a.length===1)node("circle",{cx:X(a[0][ix]),cy:Y(a[0][iy]),r:2.5,fill:colors[k]},s);
+   node("path",{d:hits,fill:"none",stroke:"#a52922","stroke-width":1.6},s);
+  }
+ let target=null;if(trial && id==="angle"){
+   let path="",last=null;for(let i=0;i<base.length;i++){const p=base[i];if(p[7]===null||p[8]===null){last=null;continue}
+     const x=X(p[7]),y=Y(p[8]);if(!last||Math.abs(x-last[0])+Math.abs(y-last[1])>.43||i===base.length-1){
+       path+=(last?"L":"M")+x.toFixed(2)+" "+y.toFixed(2);last=[x,y]}}
+   node("path",{d:path,fill:"none",stroke:colors[1],"stroke-width":2.2,"stroke-dasharray":"6 4"},s);
+   target=node("rect",{width:9,height:9,fill:"white",stroke:colors[1],"stroke-width":2.5},s)}
+ for(let k=0;k<routes.length;k++)markers.push(node(k?"rect":"circle",k?{width:9,height:9,fill:"white",stroke:colors[k],"stroke-width":2.5}:{r:6,fill:"white",stroke:colors[k],"stroke-width":3},s));
+ return rows=>{rows.forEach((row,k)=>{const m=markers[k];m.setAttribute("visibility",row?"visible":"hidden");if(row){m.setAttribute(k?"x":"cx",X(row[ix])-(k?4.5:0));m.setAttribute(k?"y":"cy",Y(row[iy])-(k?4.5:0))}});
+ if(target){const p=rows[0],show=p&&p[7]!==null&&p[8]!==null;target.setAttribute("visibility",show?"visible":"hidden");if(show){target.setAttribute("x",X(p[7])-4.5);target.setAttribute("y",Y(p[8])-4.5)}}}
+}
+let plotQ=chart("angle",1,2,names[0]+" (°)",names[1]+" (°)"),plotW;
+function world(){const [x,y]=dims[project.selectedIndex];plotW=chart("world",x,y,axis[x-3]+" (mm)",axis[y-3]+" (mm)")}
+function find(a,u){const row=a[lowerBound(a,u,rowProgress)];return row&&row[0]===u?row:null}
+function render(){let index=Number(slider.value),u=progress[index],rows=routes.map(r=>find(r.samples,u));plotQ(rows);plotW(rows);el("position").textContent=(u*100).toFixed(1)+"% · "+(index+1)+"/"+progress.length;slider.setAttribute("aria-valuetext",el("position").textContent);el("readout").replaceChildren();
+ rows.forEach((p,k)=>{const tr=html("tr",el("readout"));html("td",tr,routes[k].label);if(!p){const a=routes[k].samples;const interior=a.length&&a[0][0]<u&&u<a.at(-1)[0];const c=html("td",tr,interior?"本路线在此进度没有采样":"此进度没有有效构型");c.colSpan=6;return}for(let i=1;i<=5;i++)html("td",tr,num(p[i]));html("td",tr,trial?phaseName[p[10]]:p[6]?"受阻":"未测到阻挡",p[6]?"hit":"")});
+ if(trial){const p=rows[0],tr=html("tr",el("readout"));html("td",tr,"当拍驱动目标");for(let i=7;i<9;i++)html("td",tr,p[i]!==null?num(p[i]):"无目标");
+ const c=html("td",tr,"无目标端面记录");c.colSpan=3;html("td",tr,"—");el("gap").textContent="仿真 "+p[9].toFixed(6)+" s · 第 "+p[11]+" 步 · "+(p[12]<0?"尚无输入帧":"输入帧 "+p[12]+"（从 0 起）");}
+ else el("gap").textContent=rows[1]&&rows[0]&&Math.abs(rows[0][0]-rows[1][0])<1e-10?"同进度端面相距 "+Math.hypot(...[3,4,5].map(i=>rows[0][i]-rows[1][i])).toFixed(2)+" mm":""}
+let raf=0,origin=0;function stop(){if(raf)cancelAnimationFrame(raf);raf=0;play.textContent="播放"}
+function go(u){stop();slider.value=lowerBound(progress,u,scalar);render()}
+const prev=el("jump-prev"),next=el("jump-next"),edge=el("jump-edge"),notice=el("jump-note");
+let resetJump;
+function initSegments(){
+ const segments=[];
+ for(const route of routes){
+   let open=null;
+   route.samples.forEach((row,i)=>{
+     if(!row[6]){open=null;return}
+     if(!open){open={route,start:i,end:i,u:row[0]};segments.push(open)}
+     else open.end=i;
+   });
+ }
+ segments.sort((a,b)=>a.u-b.u);
+ let selected=-1,atEnd=false;
+ el("jump-label").textContent="定位受阻区段";
+ prev.textContent="上一段";next.textContent="下一段";
+ prev.disabled=next.disabled=!segments.length;
+ function show(){
+   const {route,start,end}=segments[selected],a=route.samples;
+   go(a[atEnd?end:start][0]);
+   edge.hidden=start===end;edge.textContent=atEnd?"到首点":"到末点";
+   const percent=i=>Number((a[i][0]*100).toFixed(5))+"%";
+   const bounds=start===end?"第 "+(start+1)+" 点（"+percent(start)+"）":
+       "第 "+(start+1)+"–"+(end+1)+" 点（"+percent(start)+" 至 "+percent(end)+"）";
+   notice.textContent=route.label+" · "+bounds+" · "+(end-start+1)+" 个采样受阻 · "+(selected+1)+"/"+segments.length+" 段";
+ }
+ function navigate(step){
+   if(selected<0){
+     const u=progress[+slider.value],i=lowerBound(segments,u,s=>s.u);
+     selected=step>0?i:(segments[i]?.u===u?i:i-1);
+   }else selected+=step;
+   selected=(selected+segments.length)%segments.length;atEnd=false;show();
+ }
+ prev.onclick=()=>navigate(-1);next.onclick=()=>navigate(1);
+ edge.onclick=()=>{atEnd=!atEnd;show()};
+ resetJump=()=>{
+   selected=-1;edge.hidden=true;
+   notice.textContent=segments.length?"共 "+segments.length+" 段，仅统计相邻的受阻采样点。":"已有采样中没有受阻点。";
+ };
+}
+function initPeaks(){
+ const buttons=[prev,next],summary=[];
+ el("jump-label").textContent="最大跟踪偏差";
+ names.forEach((name,i)=>{
+   const button=buttons[i];button.textContent=name+" 峰值";
+   let best=null,error=0,count=0;
+   for(const row of base){
+     if(row[7+i]===null)continue;
+     const signed=row[7+i]-row[1+i];
+     if(best===null||Math.abs(signed)>Math.abs(error)){best=row;error=signed}
+     count++;
+   }
+   if(best===null){button.disabled=true;button.textContent=name+" 无目标";summary.push(name+" 无可比目标");return}
+   if(error===0)summary.push(name+" 已有目标的偏差均为 0°");
+   button.onclick=()=>{
+     go(best[0]);
+     const signed=(error>0?"+":"")+Number(error.toPrecision(7))+"°";
+     notice.textContent=name+" · 目标−反馈 "+signed+" · 第 "+best[11]+" 步 · "+
+       (error===0?"已有目标的 "+count+" 步均为 0°":"按绝对值定位，已比较 "+count+" 步");
+   };
+ });
+ resetJump=()=>{notice.textContent=summary.join(" · ")||"按每轴目标−反馈的绝对值定位。"};
+}
+if(trial)initPeaks();else initSegments();
+resetJump();
+function draw(t){slider.value=Math.min(progress.length-1,Math.floor((t-origin)/5000*(progress.length-1)));render();if(+slider.value>=progress.length-1)stop();else raf=requestAnimationFrame(draw)}
+slider.max=progress.length-1;slider.value=lowerBound(progress,base[Math.min(data.index,base.length-1)][0],scalar);slider.disabled=play.disabled=progress.length<2;
+play.onclick=()=>{if(raf){stop();return}resetJump();if(+slider.value>=progress.length-1)slider.value=0;origin=performance.now()-5000*(+slider.value/(progress.length-1));play.textContent="暂停";raf=requestAnimationFrame(draw)};
+slider.oninput=()=>{stop();resetJump();render()};project.onchange=()=>{world();render()};document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});world();render();
+</script></body></html>

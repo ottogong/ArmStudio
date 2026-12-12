@@ -1,0 +1,84 @@
+# Python 控制接口
+
+用 `arm.plan_pose(xyz, quat)` 可分别检查工具的世界位置和世界朝向。教学台示例演示在相同位置依次把探头转到 +40° 与 −40°。[位姿逆解、路径预检与误差](完整位姿逆解.md)
+
+工程脚本可用 `snap = arm.frames()` 在同一物理步读取连杆、末端、相机和方块的位姿，再用 `snap.transform_point()` 或 `snap.transform_direction()` 双向换算。[坐标名称、相机轴与 RGB-D 算例](工程坐标系.md)
+
+在编辑器输入 `arm.` 会列出可调用的方法。按 **Ctrl+空格** 可在光标处重新打开补全。输入 `arm.set_target("` 会列出本工程有驱动的关节和各自的 rad/m 范围；查询 `arm.joints()[` 的带引号键时还可以选择从动关节。相机名和传感器名也从当前模型读取。补全可以撤销。
+
+按 **F1** 打开可搜索的 API 参考，查看真实签名、单位和按当前工程生成的示例。点“插入到当前行下方”，再按 F5 可以运行。R2 实测从这里插入 J1 点动和 `capture` 代码，得到 480×640×3 的真实仿真相机数组。编辑器画面 · 运行结果
+
+在 V2 双轴裸臂工程按 **F1** 搜索“传动”，插入示例后按 F5，可以读取本次仿真的端点负载和肩轴齿隙。输入 `arm.transmission()["J1"]["` 会提示齿隙、转速、加速度和力矩上限的字段与单位。单独调用 `arm.transmission()` 只读，传入设置字典会复位仿真。示例中的设置行默认已注释。还可分别搜索 `arm.mark(` 和 `arm.measure(` 插入事件与末端高度测量，在运行分析中核对。传动接口画面 · [参数与单位说明](V2传动与载荷.md)
+
+从 **工具 → Python 编辑器** 新建或打开 `.py`，按 **F5** 保存并运行，**Shift+F5** 中止。脚本可以直接使用 `arm` 对象。桌面脚本在独立 Python 进程执行，命令经过桌面控制器进入当前场景。脚本支持标准 `if __name__ == "__main__"` 入口、同目录模块和工程根目录的相对数据路径。无界面模式沿用相同的入口和工作目录：
+
+```powershell
+.\.venv\Scripts\python.exe main.py examples/bench/project.json --script scripts/03_push.py
+```
+
+在自己的 Python 程序里可直接管理会话：
+
+```python
+from studio.control import Session
+
+with Session.load("examples/bench/project.json") as arm:
+    print(arm.robot()["links"], arm.joints())
+    arm.trajectory([(0.8, {"elbow": -0.25}), (1.6, {"shoulder": -0.2})])
+    print(arm.pose(), arm.contacts())
+```
+
+| 方法 | 参数和结果 |
+|---|---|
+| `robot()`、`joints()` | 连杆父子关系、关节与末端定义；按名称索引各关节的反馈、目标、类型和范围。从动轴目标为 None |
+| `state()` | 仿真时间 time（秒）、反馈时刻 received_at、最近目标或轨迹提交时刻 command_timestamp（Unix 秒）、运行状态、错误、关节、对象位置、末端与接触。复位后命令时刻为空。为区分同一系统时钟刻度内的连续提交，命令时刻按最小浮点增量保持递增，反馈时刻不早于对应命令。轨迹各步沿用同一提交时刻。 |
+| `pose()` | 世界坐标中的末端 pos（m）和 quat（w,x,y,z） |
+| `set_target(name,value)` | 位置目标。旋转关节用 rad，移动关节用 m。执行器力或力矩受模型限制；设目标后调用 wait 或推进仿真才能观察反馈 |
+| `wait(seconds)` | 从当前时刻继续推进指定仿真时长。在桌面等待期间仍可暂停、中止 |
+| `trajectory(points)` | 接受一组 (相对起点的秒数, {关节名: 目标})。时间严格递增，全部路点先校验。各段由当前命令目标作三次平滑插值，各路点速度为零，未提交的关节保持目标。结束表示指令时间到达，机械反馈可能仍有误差 |
+| `preview_trajectory(points, limits=None, *, max_samples=0, settle_s=.35)` | 复制当前仿真，按实际物理步试走同一组路点。返回碰撞、越限、速度、误差与可选采样。脚本可以依据 `result["ok"]` 决定是否另行调用 `trajectory`。[字段与示例](动力学试走.md#工程-python-先试走再执行) |
+| `configuration_segment(start,end,samples=81)` | 在静态场景采样双轴构型直线。输入关节弧度，输出每个构型的末端世界位置（m）和接触。不推进仿真，不需要渲染。[无渲染 CLI 与 Python](双轴构型空间与无渲染运行.md) |
+| `compare_paths(start,end,samples=81,*,names=None)` | 在调用时冻结双轴现场，返回关节直线路径和端面直线路径、接触及连续逆解失败的原因。关节用 rad，世界 XYZ 用 m。F5 和终端都可只读查询。[示例与返回字段](双轴路径反向对照.md) |
+| `plan_position(xyz,duration,tolerance)` | 世界位置目标（m），返回 ok、reason、error_m、targets、points。可将成功结果的 points 交给 trajectory。局部求解考虑关节限位，不验证全局可达性、沿途避障或末端朝向 |
+| `contacts()` | 此时刻接触点所属几何 (a,b)、有符号距离 distance（m），以及当前约束解的法向/切向力（N）、作用于 b 的世界力矢量、接触偶矩（N·m）和相对切速（m/s）。多点接触分别记录。[力的方向与字段说明](接触力与夹持检查.md) |
+| `project_dir()` | 当前项目目录的绝对路径字符串，适合定位项目自己的标定、图像和结果文件 |
+| `read_input(relative_path)` | 返回当前工程数据文件的原始 `bytes`。F5 和终端 `--record` 会将同一份字节归档，并记录路径和 SHA-256。可在运行分析中核验、导出，或从记录重建工程。[工程输入的版本与复现](显式归档工程输入.md) |
+| `cameras()`、`sensors()` | 按名称返回相机配置、编码器最近采样。每条读数包含 `time`、`value` 和 `unit`，单圈绝对编码器另含 `raw_count` |
+| `board_encoders(record=False)` | 读取当前工程在串口监视器显式共享的 MT6701 板帧。返回来源、板载毫秒、本机帧龄、逐轴原码和可用的标定关节角。F5 中传入 `record=True` 可按新帧或状态变化写入运行日志。[串口设置与字段](F5读取板载编码器.md) |
+| `capture(name="overhead", depth=False)` | 返回该相机的 BGR 图、仿真时刻、内参 `K`、外参 `T_world_camera` 和同步状态。启用深度后 `depth` 为米制 float32 数组 |
+| `capture_set(names=None, depth=False, frames=None)` | 一次冻结一个物理步。按名称从 `group["frames"]` 取各相机 BGR、Z 深度和内外参，关节与传感器反馈在顶层。可用 `frames=["site:tip"]` 附加同一步的坐标快照 `poses`。省略 `names` 采集全部已配置相机。[双相机实测与图像点对应](双相机同帧采集.md) |
+| `show_image(title, bgr)` | 在桌面的 Python 图像窗口显示 `uint8` 三通道 BGR 图。无界面模式将最近一次图像写入 `runs/images/last-preview.png` |
+| `start_recording(name="overhead", fps=15, depth=False)`、`stop_recording()` | 在仿真时钟上采集。开始返回录像目录，停止返回路径和帧数。桌面脚本完成、中止或重置时收尾；无界面会话关闭时也会收尾 |
+| `start()/pause()/step()/stop()/reset()` | 启动、暂停、推进一个固定步、清除后续轨迹并停在当前帧、恢复项目初态。无界面程序手动 step/wait/trajectory 推进时钟 |
+
+## 教学程序
+
+| 文件 | 可观察的结果 |
+|---|---|
+| scripts/01_joints.py | 先给肘轴下命令，再同时驱动肩与肘，打印反馈 |
+| scripts/02_trajectory.py | 两轴沿三个有时间的路点运动并回零 |
+| scripts/03_push.py | 肩轴扫过方块侧面，物理解算接触，打印位移与结束时的接触对 |
+| scripts/04_vision_feedback.py | OpenCV 从顶视相机的彩色和深度数据估计方块中心，测得位移达到 30 mm 后停止 |
+
+R2 项目按它自身的关节名称设置夹爪驱动，名称和单位可用 joints() 查询。联动从动轴反馈可读，独立命令发给主驱动。
+
+相机参数、坐标系及各数据字段见[相机与编码器](相机与编码器.md)。既有 Pocket3 程序的迁移、可运行代码与录像结构见[视觉开发](视觉开发.md)。
+
+## 运行记录与中止
+
+桌面执行脚本时，项目 runs/ 下产生 UTF-8 JSON Lines 文件。记录包含开始、按约 50 ms 仿真时间采样的反馈与接触、脚本输出、结束原因或含行号的异常栈。采样频率受界面刷新影响。执行本机信任的 Python 文件，子进程拥有当前用户的文件访问权限。停止按钮能中止正在进行纯 Python 计算的脚本。通过 API 发送的关节命令只作用于当前仿真会话。
+
+## 后端接入
+
+`studio.simulation.Backend` 约定步进、复位、命名目标、反馈和关闭。控制器支持通过 backend_factory 注入后端。未来的硬件适配器须区分设备反馈时间与主机接收时间，处理断连、超时、限力及急停，并提供实际设备支持的能力。当前版时间推进、规划和绘图针对仿真。
+
+## 回看脚本输出
+
+在 **运行分析 → 实验 → 完整脚本控制台** 可以搜索已经滚出编辑器的输出。选 stdout 或 stderr 后可单独导出 UTF-8 文本。新记录保留空行、未换行的尾部和超过 4096 字的行。旧记录的来源显示为“旧记录”，导出时每个旧片段补一个换行。这些筛选仅改变显示，导出涵盖所选来源的全部文本。
+
+## 脚本测量与标记
+
+`arm.measure(name, value, unit="")` 在当前仿真时刻保存一个实数。同一段内同名测量使用相同单位，`arm.reset()` 后可以重新选择单位。缺测传 `None`。布尔值、无穷和 NaN 会抛出 `ValueError`。名称与单位均支持中文。同一时刻可保存多条测量。
+
+`arm.mark(name)` 记录具名事件，F5 与终端 `--record` 还会保留这一刻的三维姿态。两个调用都返回含 `time` 的字典。按指令推进时，测量和记号自身不推进仿真。普通终端模式可读取返回值，加 `--record` 后可从界面回读。
+
+R2 的 `06_observe_motion.py` 从当前现场开始，在 200 ms 内记录六个位移读数和两次事件标记。打开 **运行分析 → 实验 → 脚本测量与标记**，选择分段与通道。表格保留重复时刻、缺失值与该段的标记。图中圆点是实际读数，底部叉号是缺测。选中表格行并点 **在三维中查看** 可定位时间；在相邻姿态之间显示的插值可在回放窗口关闭。**导出所有段 CSV** 会按原上报顺序写出段号、仿真秒、名称、单位与可用性。

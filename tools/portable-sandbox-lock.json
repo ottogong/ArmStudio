@@ -1,0 +1,105 @@
+{
+  "platform": "win-amd64",
+  "default_pair_project": "personal-v1",
+  "python": "3.12",
+  "numpy": "2.5.5",
+  "legacy_sources_lf_sha256": {
+    "main.py": "ec745ef5015ed92a1fe28b9f46db55e55c9e368c2ea639fff57b69100b723dd4",
+    "world.py": "fde361ea8e1a4673f7d2aaea2f97963f60cb6003fe1cbcd480710a80340bba5a",
+    "motion_trial.py": "9d74e452fdb44ef1eed8bd2b65536e3aa360ff133b81304da61d867d24f0587b",
+    "grasp_workspace.py": "df9966f5e51f5f1fb6ce02991beb791d841eb2cd69ccdfd8529110dab777e68e",
+    "vision_input.py": "3891246fd9e4095c69a0ae4c03e325fd33cf1c2fe3d15eb9e67b9b19200cf6e2",
+    "vision_process.py": "eabdbeb98d8562063507ea7359b0d1f2c32286b2e0ef84014c54d9c5e9b47751",
+    "arm_feedback.py": "827db83b86ccefb87186feb18ce6e1583ddcb7bed29790883d064d07841d2531",
+    "sandbox_pad.py": "607f9cb1e50d62c69d55c117598c79323dc95626312219fd3d0ca200a5f74218",
+    "gamepad_exchange.py": "3816d0351295e25a39d003f9744897d0981dab246bec2cef1aea330da0b61e63",
+    "gamepad_trace.py": "407c15d553638c09b131f12b3ca2236ac3041c9adb24a01df0b1a1290d720d43",
+    "pad_comparison.py": "347106f86bb60fb8d7930d792652d0f429567e40a526407d6bb1df507bf6ff20",
+    "scenes/pocket3_frame_45542.json": "12c60a2a56ff78d22d09862e27dbe4b96ff8e8a337bced585ca6d5be5b223463",
+    "gamepad_client.py": "a99dd03e772e99bb739a9d6f92f98b068933532cacb7bd700218894a8e92b814"
+  },
+  "app_sources_lf_sha256": {
+    "tools/compare_gamepads.py": "53f3b2b11f213eb93535b8faf4d74805dd413656c377abbe4f425052608313fa",
+    "studio/gamepad_trace.py": "407c15d553638c09b131f12b3ca2236ac3041c9adb24a01df0b1a1290d720d43",
+    "studio/gamepad_compare.py": "2f08fb12e71899ca898464bdaa4f3bcc47cd62e6db22a9488145305ccfe2a9ff",
+    "tools/sandbox_launch.py": "1264c0d81c0b0c1073a992f931088a72f4e578328955561e7430c47dd8315305"
+  },
+  "wheels": [
+    {
+      "name": "pygame-ce",
+      "version": "2.5.8",
+      "filename": "pygame_ce-2.5.8-cp312-cp312-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/81/13/2bba0ebe563047ae9de68dc05656dc0bfa9394c60970548b06d2f2e106c5/pygame_ce-2.5.8-cp312-cp312-win_amd64.whl",
+      "size": 9668595,
+      "sha256": "2cfe8afe1e7955780f0bd4f01d65f1b4903f561407052081cfcec31e80957c3c",
+      "release": "https://pypi.org/pypi/pygame-ce/2.5.8/json",
+      "license_expression": null
+    },
+    {
+      "name": "shapely",
+      "version": "2.2.0",
+      "filename": "shapely-2.2.0-cp312-cp312-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/f6/26/ba9192f0a72c830aa8cc1c61e207ada57cc54b7de81668b1836f575ee717/shapely-2.2.0-cp312-cp312-win_amd64.whl",
+      "size": 1791280,
+      "sha256": "90895df6542ae039fc6557dec6194e3509e883fbd6f5788e3c3e7a38fe46b257",
+      "release": "https://pypi.org/pypi/shapely/2.2.0/json",
+      "license_expression": "BSD-3-Clause"
+    }
+  ],
+  "pygame_source": {
+    "filename": "pygame_ce-2.5.8.tar.gz",
+    "url": "https://files.pythonhosted.org/packages/26/2d/0f942ec31d558a6a1f2fd0df9965ff0055f165ed5b8d36f6509b1f3768a2/pygame_ce-2.5.8.tar.gz",
+    "size": 5300831,
+    "sha256": "3c8e69088ead310037972c391306ea58e74d7296b35d1890067749235fd554ba"
+  },
+  "notices": [
+    {
+      "filename": "sandbox-release-2.24.0-LICENSE.txt",
+      "url": "https://raw.githubusercontent.com/libsdl-org/SDL_ttf/release-2.24.0/LICENSE.txt",
+      "sha256": "7826eca0a0f7e591f38dd844e207a200aac81a59b20d8a30c3af8c6282af13e6",
+      "size": 878
+    },
+    {
+      "filename": "sandbox-x64-LICENSE.harfbuzz.txt",
+      "url": "https://raw.githubusercontent.com/libsdl-org/SDL_ttf/release-2.24.0/VisualC/external/lib/x64/LICENSE.harfbuzz.txt",
+      "sha256": "c37d6429fd49148d2b4c8b15ae68edb90dfb3e3b6471ab661f0c531f335511f2",
+      "size": 1853
+    },
+    {
+      "filename": "sandbox-x64-LICENSE.libjpegturbo.md",
+      "url": "https://raw.githubusercontent.com/pygame-community/SDL_image/2.8.12-pgce/VisualC/external/optional/x64/LICENSE.libjpegturbo.md",
+      "sha256": "ba6bceebcba0fdd35488477c2cca8c4632ce82c74dbfbc87d886ce6fc4433579",
+      "size": 6077
+    },
+    {
+      "filename": "sandbox-x64-LICENSE.wavpack.txt",
+      "url": "https://raw.githubusercontent.com/libsdl-org/SDL_mixer/release-2.8.2/VisualC/external/optional/x64/LICENSE.wavpack.txt",
+      "sha256": "c580b15e1391e59164d17c642df7019cb11946ab89281b5d781b43c732d4bf97",
+      "size": 1582
+    },
+    {
+      "filename": "sandbox-x64-LICENSE.xmp.txt",
+      "url": "https://raw.githubusercontent.com/libsdl-org/SDL_mixer/release-2.8.2/VisualC/external/optional/x64/LICENSE.xmp.txt",
+      "sha256": "02962db795b4b5dd0b23102bb449fe97fec9c71993d1c06d4e0657303cf759fe",
+      "size": 1132
+    },
+    {
+      "filename": "sandbox-dr_libs-LICENSE",
+      "url": "https://raw.githubusercontent.com/libsdl-org/SDL_mixer/release-2.8.2/src/codecs/dr_libs/LICENSE",
+      "sha256": "dd1c647e6f767f8ff4b2dfae0fed314726600a01e0cf1ef556afddd5fa96ff15",
+      "size": 2598
+    },
+    {
+      "filename": "sandbox-minimp3-LICENSE",
+      "url": "https://raw.githubusercontent.com/libsdl-org/SDL_mixer/release-2.8.2/src/codecs/minimp3/LICENSE",
+      "sha256": "6a1ee543e5282cd9061881edf462e6fdab181f328da71fc2c9a6950a80e94d01",
+      "size": 6556
+    },
+    {
+      "filename": "sandbox-timidity-COPYING",
+      "url": "https://raw.githubusercontent.com/libsdl-org/SDL_mixer/release-2.8.2/src/codecs/timidity/COPYING",
+      "sha256": "188de23cc548f2afd04bfb85217220f6864ca2412dc3af003f0d89a9641f42c3",
+      "size": 6106
+    }
+  ]
+}

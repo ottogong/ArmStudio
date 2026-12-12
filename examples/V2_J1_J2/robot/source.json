@@ -1,0 +1,131 @@
+{
+  "assembly_sha256": "3758c816d0da836cc21996b21292ba0c037d28c7af906903519cc32104db4564",
+  "display_cache_sha256": "6f6c4bee8958821f3478b30697dab70b9efe67042a66d4d6936a626847eda9d0",
+  "RevC_print_STL_sha256": "906f04caddca1d1ba44d0e9bef3b37ca2f40e167dce9e66af20c0c9032628c89",
+  "spacer_print_STL_sha256": "12d04077a8b89a1b10bff84f62c5f2451f2a5faae0230b2c0ece2bec66a7409d",
+  "components": {
+    "B_A00_5mm_riser": "base",
+    "J1_A02_output56": "upper",
+    "J2_A02_output56": "forearm",
+    "J1_A03_pinion16": "base",
+    "J2_A03_pinion16": "upper",
+    "J1_A04_mag_cap": "upper",
+    "J2_A04_mag_cap": "forearm",
+    "J2_A05_sensor_slide": "upper",
+    "L1_A06_upper_socket": "upper",
+    "L1_A07_lock_plate": "upper",
+    "L1_A08_elbow_slider": "upper",
+    "L2_A09_forearm_inner": "forearm",
+    "J1_C-E6805ZZ_1": "base",
+    "J1_C-E6805ZZ_2": "base",
+    "J1_17HS4401S": "base",
+    "J1_motor_D5": "base",
+    "J1_MT6701_PCB": "base",
+    "J1_MT6701_chip": "base",
+    "J1_diametric_D6x2p5": "upper",
+    "J2_C-E6805ZZ_1": "upper",
+    "J2_C-E6805ZZ_2": "upper",
+    "J2_17HS4401S": "upper",
+    "J2_motor_D5": "upper",
+    "J2_MT6701_PCB": "upper",
+    "J2_MT6701_chip": "upper",
+    "J2_diametric_D6x2p5": "forearm",
+    "L1_LCF6_2020_200": "upper",
+    "L2_LCF6_2020_200": "forearm",
+    "J1_motor_M3x8_1": "base",
+    "J1_motor_M3x8_2": "base",
+    "J1_motor_M3x8_3": "base",
+    "J1_motor_M3x8_4": "base",
+    "J1_flange_M3x12_1": "upper",
+    "J1_flange_M3x12_2": "upper",
+    "J1_flange_M3x12_3": "upper",
+    "J1_flange_M3x12_4": "upper",
+    "J1_cap_CSK_M3x8_1": "upper",
+    "J1_cap_CSK_M3x8_2": "upper",
+    "J1_pinion_M3x6": "base",
+    "J2_motor_M3x8_1": "upper",
+    "J2_motor_M3x8_2": "upper",
+    "J2_motor_M3x8_3": "upper",
+    "J2_motor_M3x8_4": "upper",
+    "J2_flange_M3x12_1": "forearm",
+    "J2_flange_M3x12_2": "forearm",
+    "J2_flange_M3x12_3": "forearm",
+    "J2_flange_M3x12_4": "forearm",
+    "J2_cap_CSK_M3x8_1": "forearm",
+    "J2_cap_CSK_M3x8_2": "forearm",
+    "J2_pcb_M3x12_1": "upper",
+    "J2_pcb_M3x12_2": "upper",
+    "J2_pinion_M3x6": "upper",
+    "L1_clamp_M3x35_1": "upper",
+    "L1_clamp_nut_1": "upper",
+    "L1_clamp_M3x35_2": "upper",
+    "L1_clamp_nut_2": "upper",
+    "L1_clamp_M3x35_3": "upper",
+    "L1_clamp_nut_3": "upper",
+    "L1_clamp_M3x35_4": "upper",
+    "L1_clamp_nut_4": "upper",
+    "L1_setting_M3x16": "upper",
+    "L1_rail_M3x35_1": "upper",
+    "L1_rail_nut_1": "upper",
+    "L1_rail_M3x35_2": "upper",
+    "L1_rail_nut_2": "upper",
+    "L2_rail_M3x35_1": "forearm",
+    "L2_rail_nut_1": "forearm",
+    "L2_rail_M3x35_2": "forearm",
+    "L2_rail_nut_2": "forearm",
+    "B_A01_RevC": "base",
+    "B_outer_ring_spacer_21": "base"
+  },
+  "moving_bodies": {
+    "upper": {
+      "mass_kg": 0.6834478873835287,
+      "com_m": [
+        0.1919980546598828,
+        1.030314502122545e-05,
+        0.025997576036996765
+      ],
+      "inertia_kg_m2": [
+        [
+          0.00024752139977027033,
+          5.852627607304127e-08,
+          -8.654809957762728e-05
+        ],
+        [
+          5.8526276073047214e-08,
+          0.0068393942071605955,
+          -1.2339432435546202e-07
+        ],
+        [
+          -8.654809957762728e-05,
+          -1.2339432435546202e-07,
+          0.006787319340329818
+        ]
+      ]
+    },
+    "forearm": {
+      "mass_kg": 0.21365350131978156,
+      "com_m": [
+        0.08476935061712353,
+        -1.0556879420233702e-05,
+        -0.023229605324046117
+      ],
+      "inertia_kg_m2": [
+        [
+          7.979018248301212e-05,
+          -6.65554474396766e-08,
+          0.000130105467105466
+        ],
+        [
+          -6.655544743969586e-08,
+          0.0013577267124467434,
+          -1.5737383385511012e-08
+        ],
+        [
+          0.000130105467105466,
+          -1.5737383385511012e-08,
+          0.0013141854453803947
+        ]
+      ]
+    }
+  }
+}

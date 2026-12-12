@@ -1,0 +1,136 @@
+{
+  "name": "v2-tangent",
+  "fps": 15,
+  "frames": 289,
+  "seconds": 19.266666666666666,
+  "decoded": 289,
+  "content_minimum_frame_peak": 255,
+  "changing_frame_pairs": 83,
+  "size": [
+    1280,
+    720
+  ],
+  "codec": "H.264 / yuv420p / faststart",
+  "audio": false,
+  "chapters": [
+    {
+      "frame": 0,
+      "section": "V2 裸臂   /   同一段运动",
+      "caption": "J2 固定在 95°。右图是一条横线，左图是端面走过的圆弧。"
+    },
+    {
+      "frame": 38,
+      "section": "构型图   /   图层",
+      "caption": "打开「图层」，选择「每转一度，端面往哪走」。"
+    },
+    {
+      "frame": 66,
+      "section": "起点   /   J1 30°",
+      "caption": "蓝箭头标出 J1 正转时的切线方向，长度已放大。起点处它朝左上。"
+    },
+    {
+      "frame": 106,
+      "section": "沿横线向右   /   J2 不动",
+      "caption": "右上方游标只向右走。留意左边的蓝箭头怎样随圆弧转动。"
+    },
+    {
+      "frame": 146,
+      "section": "半程   /   J1 70°",
+      "caption": "此处若 J1 再转 +0.1°，估算 ΔX -0.605 mm、ΔY -0.242 mm。"
+    },
+    {
+      "frame": 197,
+      "section": "从半程到终点   /   世界 XY",
+      "caption": "继续向右。右下表的 X、Y 变化率在变，J2 仍是 95°。"
+    },
+    {
+      "frame": 237,
+      "section": "终点   /   J1 110°",
+      "caption": "构型图走完 80° 的横线。端面走过圆弧，切线方向也转过 80°。"
+    }
+  ],
+  "poster_frame": 146,
+  "sha256": "110452cad73e410d8cbbe72b80fe2cf38aefe6efc0c099fb5c464e7c2195b539",
+  "project": "V2_J1_J2",
+  "platform": "windows",
+  "capture": "Qt widget grabs, real simulation, manual cursor annotation; short holds and cuts",
+  "operation": {
+    "payload_kg": 0.0,
+    "geometry": "V2 零附加载荷，小臂型材端面中心",
+    "physical_devices": false,
+    "endpoint_radius_mm": 373.3987661850807,
+    "tangent_turn_deg": 80.00000000000001,
+    "world_projection": "XY",
+    "stops": [
+      {
+        "index": 0,
+        "frame": 66,
+        "angles_deg": [
+          29.99999999998288,
+          94.99999999973569
+        ],
+        "world_mm": [
+          116.41351204862077,
+          204.78801107287458,
+          120.0
+        ],
+        "j1_tangent_mm_per_deg": [
+          -6.19221893982376,
+          2.0317990790585214,
+          0.0
+        ]
+      },
+      {
+        "index": 40,
+        "frame": 146,
+        "angles_deg": [
+          69.99999999998288,
+          94.99999999973569
+        ],
+        "world_mm": [
+          -138.87541357416438,
+          196.61254751255822,
+          120.0
+        ],
+        "j1_tangent_mm_per_deg": [
+          -6.049530182819422,
+          -2.4238332169379944,
+          0.0
+        ]
+      },
+      {
+        "index": 80,
+        "frame": 237,
+        "angles_deg": [
+          109.99999999998288,
+          94.99999999973569
+        ],
+        "world_mm": [
+          -329.1829897572977,
+          26.253220801741154,
+          120.00000000000001
+        ],
+        "j1_tangent_mm_per_deg": [
+          -3.0761990202349425,
+          -5.745327012823614,
+          0.0
+        ]
+      }
+    ],
+    "middle_delta_estimated_mm": [
+      -0.6049530182819423,
+      -0.24238332169379945,
+      0.0
+    ],
+    "middle_delta_exact_fk_mm": [
+      -0.6047411918527756,
+      -0.24291111960228484,
+      0.0
+    ],
+    "error_norm_mm": 0.0005687187954473078,
+    "observed_cursor_samples": 81,
+    "annotation": "图中蓝色切线标注从实际端面沿局部 J1 正向投影，绘制长度 65 mm",
+    "minimum_arrow_length_in_viewport_px": 63.89219570876525,
+    "live_pose_and_drive_unchanged": true
+  }
+}

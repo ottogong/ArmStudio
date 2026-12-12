@@ -1,0 +1,111 @@
+{
+  "schema": "armstudio.view-track/v1",
+  "model_sha256": "d1628c7747c5e7f7c2c8916bed6f3c1eb500514efe33325358f291eb59d530d8",
+  "segment": 1,
+  "keyframes": [
+    {
+      "time": 0.002,
+      "azimuth": 311.0,
+      "elevation": -38.0,
+      "distance": 0.96,
+      "center": [
+        0.045,
+        0.08,
+        0.07
+      ],
+      "follow": "world",
+      "transition": "smooth"
+    },
+    {
+      "time": 3.3,
+      "azimuth": 22.0,
+      "elevation": -26.0,
+      "distance": 0.37,
+      "center": [
+        4.2407763295470614e-18,
+        0.007999999999999997,
+        0.015000000000000001
+      ],
+      "follow": "object:cube",
+      "transition": "smooth"
+    },
+    {
+      "time": 4.84,
+      "azimuth": 38.0,
+      "elevation": -32.0,
+      "distance": 0.38,
+      "center": [
+        0.002000000000000006,
+        0.018000000000000006,
+        0.020000000000000014
+      ],
+      "follow": "object:cube",
+      "transition": "smooth"
+    },
+    {
+      "time": 6.64,
+      "azimuth": 92.0,
+      "elevation": -82.0,
+      "distance": 0.46,
+      "center": [
+        0.0020000000000000065,
+        0.028000000000000004,
+        0.004
+      ],
+      "follow": "object:cube",
+      "transition": "cut"
+    },
+    {
+      "time": 7.45,
+      "azimuth": 92.0,
+      "elevation": -82.0,
+      "distance": 0.46,
+      "center": [
+        0.0020000000000000005,
+        0.02799999999999999,
+        0.003999999999999999
+      ],
+      "follow": "object:cube",
+      "transition": "smooth"
+    },
+    {
+      "time": 9.74,
+      "azimuth": 155.0,
+      "elevation": -26.0,
+      "distance": 0.35,
+      "center": [
+        0.0020000000000000018,
+        -2.119223494471056e-18,
+        0.01799999999999999
+      ],
+      "follow": "object:cube",
+      "transition": "smooth"
+    },
+    {
+      "time": 11.28,
+      "azimuth": 144.0,
+      "elevation": -34.0,
+      "distance": 0.39,
+      "center": [
+        1.4494851309889215e-18,
+        0.013999999999999995,
+        0.017
+      ],
+      "follow": "object:cube",
+      "transition": "smooth"
+    },
+    {
+      "time": 13.38,
+      "azimuth": 218.0,
+      "elevation": -47.0,
+      "distance": 0.68,
+      "center": [
+        0.06,
+        0.18,
+        0.063
+      ],
+      "follow": "world",
+      "transition": "smooth"
+    }
+  ]
+}

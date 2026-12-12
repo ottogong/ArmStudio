@@ -1,0 +1,15 @@
+cadquery-ocp-novtk==8.0.1.1.0
+cadquery-ocp-proxy==8.0.1.1.0
+cv2_enumerate_cameras==1.4.0
+glfw==2.11.1
+mujoco==4.1.0
+mujoco-core==4.1.0
+mujoco-studio==4.1.0
+mujoco-studio-wasm==4.1.0
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+PyOpenGL==3.1.10
+pyserial==3.5
+PySide6_Essentials==6.12.1
+shiboken6==6.12.1
+websockets==17.4

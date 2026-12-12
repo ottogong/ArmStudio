@@ -1,0 +1,61 @@
+{
+  "format": "armstudio.joint-waypoints/v1",
+  "time": "relative_s",
+  "start": "current_drive_targets",
+  "units": {
+    "hinge": "rad",
+    "slide": "m"
+  },
+  "model": {
+    "xml_sha256": "6f73653fbf331c024d723980abc4f3afb02508ea2992a9fc4079bcc69ba32594",
+    "assets_sha256": "05f0e0cc6325da3520ce10c50b3b3cbb8541ccd332c1c360d68d78e1f30654de",
+    "base": {
+      "euler": [
+        0,
+        0,
+        0
+      ],
+      "pos": [
+        0,
+        0,
+        0
+      ]
+    },
+    "timestep": 0.002,
+    "drives": {
+      "J1": [
+        "hinge",
+        -3.141592654,
+        3.141592654
+      ],
+      "J2": [
+        "hinge",
+        -2.35619449,
+        2.35619449
+      ]
+    }
+  },
+  "points": [
+    [
+      0.42,
+      {
+        "J1": 0.14,
+        "J2": 0.165
+      }
+    ],
+    [
+      0.84,
+      {
+        "J1": -0.14,
+        "J2": -0.165
+      }
+    ],
+    [
+      1.26,
+      {
+        "J1": 0.07,
+        "J2": 0.0825
+      }
+    ]
+  ]
+}

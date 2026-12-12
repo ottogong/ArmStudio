@@ -1,0 +1,32 @@
+<mujoco model="教学双轴推块臂">
+  <compiler angle="radian"/>
+  <!-- 演示尺寸与动力学估值。本模型独立于 Arm500 和二维沙盒。 -->
+  <worldbody>
+    <body name="base">
+      <geom name="foot" type="cylinder" pos="0 0 .009" size=".028 .009" rgba=".16 .22 .25 1"/>
+      <geom name="column" type="cylinder" pos="0 0 .04" size=".016 .025" rgba=".38 .49 .51 1"/>
+      <body name="upper" pos="0 0 .068">
+        <joint name="shoulder" type="hinge" axis="0 0 1" range="-2.1 2.1" damping=".18" armature=".001"/>
+        <inertial pos=".043 0 0" mass=".14" diaginertia=".00002 .00010 .00010"/>
+        <geom name="upper_beam" type="capsule" fromto="0 0 0 .09 0 0" size=".012" rgba=".13 .54 .55 1"/>
+        <body name="forearm" pos=".09 0 0">
+          <joint name="elbow" type="hinge" axis="0 0 1" range="-2.2 2.2" damping=".11" armature=".0005"/>
+          <inertial pos=".053 0 -.01" mass=".10" diaginertia=".00003 .00008 .00008"/>
+          <geom name="elbow_hub" type="cylinder" size=".014 .009" pos="0 0 .005" rgba=".26 .35 .39 1"/>
+          <geom name="fore_beam" type="capsule" fromto="0 0 0 .085 0 0" size=".010" rgba=".28 .75 .69 1"/>
+          <geom name="paddle" type="box" pos=".085 0 -.035" size=".013 .006 .024" rgba=".96 .68 .29 1"/>
+          <site name="tip" pos=".085 0 -.043" size=".0025" rgba="1 .88 .45 1"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <contact>
+    <!-- 肩轴座与套在该轴上的上臂通过轴承装配。 -->
+    <exclude body1="base" body2="upper"/>
+  </contact>
+  <actuator>
+    <position name="shoulder_drive" joint="shoulder" kp="18" ctrlrange="-2.1 2.1" forcerange="-3 3"/>
+    <position name="elbow_drive" joint="elbow" kp="12" ctrlrange="-2.2 2.2" forcerange="-2 2"/>
+  </actuator>
+</mujoco>
+

@@ -1,0 +1,24 @@
+<mujoco model="双滑台绕障教学台架">
+  <compiler angle="radian"/>
+  <worldbody>
+    <body name="rail_mount" pos="-.075 0 .032">
+      <geom name="fixed_rail" type="box" pos=".075 -.097 -.018" size=".098 .004 .005" rgba=".25 .38 .44 1"/>
+      <body name="carriage_x">
+        <joint name="x" type="slide" axis="1 0 0" range="0 .15" damping="4"/>
+        <inertial pos="0 -.085 0" mass=".12" diaginertia=".00008 .00008 .00008"/>
+        <geom name="rail_visual" type="capsule" fromto="0 -.1 .066 0 .1 .066" size=".002" contype="0" conaffinity="0" rgba=".3 .55 .56 .8"/>
+        <body name="tool_y">
+          <joint name="y" type="slide" axis="0 1 0" range="-.095 .095" damping="4"/>
+          <inertial pos="0 0 0" mass=".08" diaginertia=".00003 .00003 .00003"/>
+          <geom name="probe" type="sphere" size=".008" rgba=".20 .80 .73 1"/>
+          <geom name="probe_visual" type="capsule" fromto="0 0 .006 0 0 .066" size=".0015" contype="0" conaffinity="0" rgba=".32 .68 .67 1"/>
+          <site name="tip" size=".002"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="drive_x" joint="x" kp="400" ctrlrange="0 .15" forcerange="-25 25"/>
+    <position name="drive_y" joint="y" kp="400" ctrlrange="-.095 .095" forcerange="-20 20"/>
+  </actuator>
+</mujoco>

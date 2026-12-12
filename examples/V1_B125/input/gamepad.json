@@ -1,0 +1,8 @@
+{
+  "mode": "joint",
+  "deadzone": 0.14,
+  "bindings": [
+    {"axis": "LX", "joint": "J1", "rate": 0.55, "inverse": false},
+    {"axis": "LY", "joint": "J2", "rate": 0.55, "inverse": false}
+  ]
+}

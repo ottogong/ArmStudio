@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "examples": [
+    {
+      "id": "bench",
+      "project": "examples/bench/project.json",
+      "preview": "bench.jpg",
+      "title": "教学双轴臂",
+      "summary": "从肩、肘两个关节的给定与反馈开始，再用末端推面推动桌上的方块。",
+      "first": {"script": "scripts/01_joints.py"},
+      "guide": "打开“关节给定与反馈”，查看肘轴的两次设定。按 F5 后，控制台会打印关节反馈和末端位姿。",
+      "scripts": {
+        "scripts/01_joints.py": "关节给定与反馈",
+        "scripts/02_trajectory.py": "连续轨迹",
+        "scripts/03_push.py": "动力学推块",
+        "scripts/04_vision_feedback.py": "相机反馈判停",
+        "scripts/05_csv_experiment.py": "从归档 CSV 运行肩轴实验"
+      },
+      "installable": {
+        "scripts/05_csv_experiment.py": {
+          "inputs": ["data/肩轴试验.csv"],
+          "joints": {"shoulder": {"kind": "hinge", "range_deg": [-6, 12]}}
+        }
+      },
+      "tools": ["instruments", "runs", "planning"]
+    },
+    {
+      "id": "r2",
+      "project": "examples/Arm500_R2/project.json",
+      "preview": "r2.jpg",
+      "title": "Arm500 R2",
+      "summary": "在装配几何上观察转轴、平行夹爪及物体接触，再试相机引导的推块和夹运。",
+      "first": {"script": "scripts/01_parallel_jaws.py"},
+      "guide": "打开“空爪开合”，对照 jaw 和 jaw_follower 的读数。按 F5 可看见两侧指爪一起合拢并回到初始开口。",
+      "scripts": {
+        "scripts/01_parallel_jaws.py": "空爪开合",
+        "scripts/02_push.py": "指背推块",
+        "scripts/03_camera_guided_push.py": "相机引导推块",
+        "scripts/04_grip_transfer.py": "接触夹运",
+        "scripts/05_vision_grip_transfer.py": "RGB-D 视觉闭环夹运",
+        "scripts/06_observe_motion.py": "拍下 200 ms 并测量方块位移",
+        "scripts/07_board_feedback.py": "读取共享串口的板载编码器"
+      },
+      "installable": {
+        "scripts/06_observe_motion.py": {
+          "cameras": ["overhead"], "objects": ["cube"],
+          "setup": "记录 overhead 相机的 RGB-D 和场景物体 cube 的世界位移。要按五次 40 ms 等待采集，先在脚本菜单勾选“按指令推进仿真”。实时模式会计入处理期间的仿真时间。"
+        },
+        "scripts/07_board_feedback.py": {
+          "setup": "直接运行可查看串口共享状态。要观察板端原码，请先在本工程的串口监视器连接并勾选共享；换算关节角还需有效的轴标定。"
+        }
+      },
+      "tools": ["instruments", "planning", "replay", "arduino"]
+    },
+    {
+      "id": "vision",
+      "project": "examples/vision_table/project.json",
+      "preview": "vision.jpg",
+      "title": "三色视觉桌",
+      "summary": "用俯视相机识别四张桌码，测量红、绿、蓝方块顶面的位置与角度。",
+      "first": {"script": "scripts/01_desk_pose.py"},
+      "guide": "打开“桌码与方块位置”。按 F5 后，图像窗口会显示桌码与方块测量结果，控制台列出坐标。",
+      "scripts": {"scripts/01_desk_pose.py": "桌码与方块位置"},
+      "tools": ["instruments", "vision"]
+    },
+    {
+      "id": "slides",
+      "project": "examples/xy_obstacle/project.json",
+      "preview": "slides.jpg",
+      "title": "双滑台绕障",
+      "summary": "在两个直线轴的工作范围内，让探头从障碍西侧移到东侧。",
+      "first": {"tool": "planning"},
+      "guide": "打开“路径试算”，先点“检查直线”查看受阻位置，再点“搜索绕行”比较两条末端路线。",
+      "scripts": {},
+      "tools": ["planning"]
+    },
+    {
+      "id": "v1",
+      "project": "examples/V1_B125/project.json",
+      "preview": "v1.jpg",
+      "title": "一代 B125 手柄试车",
+      "summary": "用最终 170 实体装配的桌夹、两轴机械臂和下挂夹爪试车。指缝固定为 30 mm。",
+      "first": {"tool": "gamepad"},
+      "guide": "在“手柄控制”选择键盘模拟，启用并回中。按住空格，用 A/D 调 J1、S/W 调 J2。主窗口可录制示教，再生成 Python 复演。",
+      "scripts": {"scripts/01_joints.py": "两轴试转与末端读数", "scripts/02_gamepad_take.py": "复演一段手柄示教", "scripts/03_drive_load.py":"反向制动与驱动负载", "scripts/04_live_gamepad.py":"在 Python 中读取手柄并点动"},
+      "installable": {
+        "scripts/04_live_gamepad.py": {
+          "joints": {"J1": {"kind": "hinge"}, "J2": {"kind": "hinge"}},
+          "setup": "F5 从 input/gamepad-state.json 读取 LX、LY，分别点动 J1、J2。独立发布器可来自软件或实体手柄。先松开使能并回中，再按住使能。缺少输入或输入过期时脚本停下并提示。"
+        }
+      },
+      "tools": ["gamepad", "instruments", "planning", "replay"]
+    },
+    {
+      "id": "vision_target",
+      "project": "examples/vision_target/project.json",
+      "preview": "vision_target.jpg",
+      "title": "棋盘选点与路径试算",
+      "summary": "在虚拟棋盘上选一个像素，用成对测点换算为机器人世界坐标，在冻结的双关节台架上检查路径。",
+      "first": {"tool": "vision"},
+      "guide": "在视觉实验室打开“平面配准与量测”，载入工程参考图，再在“机器人世界与路径”载入世界配准。点棋盘中心并设 TCP 世界 +Z 偏移为 24.4 mm。",
+      "scripts": {"scripts/01_board_point.py": "棋盘中心的世界坐标"},
+      "tools": ["vision", "planning", "instruments"]
+    },
+    {
+      "id": "pose_stage",
+      "project": "examples/pose_stage/project.json",
+      "preview": "pose-stage.jpg",
+      "title": "七轴工具位姿台",
+      "summary": "用三个滑轴和四个转轴变换探头朝向，观察转动时如何保持同一个世界坐标。",
+      "first": {"script":"scripts/01_pose.py"},
+      "guide": "按 F5 让探头留在同一点，分别转动 +40° 和 −40°。要改成自己的朝向，在路径试算选择“末端 · 世界 XYZ 与朝向”。",
+      "scripts": {"scripts/01_pose.py":"同一世界点的两种工具朝向"},
+      "tools": ["planning","runs","replay"]
+    },
+    {
+      "id": "v2_j1_j2",
+      "project": "examples/V2_J1_J2/project.json",
+      "preview": "v2-j1-j2.jpg",
+      "title": "V2 双轴裸臂 · RevC 肩座",
+      "summary": "用当前裸臂的肩座、两根 2020 型材和两台电机试转 J1、J2。末端读数取自小臂型材端面中心。",
+      "first": {"script": "scripts/01_two_axes.py"},
+      "guide": "打开“双轴试转”，按 F5 依次转肩、转肘并返回。可在手柄面板点动；已向工程发布手柄 JSON 时，选“实时手柄脚本”。",
+      "scripts": {"scripts/01_two_axes.py": "双轴试转", "scripts/02_transmission.py": "裸臂传动 · 限速与限矩（0 g）", "scripts/03_configuration_space.py": "固定肘轴，对照构型直线与端面圆弧", "scripts/04_live_gamepad.py": "实时手柄脚本"},
+      "installable": {
+        "scripts/04_live_gamepad.py": {
+          "v2_transmission": true,
+          "joints": {"J1": {"kind": "hinge"}, "J2": {"kind": "hinge"}},
+          "setup": "在 V2 上以 0 kg 端面附加载荷运行。外部软件向个人工程的 input/gamepad-state.json 发布；松开使能并回中后可点动。只添加脚本，已有输入和工程参数照常使用。"
+        }
+      },
+      "tools": ["gamepad", "instruments", "planning", "replay"]
+    }
+  ]
+}

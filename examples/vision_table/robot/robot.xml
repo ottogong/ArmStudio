@@ -1,0 +1,69 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mujoco model="Desk reference fixture">
+  <compiler angle="radian" />
+  <asset>
+    <material name="paper" rgba=".96 .96 .96 1" specular="0" shininess="0" />
+    <material name="ink" rgba=".005 .005 .005 1" specular="0" shininess="0" />
+    <texture name="neutral_backdrop" type="skybox" builtin="gradient" rgb1=".23 .23 .23" rgb2=".12 .12 .12" width="64" height="384" />
+  </asset>
+  <worldbody>
+    <body name="desk_fixture">
+      <site name="tip" size=".002" />
+      <body name="tag_7" pos="-0.22 0.32 0" euler="0 0 3.14159265358979">
+        <geom type="box" name="paper_7" pos="0 0 2.5e-05" size="0.026 0.026 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="border_7" pos="0 0 7.5e-05" size="0.02 0.02 2.5e-05" material="ink" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_7_1_1" pos="-0.01 0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_7_1_2" pos="-0.00333333333 0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_7_2_2" pos="-0.00333333333 0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_7_3_1" pos="-0.01 -0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_7_3_2" pos="-0.00333333333 -0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_7_3_3" pos="0.00333333333 -0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_7_3_4" pos="0.01 -0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_7_4_3" pos="0.00333333333 -0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+      </body>
+      <body name="tag_8" pos="-0.22 -0.02 0" euler="0 0 3.14159265358979">
+        <geom type="box" name="paper_8" pos="0 0 2.5e-05" size="0.026 0.026 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="border_8" pos="0 0 7.5e-05" size="0.02 0.02 2.5e-05" material="ink" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_8_1_1" pos="-0.01 0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_8_1_2" pos="-0.00333333333 0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_8_1_3" pos="0.00333333333 0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_8_1_4" pos="0.01 0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_8_2_1" pos="-0.01 0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_8_2_2" pos="-0.00333333333 0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_8_2_3" pos="0.00333333333 0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_8_3_1" pos="-0.01 -0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_8_3_2" pos="-0.00333333333 -0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_8_3_4" pos="0.01 -0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_8_4_1" pos="-0.01 -0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_8_4_3" pos="0.00333333333 -0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+      </body>
+      <body name="tag_9" pos="0.22 -0.02 0" euler="0 0 1.5707963267949">
+        <geom type="box" name="paper_9" pos="0 0 2.5e-05" size="0.026 0.026 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="border_9" pos="0 0 7.5e-05" size="0.02 0.02 2.5e-05" material="ink" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_9_1_1" pos="-0.01 0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_9_1_2" pos="-0.00333333333 0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_9_2_1" pos="-0.01 0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_9_2_2" pos="-0.00333333333 0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_9_2_3" pos="0.00333333333 0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_9_2_4" pos="0.01 0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_9_3_2" pos="-0.00333333333 -0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_9_3_4" pos="0.01 -0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_9_4_2" pos="-0.00333333333 -0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_9_4_3" pos="0.00333333333 -0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+      </body>
+      <body name="tag_10" pos="0.22 0.32 0" euler="0 0 1.5707963267949">
+        <geom type="box" name="paper_10" pos="0 0 2.5e-05" size="0.026 0.026 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="border_10" pos="0 0 7.5e-05" size="0.02 0.02 2.5e-05" material="ink" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_10_1_1" pos="-0.01 0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_10_1_2" pos="-0.00333333333 0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_10_1_3" pos="0.00333333333 0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_10_1_4" pos="0.01 0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_10_2_1" pos="-0.01 0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_10_2_4" pos="0.01 0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_10_3_1" pos="-0.01 -0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_10_3_4" pos="0.01 -0.00333333333 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+        <geom type="box" name="bit_10_4_4" pos="0.01 -0.01 0.000125" size="0.00333333333 0.00333333333 2.5e-05" material="paper" group="2" contype="0" conaffinity="0" mass="0" />
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

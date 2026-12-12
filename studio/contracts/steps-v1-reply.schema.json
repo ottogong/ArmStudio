@@ -1,0 +1,547 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ArmStudio 双轴逐步控制回复 v1",
+  "description": "读取方可忽略新增的结果字段。关节名由 describe 按当前工程报告。",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ]
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "oneOf": [
+            {
+              "$ref": "#/definitions/info"
+            },
+            {
+              "$ref": "#/definitions/state"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "closed": {
+                  "const": true
+                },
+                "checkpoint": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "closed"
+              ],
+              "additionalProperties": true
+            },
+            {
+              "$ref": "#/definitions/probe"
+            },
+            {
+              "$ref": "#/definitions/probeBatch"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ]
+        },
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "enum": [
+                "invalid_request",
+                "simulation_error",
+                "checkpoint_error"
+              ]
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "id",
+        "ok",
+        "error"
+      ],
+      "additionalProperties": true
+    }
+  ],
+  "definitions": {
+    "axes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      },
+      "minProperties": 2,
+      "maxProperties": 2
+    },
+    "contact": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "string"
+        },
+        "distance": {
+          "type": "number"
+        },
+        "point_world_m": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "normal_a_to_b": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "constraint_active": {
+          "type": "boolean"
+        },
+        "slip_speed_m_s": {
+          "type": "number"
+        },
+        "normal_force_n": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tangent_force_n": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "force_world_on_b_n": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "torque_world_on_b_nm": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "distance",
+        "point_world_m",
+        "normal_a_to_b",
+        "constraint_active",
+        "slip_speed_m_s",
+        "normal_force_n",
+        "tangent_force_n",
+        "force_world_on_b_n",
+        "torque_world_on_b_nm"
+      ],
+      "additionalProperties": true
+    },
+    "info": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "const": "armstudio.steps/v1"
+        },
+        "axes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true
+        },
+        "limits_rad": {
+          "type": "object",
+          "minProperties": 2,
+          "maxProperties": 2,
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "dt_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_steps_per_request": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_request_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "world_unit": {
+          "const": "m"
+        },
+        "joint_unit": {
+          "const": "rad"
+        },
+        "time_unit": {
+          "const": "s"
+        },
+        "render": {
+          "const": false
+        },
+        "opened_at_time_s": {
+          "type": "number"
+        },
+        "operations": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "max_probes_per_request": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "format",
+        "axes",
+        "limits_rad",
+        "dt_s",
+        "max_steps_per_request",
+        "max_request_bytes",
+        "world_unit",
+        "joint_unit",
+        "time_unit",
+        "render",
+        "opened_at_time_s"
+      ],
+      "additionalProperties": true
+    },
+    "state": {
+      "type": "object",
+      "properties": {
+        "step_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "time_s": {
+          "type": "number"
+        },
+        "q_rad": {
+          "$ref": "#/definitions/axes"
+        },
+        "target_rad": {
+          "$ref": "#/definitions/axes"
+        },
+        "dq_rad_s": {
+          "$ref": "#/definitions/axes"
+        },
+        "tip_world_m": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "contacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/contact"
+          }
+        }
+      },
+      "required": [
+        "step_index",
+        "time_s",
+        "q_rad",
+        "target_rad",
+        "dq_rad_s",
+        "tip_world_m",
+        "contacts"
+      ],
+      "additionalProperties": true
+    },
+    "probe_contact": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "table",
+            "obstacle",
+            "block",
+            "self"
+          ]
+        },
+        "pair": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "distance_m": {
+          "type": "number"
+        },
+        "point_world_m": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "kind",
+        "pair",
+        "distance_m",
+        "point_world_m"
+      ],
+      "additionalProperties": true
+    },
+    "tangent": {
+      "type": "object",
+      "properties": {
+        "tangent_mm_per_deg": {
+          "type": "object",
+          "minProperties": 2,
+          "maxProperties": 2,
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "singular_values_mm_per_deg": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "rank_tolerance_mm_per_deg": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rank": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "plane_normal_world": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "plane_invertible": {
+          "type": "boolean"
+        },
+        "condition": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "posture": {
+          "enum": [
+            "bent",
+            "extended",
+            "folded"
+          ]
+        }
+      },
+      "required": [
+        "tangent_mm_per_deg",
+        "singular_values_mm_per_deg",
+        "rank_tolerance_mm_per_deg",
+        "rank",
+        "plane_normal_world",
+        "plane_invertible",
+        "condition",
+        "posture"
+      ],
+      "additionalProperties": true
+    },
+    "probe": {
+      "type": "object",
+      "properties": {
+        "step_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "time_s": {
+          "type": "number"
+        },
+        "q_rad": {
+          "$ref": "#/definitions/axes"
+        },
+        "joint_unit": {
+          "const": "rad"
+        },
+        "world_unit": {
+          "const": "m"
+        },
+        "tip_world_m": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "blocked": {
+          "type": "boolean"
+        },
+        "contacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/probe_contact"
+          }
+        },
+        "follower_limit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "differential": {
+          "oneOf": [
+            {
+              "$ref": "#/definitions/tangent"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "step_index",
+        "time_s",
+        "q_rad",
+        "joint_unit",
+        "world_unit",
+        "tip_world_m",
+        "blocked",
+        "contacts",
+        "follower_limit",
+        "differential"
+      ],
+      "additionalProperties": true
+    },
+    "probeBatch": {
+      "type": "object",
+      "properties": {
+        "step_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "time_s": {
+          "type": "number"
+        },
+        "samples": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/definitions/probe"
+          }
+        },
+        "blocked_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 256
+        },
+        "first_blocked_index": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 255
+        }
+      },
+      "required": [
+        "step_index",
+        "time_s",
+        "samples",
+        "blocked_count",
+        "first_blocked_index"
+      ],
+      "additionalProperties": true
+    }
+  }
+}

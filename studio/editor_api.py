@@ -1,0 +1,257 @@
+"""工程脚本可用的 arm 接口、单位和补全上下文。仅从运行环境读取元数据。"""
+import ast
+from dataclasses import dataclass
+from functools import lru_cache
+import inspect
+from io import StringIO
+import re
+import tokenize
+
+from .scripting import _RemoteArm
+
+
+HELP = {
+    "begin_live_jog": "打开仿真手柄点动会话。path 是本机快照路径，rates 指定轴与满杆 rad/s，lead 是相对反馈最大领先角 rad。通常使用示例中的 run_joint_jog 管理整次点动。",
+    "update_live_jog": "处理本机手柄样本、对应原始快照和状态说明。会话按回中、使能与新鲜度决定是否更新仿真目标。一般由 run_joint_jog 连续调用。",
+    "end_live_jog": "释放本次手柄点动和反馈文件。由该会话控制的轴在结束时保持反馈位置。其他控制者较新的关节目标会保留。",
+    "robot": "读取机器人连杆、关节和末端定义。",
+    "joints": "按名称读取关节反馈、目标、速度和限位。转动轴为 rad，滑动轴为 m。主动轴的 drive 包含实际输出、机械功率与复位后累计机械功。",
+    "transmission": "读取 V2 双轴裸臂的传动参数。传入 settings 字典会复位仿真并修改本会话。端点负载 payload_kg 用 kg，J1、J2 的齿隙用 rad，速度和加速度用 rad/s、rad/s²，力矩用 N·m。",
+    "waypoint_model": "读取当前编译模型指纹、关节名称与单位，用于校验路点是否适配。",
+    "configuration_segment": "只读采样双轴构型空间的一段直线。起点和终点各含两个弧度值，按基座到端面的主动转轴排序。samples 含首末点。结果含关节 q、世界 XYZ（m）与该姿态的接触，可在无渲染模式使用。",
+    "compare_paths": "冻结当前现场，对照关节直线 joint 与裸端面直线 cartesian。两轴角度为 rad，世界 XYZ 为 m。samples 取 2 至 10000，names 可指定两个主动转轴及顺序。先查两项的 ok、first_blocked 和 failure；本调用只计算，不会移动机械臂。",
+    "state": "读取当前仿真秒、末端、关节、物体、接触和命令时间。",
+    "pose": "读取末端的世界位置（m）和四元数（w, x, y, z）。",
+    "frames": "取同一步的坐标系快照。用 .names 枚举、.pose() 读取相对位姿、.transform_point() 和 .transform_direction() 换算点和方向。相机采用 OpenCV 轴。",
+    "measure": "在当前仿真时刻记录自定义数值。给出名称、数值、单位，缺测用 None；运行分析可看原始测量与导出 CSV。",
+    "mark": "在当前仿真时刻留下具名事件，可在运行分析的脚本测量中定位。",
+    "contacts": "读取当前接触对及几何距离（m），负值代表穿入。",
+    "set_target": "发送一个主动关节的位置目标。转动轴用 rad，滑动轴用 m；wait 或 step 后读取实际反馈。",
+    "trajectory": "路点为（相对秒数，关节目标字典）。可选 limits 按主动轴指定 speed 和 acceleration，单位为 rad/s、rad/s² 或 m/s、m/s²。会按实际驱动起点延长必要的段。",
+    "preview_trajectory": "在当前现场副本上试走路点。ok 表示完整走完且未发现碰撞或越限。duration / elapsed 用 s，末端误差用 m。max_samples 为 0 至 600，settle_s 为末指令后的观察秒数。",
+    "plan_position": "输入末端世界 XYZ（m）、时长（s）和位置容差（m），返回 ok、reason 和 points。",
+    "plan_pose": "输入末端世界 XYZ（m）与世界四元数 wxyz。分别核对位置（m）、朝向（rad）并检查冻结场景的关节直线路径；通过后可提交 points。",
+    "wait": "推进指定仿真时长，单位 s。",
+    "step": "推进一个工程设定的固定物理步。",
+    "reset": "恢复工程初始姿态和仿真时钟。",
+    "pause": "暂停当前仿真。",
+    "start": "启动当前仿真。",
+    "stop": "停止仿真并取消后续轨迹。",
+    "sensors": "按名字读取最近的传感器采样。time 为仿真秒，value 的单位见 unit。",
+    "board_encoders": "读取本工程串口监视器共享的 MT6701 帧。board_ms 为板上时钟，age_s 为主机帧龄，轴角单位 rad。record=True 时记录新帧或状态变化。",
+    "cameras": "按名字列出工程相机、安装和分辨率。",
+    "capture": "按相机名返回同一步的彩色图、内参和状态。depth=True 同时读取米制深度。",
+    "capture_set": "一次调用冻结一个物理步。从 frames 按相机名称读取 BGR、可选米制深度和各自外参，顶层包含共同的 time、joints 和 sensors。",
+    "start_recording": "按仿真时钟开始相机采集，fps 单位为帧/秒，返回工程内的录像路径。",
+    "stop_recording": "结束脚本发起的相机采集并返回录像结果。",
+    "project_dir": "返回当前工程根目录的绝对路径字符串。",
+    "read_input": "从工程相对路径读取 bytes。F5 和 --record 会归档实际返回的数据文件，可在运行分析中校验和导出。",
+    "show_image": "在桌面预览项目脚本中的 OpenCV BGR 图像。",
+}
+
+
+def methods():
+    out={}
+    for name,func in inspect.getmembers(_RemoteArm,inspect.isfunction):
+        if not name.startswith("_"):
+            signature=inspect.signature(func)
+            out[name]=signature.replace(parameters=list(signature.parameters.values())[1:])
+    return out
+
+
+METHODS=methods()
+_HEAD=r"(?<![\w.])arm\s*\.\s*"
+_QUOTED=r"(?P<quote>['\"])(?P<stem>(?:\\[^\r\n]|(?!(?P=quote))[^\\\r\n])*)\Z"
+_CALL=re.compile(_HEAD+r"(?P<api>set_target|capture|start_recording|frames)\s*\(\s*(?:names?\s*=\s*)?"+_QUOTED)
+_GET=re.compile(_HEAD+r"(?P<api>joints|sensors|cameras|transmission)\s*\(\s*\)\s*\[\s*"+_QUOTED)
+_GEAR=re.compile(_HEAD+r"""(?P<api>transmission)\s*\(\s*\)\s*\[\s*(?P<q>['"])(?P<axis>J[12])(?P=q)\s*\]\s*\[\s*"""+_QUOTED)
+_MEMBER=re.compile(_HEAD+r"(?P<stem>[a-zA-Z_]\w*)?\Z")
+
+
+@lru_cache(maxsize=4)
+def _code_at(before):
+    """用 Python 的词法器识别前缀，排除字符串、注释、未闭合的字符串。"""
+    sentinel="__armstudio_caret__"
+    line=before.count("\n")+1
+    bad_quote_line=0
+    try:
+        for token in tokenize.generate_tokens(StringIO(before+sentinel).readline):
+            if token.type==tokenize.ERRORTOKEN and token.string in ("'",'"'):
+                bad_quote_line=token.start[0]
+            if token.start==(line,len(before.rsplit("\n",1)[-1])):
+                return token.type==tokenize.NAME and token.string==sentinel and bad_quote_line!=line
+    except (tokenize.TokenError,SyntaxError):
+        pass
+    return False
+
+
+@dataclass
+class Context:
+    kind: str
+    prefix: str
+    left: str
+    right: str
+    prepend: str=""
+    axis: str=""
+
+    def replacement(self,name,after):
+        if self.kind!="method":
+            text=repr(name)
+            return text,len(text)
+        text=self.prepend+name
+        if after[len(self.right):].lstrip().startswith("("):
+            return text,len(text)
+        text+="()"
+        return text,len(text)-int(bool(METHODS[name].parameters))
+
+
+def context(before,after="",explicit=False):
+    for pattern in (_CALL,_GET,_GEAR,_MEMBER):
+        m=pattern.search(before)
+        if m is None:
+            continue
+        if not _code_at(before[:m.start()]):
+            return None
+        stem=m.group("stem") or ""
+        if pattern is _MEMBER:
+            return Context("method",stem,stem,re.match(r"\w*",after).group())
+        quote=m.group("quote")
+        try:
+            prefix=ast.literal_eval(quote+stem+quote)
+        except (SyntaxError,ValueError):
+            return None
+        # A matching teammate or IDE may have already inserted the closing quote.
+        end=re.match(r"(?:\\.|[^\\\r\n"+re.escape(quote)+r"])*"+re.escape(quote),after)
+        return Context(m.group("api"),prefix,quote+stem,end.group() if end else "",
+                       axis=m.group("axis") if pattern is _GEAR else "")
+    if explicit and (not before or re.search(r"[\s=(,\[]\Z",before)):
+        if _code_at(before):
+            return Context("method","","","","arm.")
+    return None
+
+
+def candidates(ctx,session):
+    if ctx.kind=="method":
+        return [(n,n+str(sig),HELP.get(n,"")) for n,sig in METHODS.items() if n.startswith(ctx.prefix)]
+    if ctx.kind=="transmission":
+        try:
+            config=session.transmission()
+        except ValueError:
+            return []
+        if ctx.axis:
+            config=config[ctx.axis]
+        hints={"enabled":"启用传动", "payload_kg":"端点负载 kg", "J1":"肩轴", "J2":"肘轴",
+               "backlash_rad":"齿隙 rad", "speed_rad_s":"速度 rad/s",
+               "acceleration_rad_s2":"加速度 rad/s²", "torque_nm":"力矩上限 N·m"}
+        return [(k,k,hints.get(k,"")) for k in config if k.startswith(ctx.prefix)]
+    if ctx.kind in ("set_target","joints"):
+        out=[]
+        for name,j in session.joints().items():
+            if not name.startswith(ctx.prefix) or ctx.kind=="set_target" and j["target"] is None:
+                continue
+            unit="rad" if j["kind"]=="hinge" else "m"
+            out.append((name,name,f"{j['minimum']:.5g} 至 {j['maximum']:.5g} {unit}"+(" · 从动" if j["target"] is None else "")))
+        return out
+    if ctx.kind=="sensors":
+        return [(n,n,str(s.get("unit",""))) for n,s in session.sensors().items() if n.startswith(ctx.prefix)]
+    if ctx.kind=="frames":
+        return [(n,n,"工程坐标系") for n in session.frames().names if n.startswith(ctx.prefix)]
+    return [(n,n,f"{c['width']} × {c['height']}") for n,c in session.cameras().items() if n.startswith(ctx.prefix)]
+
+
+def example(name,session):
+    if name in ("begin_live_jog","update_live_jog","end_live_jog"):
+        from .configuration_space import default_axes
+        axes=default_axes(session.engine)
+        if len(axes)!=2:
+            return ""
+        return ("from pathlib import Path\nfrom math import radians\n"
+                "from studio.gamepad_input import run_joint_jog\n"
+                'source = Path(arm.project_dir()) / "input/gamepad-state.json"\n'
+                f'rates = {{"LX": ({axes[0]!r}, radians(25)), "LY": ({axes[1]!r}, radians(20))}}\n'
+                'run_joint_jog(arm, source, rates, duration=3, model="软件点动", lead=radians(2))')
+    if name in ("configuration_segment", "compare_paths"):
+        chain=[n for n in session.engine.tip_chain if session.engine._joints[n].kind=="hinge"
+               and session.engine._joints[n].actuator is not None][:2]
+        if len(chain)!=2:
+            return ""
+        setup = ('from math import radians\n'
+                'joints = arm.joints()\n'
+                f'start = [joints[n]["value"] for n in {chain!r}]\n'
+                f'axis = joints[{chain[0]!r}]\n'
+                'end = [min(axis["maximum"], start[0]+radians(15)), start[1]]\n')
+        if name == "compare_paths":
+            return (setup + f'result = arm.compare_paths(start, end, samples=33, names={chain!r})\n'
+                    'for name in ("joint", "cartesian"):\n'
+                    '    route = result[name]\n'
+                    '    print(name, "自由且到达", route["ok"], "首个受阻采样", route["first_blocked"])\n'
+                    '    if route["failure"]:\n'
+                    '        print(route["failure"]["message"])')
+        return (setup + 'path = arm.configuration_segment(start, end, samples=33)\n'
+                'print("关节顺序", path["names"], "末端 XYZ (m)", path["samples"][-1]["xyz"])')
+    if name=="transmission":
+        try:
+            session.transmission()
+        except ValueError:
+            return ""
+        return ('from math import radians\n'
+                'config = arm.transmission()\n'
+                'print("传动已启用", config["enabled"], "端面附加质量 kg", config["payload_kg"])\n'
+                'print("J1 齿隙 rad", config["J1"]["backlash_rad"])\n'
+                'try_slow_j1 = False  # 改成 True 会复位仿真，并在本会话试用 18°/s 限速\n'
+                'if try_slow_j1:\n'
+                '    if config["payload_kg"] != 0:\n'
+                '        raise ValueError("此限速示例用于 0 g 裸臂，已保留当前传动设置。")\n'
+                '    arm.transmission({"enabled": True, "J1": {"speed_rad_s": radians(18)}})\n'
+                '    # 在这里加入试车动作。完成后用 arm.transmission(config) 恢复参数并复位。')
+    if name=="measure":
+        return 'arm.measure("末端高度", arm.pose()["pos"][2], "m")'
+    if name=="mark":
+        return 'arm.mark("开始观察")'
+    if name=="read_input":
+        return ('from pathlib import Path\nrelative = "data/肩轴试验.csv"\n'
+                'if (Path(arm.project_dir()) / relative).is_file():\n'
+                '    print(arm.read_input(relative).decode("utf-8-sig"))\n'
+                'else:\n    print("请将 relative 改为本工程的数据文件路径")')
+    if name in ("set_target","trajectory","preview_trajectory"):
+        joint=next(((n,j) for n,j in session.joints().items() if j["target"] is not None),None)
+        if joint is None:
+            return ""
+        n,j=joint
+        lo,hi=j["minimum"],j["maximum"]
+        goal=min(hi,max(lo,j["target"]+.06*(hi-lo)*(1 if j["target"]<=(lo+hi)/2 else -1)))
+        unit="rad" if j["kind"]=="hinge" else "m"
+        if name=="preview_trajectory":
+            return (f"points = [(0.6, {{{n!r}: {goal:.9g}}})]  # {unit}\n"
+                    'result = arm.preview_trajectory(points)\n'
+                    'print(result["message"], "末端峰值误差 m", result["peak_tip_error"])\n'
+                    'if result["ok"]:\n    print("试走通过，可提交这组路点")\n'
+                    '    # arm.trajectory(points)')
+        cmd=(f"arm.set_target({n!r}, {goal:.9g})  # {unit}\narm.wait(0.4)" if name=="set_target" else
+             f"arm.trajectory([(0.6, {{{n!r}: {goal:.9g}}})])  # {unit}")
+        return cmd+f"\nprint(arm.joints()[{n!r}]['value'])"
+    if name=="plan_position":
+        return 'xyz = arm.pose()["pos"]\nplan = arm.plan_position(xyz)\nprint(plan["ok"], plan["reason"])'
+    if name=="plan_pose":
+        return 'tip = arm.pose()\nplan = arm.plan_pose(tip["pos"], tip["quat"])\nprint(plan["ok"], plan["reason"], plan["error_m"], plan["error_rad"])'
+    if name=="frames":
+        tip="site:"+session.project.data["tip"]
+        return f'snap = arm.frames()\nprint(snap.time, snap.names)\nprint(snap.pose({tip!r})["pos"])'
+    if name=="capture_set":
+        names=list(session.cameras())[:2]
+        return f'group = arm.capture_set({names!r}, depth=True)\nprint(group["time"], list(group["frames"]))' if names else ""
+    if name in ("capture","show_image","start_recording"):
+        camera=next(iter(session.cameras()),None)
+        if camera is None:
+            return ""
+        if name=="start_recording":
+            return f"arm.start_recording({camera!r}, fps=10)\narm.wait(0.3)\nprint(arm.stop_recording())"
+        get=f"frame = arm.capture({camera!r})"
+        return get+('\narm.show_image("相机画面", frame["bgr"])' if name=="show_image" else '\nprint(frame["bgr"].shape)')
+    if name=="stop_recording":
+        return example("start_recording",session)
+    if name=="wait":
+        return 'arm.wait(0.2)\nprint(arm.state()["time"])'
+    if name in ("start","stop","pause","reset","step"):
+        return f'arm.{name}()\nprint(arm.state()["time"])'
+    return f"print(arm.{name}())"

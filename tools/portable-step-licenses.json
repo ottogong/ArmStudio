@@ -1,0 +1,51 @@
+[
+  {
+    "filename": "step-8.0.1.1.0-packaging-LICENSE.txt",
+    "upstream_name": "packaging-LICENSE.txt",
+    "size": 11357,
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "url": "https://api.github.com/repos/CadQuery/ocp-build-system/git/blobs/261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+    "transport": "github-blob",
+    "release": "https://github.com/CadQuery/ocp-build-system/blob/eace4e42cfa2c162ac39bc36864534fe5f5787a6/LICENSE",
+    "packages": [
+      "cadquery-ocp-proxy",
+      "cadquery-ocp-novtk"
+    ]
+  },
+  {
+    "filename": "step-8.0.1.1.0-OCP-LICENSE.txt",
+    "upstream_name": "OCP-LICENSE.txt",
+    "size": 11346,
+    "sha256": "a13caea71627202ad33cc4cafafdd18e667e16716488f8d9c568127121fb89fd",
+    "url": "https://api.github.com/repos/CadQuery/OCP/git/blobs/973d76657112f210a900b1e6986cff0963747753",
+    "transport": "github-blob",
+    "release": "https://github.com/CadQuery/OCP/blob/a6d078cfda3e5e695c68d2bfbfe38e91b0ccb566/LICENSE",
+    "packages": [
+      "cadquery-ocp-novtk"
+    ]
+  },
+  {
+    "filename": "step-8.0.1.1.0-OCCT-LGPL21.txt",
+    "upstream_name": "OCCT-LGPL21.txt",
+    "size": 26434,
+    "sha256": "e237fa56668030e928551ddd60f05df5fe957f75eab874bbd017e085ed722e7c",
+    "url": "https://api.github.com/repos/Open-Cascade-SAS/OCCT/git/blobs/732811e4f1faf71870b7350f211b26e00d7bfbe9",
+    "transport": "github-blob",
+    "release": "https://github.com/Open-Cascade-SAS/OCCT/blob/b8f597c677811d1f9f4d8a97f5ae2825c0353a42/LICENSE_LGPL_21.txt",
+    "packages": [
+      "cadquery-ocp-novtk"
+    ]
+  },
+  {
+    "filename": "step-8.0.1.1.0-OCCT-LGPL-exception.txt",
+    "upstream_name": "OCCT-LGPL-exception.txt",
+    "size": 663,
+    "sha256": "04580a884ea6cea294402649ff7b5cbb167d47462d1340a4ed33e550db10a81b",
+    "url": "https://api.github.com/repos/Open-Cascade-SAS/OCCT/git/blobs/263d14ef75d9172e59213d880605729eed3041fc",
+    "transport": "github-blob",
+    "release": "https://github.com/Open-Cascade-SAS/OCCT/blob/b8f597c677811d1f9f4d8a97f5ae2825c0353a42/OCCT_LGPL_EXCEPTION.txt",
+    "packages": [
+      "cadquery-ocp-novtk"
+    ]
+  }
+]

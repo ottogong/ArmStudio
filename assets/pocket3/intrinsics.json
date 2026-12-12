@@ -1,0 +1,83 @@
+{
+  "image_size": [
+    1280,
+    720
+  ],
+  "pattern_inner_corners": [
+    9,
+    6
+  ],
+  "square_mm": 25,
+  "camera_matrix": [
+    [
+      757.8903253632628,
+      0.0,
+      636.6909011869085
+    ],
+    [
+      0.0,
+      757.5838572705621,
+      362.04509427237315
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "dist_coeffs": [
+    0.20227289742709642,
+    -0.5746988038114019,
+    -0.0016183001604081967,
+    -0.001560879787376427,
+    0.5112569627062645
+  ],
+  "rms_px": 0.19986517648720484,
+  "per_view_rms_px": {
+    "pose_01.png": 0.2,
+    "pose_02.png": 0.282,
+    "pose_03.png": 0.234,
+    "pose_04.png": 0.234,
+    "pose_05.png": 0.192,
+    "pose_06.png": 0.232,
+    "pose_07.png": 0.189,
+    "pose_08.png": 0.144,
+    "pose_09.png": 0.144,
+    "pose_10.png": 0.175,
+    "pose_11.png": 0.199,
+    "pose_12.png": 0.184,
+    "pose_13.png": 0.167,
+    "pose_14.png": 0.187,
+    "pose_15.png": 0.21,
+    "pose_16.png": 0.205,
+    "pose_17.png": 0.198,
+    "pose_18.png": 0.176
+  },
+  "holdout_rms_px_before_final_refit": {
+    "pose_03.png": 0.275,
+    "pose_08.png": 0.136,
+    "pose_13.png": 0.169,
+    "pose_18.png": 0.195
+  },
+  "used_images": [
+    "pose_01.png",
+    "pose_02.png",
+    "pose_03.png",
+    "pose_04.png",
+    "pose_05.png",
+    "pose_06.png",
+    "pose_07.png",
+    "pose_08.png",
+    "pose_09.png",
+    "pose_10.png",
+    "pose_11.png",
+    "pose_12.png",
+    "pose_13.png",
+    "pose_14.png",
+    "pose_15.png",
+    "pose_16.png",
+    "pose_17.png",
+    "pose_18.png"
+  ],
+  "mode": "Pocket 3 USB, actual focus/zoom setting not read back"
+}

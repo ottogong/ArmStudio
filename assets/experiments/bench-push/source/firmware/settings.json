@@ -1,0 +1,5 @@
+{
+  "sketch": "ArmHeartbeat/ArmHeartbeat.ino",
+  "fqbn": "arduino:avr:uno"
+}
+

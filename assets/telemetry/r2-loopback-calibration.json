@@ -1,0 +1,21 @@
+{
+  "schema": "armstudio.r2-output-encoder/v1",
+  "model_sha256": "6edc02601ae41195b24358943df7e3060fd0f90cf5711a0b0cc8ccdc986865de",
+  "source": "software_loopback",
+  "port": "loop://",
+  "assembly": "软件回环教学夹具",
+  "counts": 16384,
+  "sensor_turns_per_joint_turn": 1,
+  "axes": {
+    "J1": {
+      "raw": 16380,
+      "joint_deg": 30,
+      "direction": 1
+    },
+    "J2": {
+      "raw": 8000,
+      "joint_deg": 95,
+      "direction": -1
+    }
+  }
+}

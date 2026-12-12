@@ -1,0 +1,115 @@
+<mujoco model="视觉标定棋盘台架">
+  <compiler angle="radian" />
+  <worldbody>
+    <body name="base">
+      <geom name="foot" type="cylinder" pos="0 0 .009" size=".028 .009" rgba=".16 .22 .25 1" />
+      <geom name="column" type="cylinder" pos="0 0 .04" size=".016 .025" rgba=".38 .49 .51 1" />
+      <body name="upper" pos="0 0 .068">
+        <joint name="shoulder" type="hinge" axis="0 0 1" range="-2.1 2.1" damping=".18" armature=".001" />
+        <inertial pos=".043 0 0" mass=".14" diaginertia=".00002 .00010 .00010" />
+        <geom name="upper_beam" type="capsule" fromto="0 0 0 .09 0 0" size=".012" rgba=".13 .54 .55 1" />
+        <body name="forearm" pos=".09 0 0">
+          <joint name="elbow" type="hinge" axis="0 0 1" range="-2.2 2.2" damping=".11" armature=".0005" />
+          <inertial pos=".053 0 -.01" mass=".10" diaginertia=".00003 .00008 .00008" />
+          <geom name="elbow_hub" type="cylinder" size=".014 .009" pos="0 0 .005" rgba=".26 .35 .39 1" />
+          <geom name="fore_beam" type="capsule" fromto="0 0 0 .085 0 0" size=".010" rgba=".28 .75 .69 1" />
+          <geom name="paddle" type="box" pos=".085 0 -.035" size=".013 .006 .024" rgba=".96 .68 .29 1" />
+          <site name="tip" pos=".085 0 -.043" size=".0025" rgba="1 .88 .45 1" />
+        </body>
+      </body>
+    </body>
+    <body name="survey_board" pos=".043 .037 0" euler="0 0 .10">
+      <geom name="margin" type="box" pos="0.06000 0.04500 0.00020" size="0.06600 0.05100 0.00020" rgba=".96 .96 .96 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_0_0" type="box" pos="0.00750 0.00750 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_1_0" type="box" pos="0.02250 0.00750 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_2_0" type="box" pos="0.03750 0.00750 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_3_0" type="box" pos="0.05250 0.00750 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_4_0" type="box" pos="0.06750 0.00750 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_5_0" type="box" pos="0.08250 0.00750 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_6_0" type="box" pos="0.09750 0.00750 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_7_0" type="box" pos="0.11250 0.00750 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_0_1" type="box" pos="0.00750 0.02250 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_1_1" type="box" pos="0.02250 0.02250 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_2_1" type="box" pos="0.03750 0.02250 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_3_1" type="box" pos="0.05250 0.02250 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_4_1" type="box" pos="0.06750 0.02250 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_5_1" type="box" pos="0.08250 0.02250 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_6_1" type="box" pos="0.09750 0.02250 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_7_1" type="box" pos="0.11250 0.02250 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_0_2" type="box" pos="0.00750 0.03750 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_1_2" type="box" pos="0.02250 0.03750 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_2_2" type="box" pos="0.03750 0.03750 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_3_2" type="box" pos="0.05250 0.03750 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_4_2" type="box" pos="0.06750 0.03750 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_5_2" type="box" pos="0.08250 0.03750 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_6_2" type="box" pos="0.09750 0.03750 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_7_2" type="box" pos="0.11250 0.03750 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_0_3" type="box" pos="0.00750 0.05250 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_1_3" type="box" pos="0.02250 0.05250 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_2_3" type="box" pos="0.03750 0.05250 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_3_3" type="box" pos="0.05250 0.05250 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_4_3" type="box" pos="0.06750 0.05250 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_5_3" type="box" pos="0.08250 0.05250 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_6_3" type="box" pos="0.09750 0.05250 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_7_3" type="box" pos="0.11250 0.05250 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_0_4" type="box" pos="0.00750 0.06750 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_1_4" type="box" pos="0.02250 0.06750 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_2_4" type="box" pos="0.03750 0.06750 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_3_4" type="box" pos="0.05250 0.06750 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_4_4" type="box" pos="0.06750 0.06750 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_5_4" type="box" pos="0.08250 0.06750 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_6_4" type="box" pos="0.09750 0.06750 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_7_4" type="box" pos="0.11250 0.06750 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_0_5" type="box" pos="0.00750 0.08250 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_1_5" type="box" pos="0.02250 0.08250 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_2_5" type="box" pos="0.03750 0.08250 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_3_5" type="box" pos="0.05250 0.08250 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_4_5" type="box" pos="0.06750 0.08250 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_5_5" type="box" pos="0.08250 0.08250 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_6_5" type="box" pos="0.09750 0.08250 0.00050" size="0.00750 0.00750 0.00010" rgba=".98 .98 .98 1" contype="0" conaffinity="0" group="2" />
+      <geom name="cell_7_5" type="box" pos="0.11250 0.08250 0.00050" size="0.00750 0.00750 0.00010" rgba=".01 .01 .01 1" contype="0" conaffinity="0" group="2" />
+      <site name="P1_1" pos="0.01500 0.01500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P2_1" pos="0.03000 0.01500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P3_1" pos="0.04500 0.01500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P4_1" pos="0.06000 0.01500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P5_1" pos="0.07500 0.01500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P6_1" pos="0.09000 0.01500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P7_1" pos="0.10500 0.01500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P1_2" pos="0.01500 0.03000 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P2_2" pos="0.03000 0.03000 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P3_2" pos="0.04500 0.03000 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P4_2" pos="0.06000 0.03000 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P5_2" pos="0.07500 0.03000 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P6_2" pos="0.09000 0.03000 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P7_2" pos="0.10500 0.03000 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P1_3" pos="0.01500 0.04500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P2_3" pos="0.03000 0.04500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P3_3" pos="0.04500 0.04500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P4_3" pos="0.06000 0.04500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P5_3" pos="0.07500 0.04500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P6_3" pos="0.09000 0.04500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P7_3" pos="0.10500 0.04500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P1_4" pos="0.01500 0.06000 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P2_4" pos="0.03000 0.06000 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P3_4" pos="0.04500 0.06000 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P4_4" pos="0.06000 0.06000 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P5_4" pos="0.07500 0.06000 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P6_4" pos="0.09000 0.06000 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P7_4" pos="0.10500 0.06000 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P1_5" pos="0.01500 0.07500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P2_5" pos="0.03000 0.07500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P3_5" pos="0.04500 0.07500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P4_5" pos="0.06000 0.07500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P5_5" pos="0.07500 0.07500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P6_5" pos="0.09000 0.07500 .0006" size=".00001" rgba="0 0 0 0" />
+      <site name="P7_5" pos="0.10500 0.07500 .0006" size=".00001" rgba="0 0 0 0" />
+    </body>
+  </worldbody>
+  <contact>
+    <exclude body1="base" body2="upper" />
+  </contact>
+  <actuator>
+    <position name="shoulder_drive" joint="shoulder" kp="18" ctrlrange="-2.1 2.1" forcerange="-3 3" />
+    <position name="elbow_drive" joint="elbow" kp="12" ctrlrange="-2.2 2.2" forcerange="-2 2" />
+  </actuator>
+</mujoco>

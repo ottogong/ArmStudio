@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>双轴构型与端面轨迹 · ArmStudio</title>
+<style>
+:root{color-scheme:light;--ink:#223344;--blue:#195994;--ochre:#875023;--brick:#a52922;--grid:#d4dce3}
+*{box-sizing:border-box}body{margin:0;background:#f2f3f4;color:var(--ink);font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:1160px;margin:auto;padding:22px 24px 28px}header{border-bottom:2px solid #34516c;margin-bottom:14px}h1{font-size:24px;margin:0}h2{font-size:17px;margin:0 0 6px}p{margin:5px 0 10px}.plots{display:grid;grid-template-columns:1fr 1fr;gap:12px}.card,.controls{background:white;border:1px solid #b9c3cc;padding:12px 14px;min-width:0}svg{display:block;width:100%;height:auto;overflow:visible;font:12px "Segoe UI","Microsoft YaHei",sans-serif}.heading,.tools,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.heading{justify-content:space-between;min-height:36px}.legend{margin:8px 0}.key{display:inline-flex;align-items:center;gap:6px}.sw{width:25px;border-top:3px solid var(--blue)}.alt{border-top:3px dashed var(--ochre)}.hit{color:var(--brick);font-weight:bold}label,button,select{font:inherit}button,select{border:1px solid #8998a5;border-radius:2px;background:#fafbfc;color:inherit;padding:3px 8px}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #1764a6;outline-offset:2px}.controls{margin-top:12px}.tools input{flex:1;min-width:125px;accent-color:var(--blue)}.tools output{min-width:98px;font-variant-numeric:tabular-nums}.tables{overflow-x:auto}table{margin-top:8px;border-collapse:collapse;width:100%;text-align:right;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid var(--grid);padding:5px 7px;white-space:nowrap}th:first-child,td:first-child,td:last-child{text-align:left}th{font-size:13px}.muted{color:#526271;font-size:13px}#gap{font-weight:600}ul{padding-left:20px;margin:5px 0}@media(max-width:720px){main{padding:12px}.plots{grid-template-columns:1fr}.card{padding:7px 10px}.tools{gap:5px}}@media print{.tools button,.tools input,select{display:none}.controls,.card{break-inside:avoid}}
+.jump{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin:8px 0 2px}.jump output{font-size:13px;overflow-wrap:anywhere}.jump button{max-width:100%;overflow-wrap:anywhere}.jump button:disabled{color:#66717a;border-color:#c7cdd2;background:#f3f4f5}.jump [hidden]{display:none}@media print{.jump button{display:none}}
+</style></head><body><main>
+<header><h1 id="title">双轴构型与端面轨迹</h1><p id="subtitle">拖动同一个游标，对照关节角和小臂端面的世界坐标。</p></header>
+<section class="plots"><article class="card"><div class="heading"><h2>关节构型</h2><span class="muted">度</span></div><svg id="angle" viewBox="0 0 460 276" role="img" aria-label="两轴关节角及当前游标"></svg></article>
+<article class="card"><div class="heading"><h2>端面世界轨迹</h2><label>投影 <select id="projection"><option>XY</option><option>XZ</option><option>YZ</option></select></label></div><svg id="world" viewBox="0 0 460 276" role="img" aria-label="世界坐标等比例投影及当前游标"></svg></article></section>
+<section class="controls"><div class="legend" id="legend"></div>
+<div class="tools"><label for="slider">路线进度</label><input id="slider" type="range" min="0" step="1" value="0" aria-label="同进度采样游标"><output id="position" for="slider"></output><button id="play" type="button">播放</button></div>
+<div class="jump" role="group" aria-labelledby="jump-label"><span id="jump-label"></span><button id="jump-prev" type="button"></button><button id="jump-next" type="button"></button><button id="jump-edge" type="button" hidden></button><output id="jump-note" aria-live="polite"></output></div>
+<div class="tables"><table><thead><tr id="columns"></tr></thead><tbody id="readout"></tbody></table></div><p id="gap"></p><ul id="notes" class="muted"></ul>
+<p class="muted" id="explanation">游标吸附到原始采样。进度表示这段路线的比例，播放速度仅用于浏览。红叉表示受阻采样，两点之间的碰撞状态未知。打开本文件不会连接机械臂或更改工程。</p></section>
+<noscript>双图需要浏览器启用 JavaScript。本页只使用文件内的采样和脚本，无网络请求。</noscript></main>
+<script type="application/json" id="payload"><!--ARMSTUDIO_DATA--></script>
+<script>
+"use strict";
+const data=JSON.parse(document.querySelector("#payload").textContent),routes=data.routes,names=data.names;
+const el=id=>document.getElementById(id),slider=el("slider"),project=el("projection"),play=el("play");
+const base=routes.reduce((a,b)=>a.samples.length>=b.samples.length?a:b).samples,colors=["#195994","#875023"];
+const trial=data.mode==="gamepad-trial",phaseName={neutral:"等回中",ready:"已就绪",active:"使能中",off:"已释放"};
+// Keep exact sensor/path samples even if two routes used different progress grids.
+const progress=Array.from(new Set(routes.flatMap(route=>route.samples.map(row=>row[0])))).sort((a,b)=>a-b);
+function lowerBound(items,value,get){
+ let lo=0,hi=items.length;
+ while(lo<hi){const mid=(lo+hi)>>>1;if(get(items[mid])<value)lo=mid+1;else hi=mid}
+ return lo;
+}
+const scalar=x=>x, rowProgress=row=>row[0];
+const R={x:60,y:15,w:375,h:202},dims=[[3,4],[3,5],[4,5]],axis=["X","Y","Z"];
+function node(tag,props={},parent,text){const n=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(props))n.setAttribute(k,v);if(text!==undefined)n.textContent=text;parent.append(n);return n}
+function html(tag,par,txt,cl){const n=document.createElement(tag);if(cl)n.className=cl;if(txt!==undefined)n.textContent=txt;par.append(n);return n}
+const ranges=Array.from({length:6},()=>[Infinity,-Infinity]);for(const route of routes)for(const v of route.samples)for(let k=1;k<=5;k++){ranges[k][0]=Math.min(ranges[k][0],v[k]);ranges[k][1]=Math.max(ranges[k][1],v[k])}
+if(trial){for(const row of base)for(let i=1;i<=2;i++)if(row[6+i]!==null){ranges[i][0]=Math.min(ranges[i][0],row[6+i]);ranges[i][1]=Math.max(ranges[i][1],row[6+i])}
+ el("title").textContent="手柄试走 · 关节与端面反馈";document.title=el("title").textContent+" · ArmStudio";
+ el("subtitle").textContent="选取一拍，核对手柄给出的关节目标、仿真的实际角度和小臂端面位置。";
+ el("explanation").textContent="世界轨迹取自当拍仿真端面。此记录没有目标端面和碰撞字段。播放速度只用于浏览，打开文件不会驱动机械臂。";
+ if(data.trace.reason)html("li",el("notes"),"收尾 · "+data.trace.reason)}
+const span=k=>ranges[k][1]-ranges[k][0];let win=0;for(let i=1;i<3;i++)if(span(dims[i][0])*span(dims[i][1])>span(dims[win][0])*span(dims[win][1]))win=i;project.selectedIndex=win;
+for(const [i,r] of routes.entries()){const k=html("span",el("legend"),undefined,"key");html("span",k,undefined,i?"sw alt":"sw");html("span",k,r.label+" · "+r.samples.length+" 点");if(r.reason||r.cancelled)html("li",el("notes"),r.label+" · "+(r.reason||"计算已取消，仅显示已生成的采样。"))}
+if(trial){const k=html("span",el("legend"),undefined,"key");html("span",k,undefined,"sw alt");html("span",k,"驱动目标 · 仅关节图")}else html("span",el("legend"),"× 受阻采样","hit");
+for(const h of [trial?"来源":"路线",names[0]+" (°)",names[1]+" (°)","X (mm)","Y (mm)","Z (mm)",trial?"手柄阶段":"当前采样"])html("th",el("columns"),h);
+function num(v){return Number(v.toFixed(3)).toString()}
+function tickStep(raw){let n=Math.pow(10,Math.floor(Math.log10(raw)));return ([1,2,5,10].find(x=>x*n>=raw)||10)*n}
+function chart(id,ix,iy,lx,ly){
+ const s=el(id);s.replaceChildren();const mx=(ranges[ix][0]+ranges[ix][1])/2,my=(ranges[iy][0]+ranges[iy][1])/2;
+ const ratio=Math.max(span(ix)*1.17/R.w,span(iy)*1.17/R.h,(id==="angle"?4:8)/R.h);
+ const halfx=ratio*R.w/2,halfy=ratio*R.h/2;
+ const X=v=>R.x+R.w/2+(v-mx)/ratio,Y=v=>R.y+R.h/2-(v-my)/ratio;
+ node("rect",{x:R.x,y:R.y,width:R.w,height:R.h,fill:"#f8fafb",stroke:"#9aaab8"},s);
+ const step=tickStep(ratio*56);
+ for(let i=Math.ceil((mx-halfx)/step),j=0;j<15 && i*step<=mx+halfx;i++,j++){
+  let x=X(i*step);node("line",{x1:x,y1:R.y,x2:x,y2:R.y+R.h,stroke:"#d4dce3"},s);node("text",{x,y:R.y+R.h+17,"text-anchor":"middle",fill:"#3f5263"},s,num(i*step))}
+ for(let i=Math.ceil((my-halfy)/step),j=0;j<12 && i*step<=my+halfy;i++,j++){
+  let y=Y(i*step);node("line",{x1:R.x,y1:y,x2:R.x+R.w,y2:y,stroke:"#d4dce3"},s);node("text",{x:R.x-6,y:y+4,"text-anchor":"end",fill:"#3f5263"},s,num(i*step))}
+ node("text",{x:R.x+R.w/2,y:264,"text-anchor":"middle",fill:"#223344"},s,lx);
+ node("text",{transform:"translate(14 112) rotate(-90)","text-anchor":"middle",fill:"#223344"},s,ly);
+ const markers=[];for(const [k,r] of routes.entries()){
+   const a=r.samples;let last=null,path="",hits="",seen=new Set();
+   for(let i=0;i<a.length;i++){let p=a[i],x=X(p[ix]),y=Y(p[iy]);
+     if(!last||Math.abs(x-last[0])+Math.abs(y-last[1])>.43||i===a.length-1){path+=(last?"L":"M")+x.toFixed(2)+" "+y.toFixed(2);last=[x,y]}
+     if(p[6]){const cell=Math.round(x/4)+","+Math.round(y/4);if(!seen.has(cell)){seen.add(cell);hits+="M"+(x-2.5)+" "+(y-2.5)+"l5 5m0 -5l-5 5"}}}
+   node("path",{d:path,fill:"none",stroke:colors[k],"stroke-width":k?2.5:3,"stroke-dasharray":k?"6 4":"none"},s);
+   if(a.length===1)node("circle",{cx:X(a[0][ix]),cy:Y(a[0][iy]),r:2.5,fill:colors[k]},s);
+   node("path",{d:hits,fill:"none",stroke:"#a52922","stroke-width":1.6},s);
+  }
+ let target=null;if(trial && id==="angle"){
+   let path="",last=null;for(let i=0;i<base.length;i++){const p=base[i];if(p[7]===null||p[8]===null){last=null;continue}
+     const x=X(p[7]),y=Y(p[8]);if(!last||Math.abs(x-last[0])+Math.abs(y-last[1])>.43||i===base.length-1){
+       path+=(last?"L":"M")+x.toFixed(2)+" "+y.toFixed(2);last=[x,y]}}
+   node("path",{d:path,fill:"none",stroke:colors[1],"stroke-width":2.2,"stroke-dasharray":"6 4"},s);
+   target=node("rect",{width:9,height:9,fill:"white",stroke:colors[1],"stroke-width":2.5},s)}
+ for(let k=0;k<routes.length;k++)markers.push(node(k?"rect":"circle",k?{width:9,height:9,fill:"white",stroke:colors[k],"stroke-width":2.5}:{r:6,fill:"white",stroke:colors[k],"stroke-width":3},s));
+ return rows=>{rows.forEach((row,k)=>{const m=markers[k];m.setAttribute("visibility",row?"visible":"hidden");if(row){m.setAttribute(k?"x":"cx",X(row[ix])-(k?4.5:0));m.setAttribute(k?"y":"cy",Y(row[iy])-(k?4.5:0))}});
+ if(target){const p=rows[0],show=p&&p[7]!==null&&p[8]!==null;target.setAttribute("visibility",show?"visible":"hidden");if(show){target.setAttribute("x",X(p[7])-4.5);target.setAttribute("y",Y(p[8])-4.5)}}}
+}
+let plotQ=chart("angle",1,2,names[0]+" (°)",names[1]+" (°)"),plotW;
+function world(){const [x,y]=dims[project.selectedIndex];plotW=chart("world",x,y,axis[x-3]+" (mm)",axis[y-3]+" (mm)")}
+function find(a,u){const row=a[lowerBound(a,u,rowProgress)];return row&&row[0]===u?row:null}
+function render(){let index=Number(slider.value),u=progress[index],rows=routes.map(r=>find(r.samples,u));plotQ(rows);plotW(rows);el("position").textContent=(u*100).toFixed(1)+"% · "+(index+1)+"/"+progress.length;slider.setAttribute("aria-valuetext",el("position").textContent);el("readout").replaceChildren();
+ rows.forEach((p,k)=>{const tr=html("tr",el("readout"));html("td",tr,routes[k].label);if(!p){const a=routes[k].samples;const interior=a.length&&a[0][0]<u&&u<a.at(-1)[0];const c=html("td",tr,interior?"本路线在此进度没有采样":"此进度没有有效构型");c.colSpan=6;return}for(let i=1;i<=5;i++)html("td",tr,num(p[i]));html("td",tr,trial?phaseName[p[10]]:p[6]?"受阻":"未测到阻挡",p[6]?"hit":"")});
+ if(trial){const p=rows[0],tr=html("tr",el("readout"));html("td",tr,"当拍驱动目标");for(let i=7;i<9;i++)html("td",tr,p[i]!==null?num(p[i]):"无目标");
+ const c=html("td",tr,"无目标端面记录");c.colSpan=3;html("td",tr,"—");el("gap").textContent="仿真 "+p[9].toFixed(6)+" s · 第 "+p[11]+" 步 · "+(p[12]<0?"尚无输入帧":"输入帧 "+p[12]+"（从 0 起）");}
+ else el("gap").textContent=rows[1]&&rows[0]&&Math.abs(rows[0][0]-rows[1][0])<1e-10?"同进度端面相距 "+Math.hypot(...[3,4,5].map(i=>rows[0][i]-rows[1][i])).toFixed(2)+" mm":""}
+let raf=0,origin=0;function stop(){if(raf)cancelAnimationFrame(raf);raf=0;play.textContent="播放"}
+function go(u){stop();slider.value=lowerBound(progress,u,scalar);render()}
+const prev=el("jump-prev"),next=el("jump-next"),edge=el("jump-edge"),notice=el("jump-note");
+let resetJump;
+function initSegments(){
+ const segments=[];
+ for(const route of routes){
+   let open=null;
+   route.samples.forEach((row,i)=>{
+     if(!row[6]){open=null;return}
+     if(!open){open={route,start:i,end:i,u:row[0]};segments.push(open)}
+     else open.end=i;
+   });
+ }
+ segments.sort((a,b)=>a.u-b.u);
+ let selected=-1,atEnd=false;
+ el("jump-label").textContent="定位受阻区段";
+ prev.textContent="上一段";next.textContent="下一段";
+ prev.disabled=next.disabled=!segments.length;
+ function show(){
+   const {route,start,end}=segments[selected],a=route.samples;
+   go(a[atEnd?end:start][0]);
+   edge.hidden=start===end;edge.textContent=atEnd?"到首点":"到末点";
+   const percent=i=>Number((a[i][0]*100).toFixed(5))+"%";
+   const bounds=start===end?"第 "+(start+1)+" 点（"+percent(start)+"）":
+       "第 "+(start+1)+"–"+(end+1)+" 点（"+percent(start)+" 至 "+percent(end)+"）";
+   notice.textContent=route.label+" · "+bounds+" · "+(end-start+1)+" 个采样受阻 · "+(selected+1)+"/"+segments.length+" 段";
+ }
+ function navigate(step){
+   if(selected<0){
+     const u=progress[+slider.value],i=lowerBound(segments,u,s=>s.u);
+     selected=step>0?i:(segments[i]?.u===u?i:i-1);
+   }else selected+=step;
+   selected=(selected+segments.length)%segments.length;atEnd=false;show();
+ }
+ prev.onclick=()=>navigate(-1);next.onclick=()=>navigate(1);
+ edge.onclick=()=>{atEnd=!atEnd;show()};
+ resetJump=()=>{
+   selected=-1;edge.hidden=true;
+   notice.textContent=segments.length?"共 "+segments.length+" 段，仅统计相邻的受阻采样点。":"已有采样中没有受阻点。";
+ };
+}
+function initPeaks(){
+ const buttons=[prev,next],summary=[];
+ el("jump-label").textContent="最大跟踪偏差";
+ names.forEach((name,i)=>{
+   const button=buttons[i];button.textContent=name+" 峰值";
+   let best=null,error=0,count=0;
+   for(const row of base){
+     if(row[7+i]===null)continue;
+     const signed=row[7+i]-row[1+i];
+     if(best===null||Math.abs(signed)>Math.abs(error)){best=row;error=signed}
+     count++;
+   }
+   if(best===null){button.disabled=true;button.textContent=name+" 无目标";summary.push(name+" 无可比目标");return}
+   if(error===0)summary.push(name+" 已有目标的偏差均为 0°");
+   button.onclick=()=>{
+     go(best[0]);
+     const signed=(error>0?"+":"")+Number(error.toPrecision(7))+"°";
+     notice.textContent=name+" · 目标−反馈 "+signed+" · 第 "+best[11]+" 步 · "+
+       (error===0?"已有目标的 "+count+" 步均为 0°":"按绝对值定位，已比较 "+count+" 步");
+   };
+ });
+ resetJump=()=>{notice.textContent=summary.join(" · ")||"按每轴目标−反馈的绝对值定位。"};
+}
+if(trial)initPeaks();else initSegments();
+resetJump();
+function draw(t){slider.value=Math.min(progress.length-1,Math.floor((t-origin)/5000*(progress.length-1)));render();if(+slider.value>=progress.length-1)stop();else raf=requestAnimationFrame(draw)}
+slider.max=progress.length-1;slider.value=lowerBound(progress,base[Math.min(data.index,base.length-1)][0],scalar);slider.disabled=play.disabled=progress.length<2;
+play.onclick=()=>{if(raf){stop();return}resetJump();if(+slider.value>=progress.length-1)slider.value=0;origin=performance.now()-5000*(+slider.value/(progress.length-1));play.textContent="暂停";raf=requestAnimationFrame(draw)};
+slider.oninput=()=>{stop();resetJump();render()};project.onchange=()=>{world();render()};document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});world();render();
+</script></body></html>

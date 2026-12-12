@@ -1,0 +1,188 @@
+{
+  "format_version": 1,
+  "name": "Arm500 R2 · 装配几何",
+  "units": {
+    "length": "m",
+    "angle": "rad",
+    "mass": "kg"
+  },
+  "coordinates": "右手系，Z 向上。场景姿态为局部 XYZ 欧拉角。",
+  "robot": "robot/robot.xml",
+  "tip": "tip",
+  "base": {
+    "pos": [
+      0,
+      -0.15,
+      0
+    ],
+    "euler": [
+      0,
+      0,
+      0
+    ]
+  },
+  "scene": [
+    {
+      "name": "table",
+      "kind": "table",
+      "pos": [
+        0,
+        0.1175,
+        -0.01
+      ],
+      "size": [
+        0.77,
+        0.685,
+        0.02
+      ],
+      "euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass": 0.07,
+      "friction": 0.55,
+      "rgba": [
+        0.31,
+        0.36,
+        0.4,
+        1
+      ]
+    },
+    {
+      "name": "cube",
+      "kind": "block",
+      "pos": [
+        0.07,
+        0.135,
+        0.025
+      ],
+      "size": [
+        0.05,
+        0.05,
+        0.05
+      ],
+      "euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass": 0.07,
+      "friction": 0.55,
+      "rgba": [
+        0.94,
+        0.39,
+        0.16,
+        1
+      ]
+    },
+    {
+      "name": "goal",
+      "kind": "target",
+      "pos": [
+        0,
+        0.15,
+        0.00025
+      ],
+      "size": [
+        0.42,
+        0.32,
+        0.0005
+      ],
+      "euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass": 0.07,
+      "friction": 0.55,
+      "rgba": [
+        0.15,
+        0.7,
+        0.55,
+        0.15
+      ]
+    }
+  ],
+  "timestep": 0.002,
+  "scripts": [
+    "scripts/01_parallel_jaws.py",
+    "scripts/02_push.py",
+    "scripts/03_camera_guided_push.py",
+    "scripts/04_grip_transfer.py",
+    "scripts/05_vision_grip_transfer.py",
+    "scripts/06_observe_motion.py",
+    "scripts/07_board_feedback.py"
+  ],
+  "physics_source": "R2 CAD 提供外观及轴距。碰撞、惯量、摩擦和位置伺服为未经实物标定的代理。",
+  "sensors": [
+    {
+      "name": "J1_position",
+      "joint": "J1",
+      "kind": "position"
+    },
+    {
+      "name": "J1_velocity",
+      "joint": "J1",
+      "kind": "velocity"
+    },
+    {
+      "name": "J2_position",
+      "joint": "J2",
+      "kind": "position"
+    },
+    {
+      "name": "J2_velocity",
+      "joint": "J2",
+      "kind": "velocity"
+    },
+    {
+      "name": "J3_position",
+      "joint": "J3",
+      "kind": "position"
+    },
+    {
+      "name": "J3_velocity",
+      "joint": "J3",
+      "kind": "velocity"
+    },
+    {
+      "name": "jaw_position",
+      "joint": "jaw",
+      "kind": "position"
+    },
+    {
+      "name": "jaw_velocity",
+      "joint": "jaw",
+      "kind": "velocity"
+    },
+    {
+      "name": "jaw_follower_position",
+      "joint": "jaw_follower",
+      "kind": "position"
+    },
+    {
+      "name": "jaw_follower_velocity",
+      "joint": "jaw_follower",
+      "kind": "velocity"
+    },
+    {
+      "name": "J1_MT6701",
+      "joint": "J1",
+      "kind": "position",
+      "bits": 14,
+      "direction": 1,
+      "bias": 0.0,
+      "rate_hz": 100
+    },
+    {
+      "name": "J2_MT6701",
+      "joint": "J2",
+      "kind": "position",
+      "bits": 14,
+      "direction": 1,
+      "bias": 0.0,
+      "rate_hz": 100
+    }
+  ]
+}

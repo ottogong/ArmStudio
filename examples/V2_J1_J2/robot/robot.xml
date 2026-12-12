@@ -1,0 +1,183 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mujoco model="V2_J1_J2">
+  <compiler angle="radian" />
+  <asset>
+    <mesh name="B_A00_5mm_riser" file="meshes/B_A00_5mm_riser.stl" scale=".001 .001 .001" />
+    <mesh name="J1_A02_output56" file="meshes/J1_A02_output56.stl" scale=".001 .001 .001" />
+    <mesh name="J2_A02_output56" file="meshes/J2_A02_output56.stl" scale=".001 .001 .001" />
+    <mesh name="J1_A03_pinion16" file="meshes/J1_A03_pinion16.stl" scale=".001 .001 .001" />
+    <mesh name="J2_A03_pinion16" file="meshes/J2_A03_pinion16.stl" scale=".001 .001 .001" />
+    <mesh name="J1_A04_mag_cap" file="meshes/J1_A04_mag_cap.stl" scale=".001 .001 .001" />
+    <mesh name="J2_A04_mag_cap" file="meshes/J2_A04_mag_cap.stl" scale=".001 .001 .001" />
+    <mesh name="J2_A05_sensor_slide" file="meshes/J2_A05_sensor_slide.stl" scale=".001 .001 .001" />
+    <mesh name="L1_A06_upper_socket" file="meshes/L1_A06_upper_socket.stl" scale=".001 .001 .001" />
+    <mesh name="L1_A07_lock_plate" file="meshes/L1_A07_lock_plate.stl" scale=".001 .001 .001" />
+    <mesh name="L1_A08_elbow_slider" file="meshes/L1_A08_elbow_slider.stl" scale=".001 .001 .001" />
+    <mesh name="L2_A09_forearm_inner" file="meshes/L2_A09_forearm_inner.stl" scale=".001 .001 .001" />
+    <mesh name="J1_C-E6805ZZ_1" file="meshes/J1_C-E6805ZZ_1.stl" scale=".001 .001 .001" />
+    <mesh name="J1_C-E6805ZZ_2" file="meshes/J1_C-E6805ZZ_2.stl" scale=".001 .001 .001" />
+    <mesh name="J1_17HS4401S" file="meshes/J1_17HS4401S.stl" scale=".001 .001 .001" />
+    <mesh name="J1_motor_D5" file="meshes/J1_motor_D5.stl" scale=".001 .001 .001" />
+    <mesh name="J1_MT6701_PCB" file="meshes/J1_MT6701_PCB.stl" scale=".001 .001 .001" />
+    <mesh name="J1_MT6701_chip" file="meshes/J1_MT6701_chip.stl" scale=".001 .001 .001" />
+    <mesh name="J1_diametric_D6x2p5" file="meshes/J1_diametric_D6x2p5.stl" scale=".001 .001 .001" />
+    <mesh name="J2_C-E6805ZZ_1" file="meshes/J2_C-E6805ZZ_1.stl" scale=".001 .001 .001" />
+    <mesh name="J2_C-E6805ZZ_2" file="meshes/J2_C-E6805ZZ_2.stl" scale=".001 .001 .001" />
+    <mesh name="J2_17HS4401S" file="meshes/J2_17HS4401S.stl" scale=".001 .001 .001" />
+    <mesh name="J2_motor_D5" file="meshes/J2_motor_D5.stl" scale=".001 .001 .001" />
+    <mesh name="J2_MT6701_PCB" file="meshes/J2_MT6701_PCB.stl" scale=".001 .001 .001" />
+    <mesh name="J2_MT6701_chip" file="meshes/J2_MT6701_chip.stl" scale=".001 .001 .001" />
+    <mesh name="J2_diametric_D6x2p5" file="meshes/J2_diametric_D6x2p5.stl" scale=".001 .001 .001" />
+    <mesh name="L1_LCF6_2020_200" file="meshes/L1_LCF6_2020_200.stl" scale=".001 .001 .001" />
+    <mesh name="L2_LCF6_2020_200" file="meshes/L2_LCF6_2020_200.stl" scale=".001 .001 .001" />
+    <mesh name="J1_motor_M3x8_1" file="meshes/J1_motor_M3x8_1.stl" scale=".001 .001 .001" />
+    <mesh name="J1_motor_M3x8_2" file="meshes/J1_motor_M3x8_2.stl" scale=".001 .001 .001" />
+    <mesh name="J1_motor_M3x8_3" file="meshes/J1_motor_M3x8_3.stl" scale=".001 .001 .001" />
+    <mesh name="J1_motor_M3x8_4" file="meshes/J1_motor_M3x8_4.stl" scale=".001 .001 .001" />
+    <mesh name="J1_flange_M3x12_1" file="meshes/J1_flange_M3x12_1.stl" scale=".001 .001 .001" />
+    <mesh name="J1_flange_M3x12_2" file="meshes/J1_flange_M3x12_2.stl" scale=".001 .001 .001" />
+    <mesh name="J1_flange_M3x12_3" file="meshes/J1_flange_M3x12_3.stl" scale=".001 .001 .001" />
+    <mesh name="J1_flange_M3x12_4" file="meshes/J1_flange_M3x12_4.stl" scale=".001 .001 .001" />
+    <mesh name="J1_cap_CSK_M3x8_1" file="meshes/J1_cap_CSK_M3x8_1.stl" scale=".001 .001 .001" />
+    <mesh name="J1_cap_CSK_M3x8_2" file="meshes/J1_cap_CSK_M3x8_2.stl" scale=".001 .001 .001" />
+    <mesh name="J1_pinion_M3x6" file="meshes/J1_pinion_M3x6.stl" scale=".001 .001 .001" />
+    <mesh name="J2_motor_M3x8_1" file="meshes/J2_motor_M3x8_1.stl" scale=".001 .001 .001" />
+    <mesh name="J2_motor_M3x8_2" file="meshes/J2_motor_M3x8_2.stl" scale=".001 .001 .001" />
+    <mesh name="J2_motor_M3x8_3" file="meshes/J2_motor_M3x8_3.stl" scale=".001 .001 .001" />
+    <mesh name="J2_motor_M3x8_4" file="meshes/J2_motor_M3x8_4.stl" scale=".001 .001 .001" />
+    <mesh name="J2_flange_M3x12_1" file="meshes/J2_flange_M3x12_1.stl" scale=".001 .001 .001" />
+    <mesh name="J2_flange_M3x12_2" file="meshes/J2_flange_M3x12_2.stl" scale=".001 .001 .001" />
+    <mesh name="J2_flange_M3x12_3" file="meshes/J2_flange_M3x12_3.stl" scale=".001 .001 .001" />
+    <mesh name="J2_flange_M3x12_4" file="meshes/J2_flange_M3x12_4.stl" scale=".001 .001 .001" />
+    <mesh name="J2_cap_CSK_M3x8_1" file="meshes/J2_cap_CSK_M3x8_1.stl" scale=".001 .001 .001" />
+    <mesh name="J2_cap_CSK_M3x8_2" file="meshes/J2_cap_CSK_M3x8_2.stl" scale=".001 .001 .001" />
+    <mesh name="J2_pcb_M3x12_1" file="meshes/J2_pcb_M3x12_1.stl" scale=".001 .001 .001" />
+    <mesh name="J2_pcb_M3x12_2" file="meshes/J2_pcb_M3x12_2.stl" scale=".001 .001 .001" />
+    <mesh name="J2_pinion_M3x6" file="meshes/J2_pinion_M3x6.stl" scale=".001 .001 .001" />
+    <mesh name="L1_clamp_M3x35_1" file="meshes/L1_clamp_M3x35_1.stl" scale=".001 .001 .001" />
+    <mesh name="L1_clamp_nut_1" file="meshes/L1_clamp_nut_1.stl" scale=".001 .001 .001" />
+    <mesh name="L1_clamp_M3x35_2" file="meshes/L1_clamp_M3x35_2.stl" scale=".001 .001 .001" />
+    <mesh name="L1_clamp_nut_2" file="meshes/L1_clamp_nut_2.stl" scale=".001 .001 .001" />
+    <mesh name="L1_clamp_M3x35_3" file="meshes/L1_clamp_M3x35_3.stl" scale=".001 .001 .001" />
+    <mesh name="L1_clamp_nut_3" file="meshes/L1_clamp_nut_3.stl" scale=".001 .001 .001" />
+    <mesh name="L1_clamp_M3x35_4" file="meshes/L1_clamp_M3x35_4.stl" scale=".001 .001 .001" />
+    <mesh name="L1_clamp_nut_4" file="meshes/L1_clamp_nut_4.stl" scale=".001 .001 .001" />
+    <mesh name="L1_setting_M3x16" file="meshes/L1_setting_M3x16.stl" scale=".001 .001 .001" />
+    <mesh name="L1_rail_M3x35_1" file="meshes/L1_rail_M3x35_1.stl" scale=".001 .001 .001" />
+    <mesh name="L1_rail_nut_1" file="meshes/L1_rail_nut_1.stl" scale=".001 .001 .001" />
+    <mesh name="L1_rail_M3x35_2" file="meshes/L1_rail_M3x35_2.stl" scale=".001 .001 .001" />
+    <mesh name="L1_rail_nut_2" file="meshes/L1_rail_nut_2.stl" scale=".001 .001 .001" />
+    <mesh name="L2_rail_M3x35_1" file="meshes/L2_rail_M3x35_1.stl" scale=".001 .001 .001" />
+    <mesh name="L2_rail_nut_1" file="meshes/L2_rail_nut_1.stl" scale=".001 .001 .001" />
+    <mesh name="L2_rail_M3x35_2" file="meshes/L2_rail_M3x35_2.stl" scale=".001 .001 .001" />
+    <mesh name="L2_rail_nut_2" file="meshes/L2_rail_nut_2.stl" scale=".001 .001 .001" />
+    <mesh name="B_A01_RevC" file="meshes/B_A01_RevC.stl" scale=".001 .001 .001" />
+    <mesh name="B_outer_ring_spacer_21" file="meshes/B_outer_ring_spacer_21.stl" scale=".001 .001 .001" />
+    <material name="pinion_index" rgba=".035 .24 .76 1" emission=".6" />
+  </asset>
+  <worldbody>
+    <body name="base">
+      <body name="upper" pos="0 0 .152" euler="0 0 0.523598775598">
+        <body name="forearm" pos=".3 0 -.001" euler="0 0 1.65806278939">
+          <joint name="J2" type="hinge" axis="0 0 1" range="0.331612557879 2.79252680319" ref="1.65806278939" damping="0.9" armature=".001" />
+          <inertial pos="0.0847693506171 -1.05568794202e-05 -0.023229605324" mass="0.21365350132" fullinertia="7.9790182483e-05 0.00135772671245 0.00131418544538 -6.65554474397e-08 0.000130105467105 -1.57373833855e-08" />
+          <geom name="J2_A02_output56_visual" mesh="J2_A02_output56" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".78 .49 .18 1" />
+          <geom name="J2_A04_mag_cap_visual" mesh="J2_A04_mag_cap" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".20 .53 .54 1" />
+          <geom name="L2_A09_forearm_inner_visual" mesh="L2_A09_forearm_inner" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".20 .53 .54 1" />
+          <geom name="J2_diametric_D6x2p5_visual" mesh="J2_diametric_D6x2p5" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+          <geom name="L2_LCF6_2020_200_visual" mesh="L2_LCF6_2020_200" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".64 .69 .72 1" />
+          <geom name="J2_flange_M3x12_1_visual" mesh="J2_flange_M3x12_1" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+          <geom name="J2_flange_M3x12_2_visual" mesh="J2_flange_M3x12_2" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+          <geom name="J2_flange_M3x12_3_visual" mesh="J2_flange_M3x12_3" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+          <geom name="J2_flange_M3x12_4_visual" mesh="J2_flange_M3x12_4" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+          <geom name="J2_cap_CSK_M3x8_1_visual" mesh="J2_cap_CSK_M3x8_1" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+          <geom name="J2_cap_CSK_M3x8_2_visual" mesh="J2_cap_CSK_M3x8_2" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+          <geom name="L2_rail_M3x35_1_visual" mesh="L2_rail_M3x35_1" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+          <geom name="L2_rail_nut_1_visual" mesh="L2_rail_nut_1" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+          <geom name="L2_rail_M3x35_2_visual" mesh="L2_rail_M3x35_2" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+          <geom name="L2_rail_nut_2_visual" mesh="L2_rail_nut_2" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+          <geom name="forearm_socket" type="box" group="3" pos="0.039 0 -0.031" size="0.06 0.02 0.012" />
+          <geom name="forearm_rail" type="box" group="3" pos="0.15 0 -0.031" size="0.1 0.01 0.01" />
+          <site name="tip" pos=".25 0 -.031" size=".0025" rgba=".88 .40 .1 1" />
+        </body>
+        <joint name="J1" type="hinge" axis="0 0 1" range="-0.907571211037 2.05948851735" ref="0.523598775598" damping="1.9" armature=".001" />
+        <inertial pos="0.19199805466 1.03031450212e-05 0.025997576037" mass="0.683447887384" fullinertia="0.00024752139977 0.00683939420716 0.00678731934033 5.8526276073e-08 -8.65480995776e-05 -1.23394324355e-07" />
+        <geom name="J1_A02_output56_visual" mesh="J1_A02_output56" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".78 .49 .18 1" />
+        <geom name="J2_A03_pinion16_visual" mesh="J2_A03_pinion16" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".78 .49 .18 1" />
+        <geom name="J1_A04_mag_cap_visual" mesh="J1_A04_mag_cap" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".20 .53 .54 1" />
+        <geom name="J2_A05_sensor_slide_visual" mesh="J2_A05_sensor_slide" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".20 .53 .54 1" />
+        <geom name="L1_A06_upper_socket_visual" mesh="L1_A06_upper_socket" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".20 .53 .54 1" />
+        <geom name="L1_A07_lock_plate_visual" mesh="L1_A07_lock_plate" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".20 .53 .54 1" />
+        <geom name="L1_A08_elbow_slider_visual" mesh="L1_A08_elbow_slider" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".20 .53 .54 1" />
+        <geom name="J1_diametric_D6x2p5_visual" mesh="J1_diametric_D6x2p5" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="J2_C-E6805ZZ_1_visual" mesh="J2_C-E6805ZZ_1" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="J2_C-E6805ZZ_2_visual" mesh="J2_C-E6805ZZ_2" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="J2_17HS4401S_visual" mesh="J2_17HS4401S" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".23 .27 .31 1" />
+        <geom name="J2_motor_D5_visual" mesh="J2_motor_D5" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="J2_MT6701_PCB_visual" mesh="J2_MT6701_PCB" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".17 .45 .31 1" />
+        <geom name="J2_MT6701_chip_visual" mesh="J2_MT6701_chip" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".17 .45 .31 1" />
+        <geom name="L1_LCF6_2020_200_visual" mesh="L1_LCF6_2020_200" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".64 .69 .72 1" />
+        <geom name="J1_flange_M3x12_1_visual" mesh="J1_flange_M3x12_1" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="J1_flange_M3x12_2_visual" mesh="J1_flange_M3x12_2" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="J1_flange_M3x12_3_visual" mesh="J1_flange_M3x12_3" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="J1_flange_M3x12_4_visual" mesh="J1_flange_M3x12_4" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="J1_cap_CSK_M3x8_1_visual" mesh="J1_cap_CSK_M3x8_1" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="J1_cap_CSK_M3x8_2_visual" mesh="J1_cap_CSK_M3x8_2" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="J2_motor_M3x8_1_visual" mesh="J2_motor_M3x8_1" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="J2_motor_M3x8_2_visual" mesh="J2_motor_M3x8_2" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="J2_motor_M3x8_3_visual" mesh="J2_motor_M3x8_3" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="J2_motor_M3x8_4_visual" mesh="J2_motor_M3x8_4" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="J2_pcb_M3x12_1_visual" mesh="J2_pcb_M3x12_1" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="J2_pcb_M3x12_2_visual" mesh="J2_pcb_M3x12_2" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="J2_pinion_M3x6_visual" mesh="J2_pinion_M3x6" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="L1_clamp_M3x35_1_visual" mesh="L1_clamp_M3x35_1" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="L1_clamp_nut_1_visual" mesh="L1_clamp_nut_1" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="L1_clamp_M3x35_2_visual" mesh="L1_clamp_M3x35_2" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="L1_clamp_nut_2_visual" mesh="L1_clamp_nut_2" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="L1_clamp_M3x35_3_visual" mesh="L1_clamp_M3x35_3" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="L1_clamp_nut_3_visual" mesh="L1_clamp_nut_3" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="L1_clamp_M3x35_4_visual" mesh="L1_clamp_M3x35_4" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="L1_clamp_nut_4_visual" mesh="L1_clamp_nut_4" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="L1_setting_M3x16_visual" mesh="L1_setting_M3x16" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="L1_rail_M3x35_1_visual" mesh="L1_rail_M3x35_1" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="L1_rail_nut_1_visual" mesh="L1_rail_nut_1" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="L1_rail_M3x35_2_visual" mesh="L1_rail_M3x35_2" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="L1_rail_nut_2_visual" mesh="L1_rail_nut_2" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+        <geom name="J2_pinion_index_visual" type="box" pos=".2598 0 -.0141" size=".0019 .00085 .0001" group="2" mass="0" contype="0" conaffinity="0" material="pinion_index" />
+        <geom name="shoulder_socket" type="box" group="3" pos="0.04275 0 0.032" size="0.06525 0.0225 0.014" />
+        <geom name="upper_rail" type="box" group="3" pos="0.13 0 0.034" size="0.1 0.01 0.01" />
+        <geom name="elbow_socket" type="box" group="3" pos="0.244 0 0.024" size="0.08 0.0275 0.024" />
+      </body>
+      <geom name="B_A00_5mm_riser_visual" mesh="B_A00_5mm_riser" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".20 .53 .54 1" />
+      <geom name="J1_A03_pinion16_visual" mesh="J1_A03_pinion16" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".78 .49 .18 1" />
+      <geom name="J1_C-E6805ZZ_1_visual" mesh="J1_C-E6805ZZ_1" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+      <geom name="J1_C-E6805ZZ_2_visual" mesh="J1_C-E6805ZZ_2" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+      <geom name="J1_17HS4401S_visual" mesh="J1_17HS4401S" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".23 .27 .31 1" />
+      <geom name="J1_motor_D5_visual" mesh="J1_motor_D5" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+      <geom name="J1_MT6701_PCB_visual" mesh="J1_MT6701_PCB" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".17 .45 .31 1" />
+      <geom name="J1_MT6701_chip_visual" mesh="J1_MT6701_chip" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".17 .45 .31 1" />
+      <geom name="J1_motor_M3x8_1_visual" mesh="J1_motor_M3x8_1" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+      <geom name="J1_motor_M3x8_2_visual" mesh="J1_motor_M3x8_2" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+      <geom name="J1_motor_M3x8_3_visual" mesh="J1_motor_M3x8_3" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+      <geom name="J1_motor_M3x8_4_visual" mesh="J1_motor_M3x8_4" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+      <geom name="J1_pinion_M3x6_visual" mesh="J1_pinion_M3x6" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".57 .60 .64 1" />
+      <geom name="B_A01_RevC_visual" mesh="B_A01_RevC" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".20 .53 .54 1" />
+      <geom name="B_outer_ring_spacer_21_visual" mesh="B_outer_ring_spacer_21" type="mesh" group="2" contype="0" conaffinity="0" mass="0" rgba=".20 .53 .54 1" />
+      <geom name="clamp_shank" type="cylinder" fromto="-0.0064 0.0274 0.1464 0.0096 0.0274 0.1464" size="0.0015" group="2" contype="0" conaffinity="0" mass="0" rgba=".58 .61 .64 1" />
+      <geom name="clamp_head" type="cylinder" fromto="-0.009 0.0274 0.1464 -0.0064 0.0274 0.1464" size="0.003" group="2" contype="0" conaffinity="0" mass="0" rgba=".58 .61 .64 1" />
+      <geom name="clamp_nut_envelope" type="cylinder" fromto="0.0064 0.0274 0.1464 0.0088 0.0274 0.1464" size="0.003175" group="2" contype="0" conaffinity="0" mass="0" rgba=".58 .61 .64 1" />
+      <geom name="J1_pinion_index_visual" type="box" pos=".0048 -.045 .1651" size=".0019 .00085 .0001" group="2" mass="0" contype="0" conaffinity="0" material="pinion_index" />
+      <geom name="base_foot" type="box" group="3" pos="0 -0.0135 0.0065" size="0.05 0.0575 0.0065" />
+      <geom name="base_back" type="box" group="3" pos="-0.024 -0.041 0.08" size="0.0045 0.025 0.067" />
+      <geom name="shoulder_motor" type="box" group="3" pos="0 -0.045 0.124" size="0.02115 0.02115 0.021" />
+      <geom name="bearing_housing" type="cylinder" group="3" pos="0 0 .130" size=".023 .021" />
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="J1_drive" joint="J1" kp="45" ctrlrange="-0.907571211037 2.05948851735" forcerange="-4 4" />
+    <position name="J2_drive" joint="J2" kp="28" ctrlrange="0.331612557879 2.79252680319" forcerange="-3 3" />
+  </actuator>
+  <contact>
+    <exclude body1="base" body2="upper" />
+  </contact>
+</mujoco>

@@ -1,0 +1,95 @@
+{
+  "schema": "armstudio.parameter-sweep/v1",
+  "project": "台架 · 双轴推块",
+  "script": "scripts/03_push.py",
+  "parameter": {
+    "key": "kp:shoulder",
+    "title": "shoulder · 位置增益 Kp",
+    "unit": "N·m/rad",
+    "value": 18.0
+  },
+  "metric": "shoulder",
+  "status": "completed",
+  "trials": [
+    {
+      "index": 1,
+      "value": 18.0,
+      "status": "success",
+      "log": "runs/trial-001.jsonl",
+      "model_sha256": "eb0e8e3bd649c16e6ccf1df5c5285a1e501f7dde9c4ebe83f613e56825ac1ff9",
+      "reason": "脚本完成",
+      "metrics": {
+        "segment": 1,
+        "samples": 33,
+        "start": 0.002,
+        "end": 1.6,
+        "joint": "shoulder",
+        "unit": "°",
+        "rms": 0.31750460366748506,
+        "peak": 0.5653205504760157,
+        "end_error": 0.06621464976410607,
+        "object_displacement_mm": {
+          "cube": 65.95198482907654
+        }
+      }
+    },
+    {
+      "index": 2,
+      "value": 4.0,
+      "status": "success",
+      "log": "runs/trial-002.jsonl",
+      "model_sha256": "8a1e4c48f53394b4d02a3ba88383c08a59e73681fa7cff371b0b155f6c84bf0d",
+      "reason": "脚本完成",
+      "metrics": {
+        "segment": 1,
+        "samples": 33,
+        "start": 0.002,
+        "end": 1.6,
+        "joint": "shoulder",
+        "unit": "°",
+        "rms": 1.5544791955967157,
+        "peak": 2.608199184032019,
+        "end_error": 0.6119439024585027,
+        "object_displacement_mm": {
+          "cube": 64.22533722798518
+        }
+      }
+    },
+    {
+      "index": 3,
+      "value": 9.0,
+      "status": "success",
+      "log": "runs/trial-003.jsonl",
+      "model_sha256": "833a3ae44ac19587177512fb8c06f26c2822f00fa1983ca8b3293b37776b1911",
+      "reason": "脚本完成",
+      "metrics": {
+        "segment": 1,
+        "samples": 33,
+        "start": 0.002,
+        "end": 1.6,
+        "joint": "shoulder",
+        "unit": "°",
+        "rms": 0.6965705875712515,
+        "peak": 1.2489118544064741,
+        "end_error": 0.20623895291523198,
+        "object_displacement_mm": {
+          "cube": 65.5271396299304
+        }
+      }
+    }
+  ],
+  "script_sha256": "691d24602c7562e600b99230fc94166d9f53c0aa104ed812f414c225d6d86681",
+  "initial_qpos": [
+    0.0,
+    0.0,
+    0.17,
+    0.043,
+    0.025,
+    1.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "timestep": 0.002,
+  "source_sha256": "63df6ce74e09d6b327c64d6e9523bd3ddcafad0b6404cb190eb8f08986b9211f"
+}

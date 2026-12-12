@@ -1,0 +1,897 @@
+{
+  "schema": "armstudio.cad-native-notices/1",
+  "wheel": {
+    "filename": "cadquery_ocp_novtk-8.0.1.1.0-cp312-cp312-win_amd64.whl",
+    "sha256": "af3ecbeaf28ee4df17a07c8a3b88e3009bb820c7f4c7d7d1732745d064c96781"
+  },
+  "build_commit": "eace4e42cfa2c162ac39bc36864534fe5f5787a6",
+  "repair_tool": "delvewheel 1.13.1",
+  "packages": [
+    {
+      "name": "freeimage",
+      "version": "3.18.0",
+      "build": "h81f0cfa_25",
+      "filename": "freeimage-3.18.0-h81f0cfa_25.conda",
+      "size": 469775,
+      "sha256": "cb60aec276cf6188599aa333bf156242347fd8b20d25a8b4c7f61258c0d7fcfb",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/freeimage-3.18.0-h81f0cfa_25.conda",
+      "upstream": "http://freeimage.sourceforge.net/",
+      "recipe_sources": [
+        {
+          "url": "http://downloads.sourceforge.net/freeimage/FreeImage3180.zip",
+          "sha256": "f41379682f9ada94ea7b34fe86bf9ee00935a3147be41b6569c9605a53e438fd"
+        }
+      ],
+      "declared_license": "GPL-2.0-or-later OR GPL-3.0-or-later OR FreeImage",
+      "licenses": [
+        {
+          "member": "info/licenses/license-fi.txt",
+          "stream": "pkg",
+          "size": 17577,
+          "sha256": "0bb9a3123297c73ae6e19c70459fb0e58f313f67ca63176fd43f8e77668b8243",
+          "install_as": "freeimage/license-fi.txt"
+        },
+        {
+          "member": "info/licenses/license-gplv2.txt",
+          "stream": "pkg",
+          "size": 17878,
+          "sha256": "d51615a1a47f1ddbb027920d60d3fc30a00e1284c795a47857883e641349fadf",
+          "install_as": "freeimage/license-gplv2.txt"
+        },
+        {
+          "member": "info/licenses/license-gplv3.txt",
+          "stream": "pkg",
+          "size": 34801,
+          "sha256": "084be110e3e8757d8e6945cda1fbc7e5073bbe688dc19b92c0d8440155d8e282",
+          "install_as": "freeimage/license-gplv3.txt"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/FreeImage.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/FreeImage-eca0c6b310427996d0facb6b3811d370.dll",
+          "original_sha256": "03c7ed9975bb874441452bb8c7c103b1c3459899a034a79d40b91c276faad423",
+          "wheel_sha256": "0ea5052dc40c62a470fabb1c939a60fd145ecb101be05b1b57bb779d40a8c8bd",
+          "text_sha256": "311424372a1c15a19fcba86eb21c38c8ef57f34d1641e3594e49228031b71b3c",
+          "delvewheel_fingerprint": "eca0c6b310427996d0facb6b3811d370"
+        }
+      ]
+    },
+    {
+      "name": "freetype",
+      "version": "2.12.1",
+      "build": "hdaf720e_2",
+      "filename": "freetype-2.12.1-hdaf720e_2.conda",
+      "size": 510306,
+      "sha256": "2c53ee8879e05e149a9e525481d36adfd660a6abda26fd731376fa64ff03e728",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/freetype-2.12.1-hdaf720e_2.conda",
+      "upstream": "https://www.freetype.org/",
+      "recipe_sources": [
+        {
+          "url": "https://download.savannah.gnu.org/releases/freetype/freetype-2.12.1.tar.gz",
+          "sha256": "efe71fd4b8246f1b0b1b9bfca13cfff1c9ad85930340c27df469733bbb620938"
+        }
+      ],
+      "declared_license": "GPL-2.0-only OR FTL",
+      "licenses": [
+        {
+          "member": "info/licenses/docs/FTL.TXT",
+          "stream": "pkg",
+          "size": 6743,
+          "sha256": "08c135755dd589039470f1fdbb400daaabaaa50d0b366d19cebff4d22986baa1",
+          "install_as": "freetype/docs/FTL.TXT"
+        },
+        {
+          "member": "info/licenses/docs/GPLv2.TXT",
+          "stream": "pkg",
+          "size": 17994,
+          "sha256": "c4120c6752c910c299e3bd9cb3a46ff262c268303ca2069b61f92f10a5656c18",
+          "install_as": "freetype/docs/GPLv2.TXT"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/freetype.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/freetype-ef76e9a69983af15f31b2e530619d486.dll",
+          "original_sha256": "f878121d560f43c398671bc1d0d7a61bf719fa7894eac5a1db665414bcd4096f",
+          "wheel_sha256": "28ecefbe741065bdf1ad8f6286a97eac2fb714cdd7fc8a43115fad89cfd852e7",
+          "text_sha256": "88773e221ec5dd5f8ffa1652558752caf9501fa175a6cc0920d147b8d23c6cc2",
+          "delvewheel_fingerprint": "ef76e9a69983af15f31b2e530619d486"
+        }
+      ]
+    },
+    {
+      "name": "imath",
+      "version": "3.2.2",
+      "build": "h1608b31_0",
+      "filename": "imath-3.2.2-h1608b31_0.conda",
+      "size": 162099,
+      "sha256": "2aa57a5ed668ab34cc061b61082e3cee893d2e45ebc33f9432d13f7f292a990e",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/imath-3.2.2-h1608b31_0.conda",
+      "upstream": "http://www.openexr.com/",
+      "recipe_sources": [
+        {
+          "url": "https://github.com/AcademySoftwareFoundation/Imath/archive/v3.2.2.tar.gz",
+          "sha256": "b4275d83fb95521510e389b8d13af10298ed5bed1c8e13efd961d91b1105e462"
+        }
+      ],
+      "declared_license": "BSD-3-Clause",
+      "licenses": [
+        {
+          "member": "info/licenses/LICENSE.md",
+          "stream": "pkg",
+          "size": 1497,
+          "sha256": "c20236d3b39fd20eba8e3d1fb3b892a5483df2e7d8d61bf43f165d3fac22f601",
+          "install_as": "imath/LICENSE.md"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/Imath.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/Imath-9b9c82f00ed9c45a0954774404023a2f.dll",
+          "original_sha256": "f2f504bcc0870ecff6e4f6f26ead22dc41e2827197ca0afa3a88d0dc86b200bc",
+          "wheel_sha256": "95f2029bca88cffef0ee7060a8df65b68cc5487414e371c0b471403066d5565e",
+          "text_sha256": "46e5ca8613d8ea51101997fbe1b74130d90b1803b743beee8d86665049d6e7bd",
+          "delvewheel_fingerprint": "9b9c82f00ed9c45a0954774404023a2f"
+        }
+      ]
+    },
+    {
+      "name": "lcms2",
+      "version": "2.19.1",
+      "build": "hf2c6c5f_3",
+      "filename": "lcms2-2.19.1-hf2c6c5f_3.conda",
+      "size": 525499,
+      "sha256": "7c5f96b473b721a4279708b448591dc3d89ed274280ff480dea1b4f9b13e1fcd",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/lcms2-2.19.1-hf2c6c5f_3.conda",
+      "upstream": "http://www.littlecms.com/",
+      "recipe_sources": [
+        {
+          "url": "https://github.com/mm2/Little-CMS/releases/download/lcms2.19.1/lcms2-2.19.1.tar.gz",
+          "sha256": "bfc54f7bab59fbc921012014a8032e4cba4abd46db47d46b76416a8c0b2815c8"
+        }
+      ],
+      "declared_license": "MIT",
+      "licenses": [
+        {
+          "member": "info/licenses/LICENSE",
+          "stream": "info",
+          "size": 1080,
+          "sha256": "6dbd60437f8ef91d8de1f08ad75882547fd4931bfcc3566a0735f28db1484d31",
+          "install_as": "lcms2/LICENSE"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/lcms2.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/lcms2-d183dc2474a957dbfb455192a64049d6.dll",
+          "original_sha256": "d183dc2474a957dbfb455192a64049d6b273577539955ddc8f7ab8ed3e138d95",
+          "wheel_sha256": "d183dc2474a957dbfb455192a64049d6b273577539955ddc8f7ab8ed3e138d95",
+          "text_sha256": "90734748892a43418bc86c9944ab3a27bcb32561caa6a1d178923fb0d19f7c2c",
+          "delvewheel_fingerprint": "d183dc2474a957dbfb455192a64049d6"
+        }
+      ]
+    },
+    {
+      "name": "lerc",
+      "version": "4.2.0",
+      "build": "hd936e49_0",
+      "filename": "lerc-4.2.0-hd936e49_0.conda",
+      "size": 175297,
+      "sha256": "93d666f63f284ef77b87b0b1f77b70f7d36d315a132f9afa64bc0012d937ba39",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/lerc-4.2.0-hd936e49_0.conda",
+      "upstream": "https://github.com/Esri/lerc",
+      "recipe_sources": [
+        {
+          "url": "https://github.com/Esri/lerc/archive/v4.2.0.tar.gz",
+          "sha256": "a1fb593ed1fcb5b38800caf3c4454f872745202e961d00d745e53d81447e17c9"
+        }
+      ],
+      "declared_license": "Apache-2.0",
+      "licenses": [
+        {
+          "member": "info/licenses/LICENSE",
+          "stream": "info",
+          "size": 9198,
+          "sha256": "77a8b761727c75e2167b15bfdf61b2c0bcf8792271228bebe80779106ad00671",
+          "install_as": "lerc/LICENSE"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/Lerc.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/Lerc-22a85a36f4a6a0a5b34eede8d466ade1.dll",
+          "original_sha256": "451cd3d0eaede32c199886717ec7484b8ca7effda47ee89febea957540058975",
+          "wheel_sha256": "e282d85b6aee2b772cfe0cb3c3872ecac15367b11b1dca0d140db57eaf1c2363",
+          "text_sha256": "c7989f0a4af6a88bb162fea914d1b28dc599e70c7b42a7ea4669f09df53664c7",
+          "delvewheel_fingerprint": "22a85a36f4a6a0a5b34eede8d466ade1"
+        }
+      ]
+    },
+    {
+      "name": "libdeflate",
+      "version": "1.25",
+      "build": "h1a1d4e4_1",
+      "filename": "libdeflate-1.25-h1a1d4e4_1.conda",
+      "size": 157828,
+      "sha256": "af1cda21d4653f594fbef20aa4e1ff158a546902b3307ef8af9a9b44b43862d2",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/libdeflate-1.25-h1a1d4e4_1.conda",
+      "upstream": "https://github.com/ebiggers/libdeflate",
+      "recipe_sources": [
+        {
+          "url": "https://github.com/ebiggers/libdeflate/archive/v1.25.tar.gz",
+          "sha256": "d11473c1ad4c57d874695e8026865e38b47116bbcb872bfc622ec8f37a86017d"
+        }
+      ],
+      "declared_license": "MIT",
+      "licenses": [
+        {
+          "member": "info/licenses/COPYING",
+          "stream": "info",
+          "size": 1078,
+          "sha256": "4ad69099cb4374836fd27583d9991e2838cd86b6e4666ab26b2d32582c91e73a",
+          "install_as": "libdeflate/COPYING"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/deflate.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/deflate-6dd36dd208f18c6b44b3a78ae2c9462f.dll",
+          "original_sha256": "6dd36dd208f18c6b44b3a78ae2c9462f28430e39b7e5bdb00faaec22b495021b",
+          "wheel_sha256": "6dd36dd208f18c6b44b3a78ae2c9462f28430e39b7e5bdb00faaec22b495021b",
+          "text_sha256": "fee6f0146f1f4453c7402c5410878ea58915ba98b546495b4fc4bc37a4e0fd7f",
+          "delvewheel_fingerprint": "6dd36dd208f18c6b44b3a78ae2c9462f"
+        }
+      ]
+    },
+    {
+      "name": "libjpeg-turbo",
+      "version": "3.2.0",
+      "build": "hfd05255_1",
+      "filename": "libjpeg-turbo-3.2.0-hfd05255_1.conda",
+      "size": 990125,
+      "sha256": "df78ab4c0eecb3dd9331898f96baeed8e5ca1c363346332517abeb0b614b9a53",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/libjpeg-turbo-3.2.0-hfd05255_1.conda",
+      "upstream": "http://www.libjpeg-turbo.org/",
+      "recipe_sources": [
+        {
+          "url": "https://github.com/libjpeg-turbo/libjpeg-turbo/archive/3.2.0.tar.gz",
+          "sha256": "980dd81f425082aa6d7c9e47fef27554ce7a9ffc8e2f6e863b97d263c5c50858"
+        }
+      ],
+      "declared_license": "IJG AND BSD-3-Clause AND Zlib",
+      "licenses": [
+        {
+          "member": "info/licenses/LICENSE.md",
+          "stream": "info",
+          "size": 6077,
+          "sha256": "ba6bceebcba0fdd35488477c2cca8c4632ce82c74dbfbc87d886ce6fc4433579",
+          "install_as": "libjpeg-turbo/LICENSE.md"
+        },
+        {
+          "member": "Library/share/doc/libjpeg-turbo/README.ijg",
+          "stream": "pkg",
+          "size": 12799,
+          "sha256": "75815e3bf6484201a3c3d17a1bbf10f2e8e3237f84df10a2357ea896db2a81d6",
+          "install_as": "libjpeg-turbo/README.ijg"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/jpeg8.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/jpeg8-c8ae4649b8bcf41ec8bfd359bd6239ff.dll",
+          "original_sha256": "c8ae4649b8bcf41ec8bfd359bd6239ff7622e2041554cee3e99f740698db848f",
+          "wheel_sha256": "c8ae4649b8bcf41ec8bfd359bd6239ff7622e2041554cee3e99f740698db848f",
+          "text_sha256": "cc12ca3b0094e5a245604c3e8487fbc23fff4522d9a05b5d29a65b77facfff37",
+          "delvewheel_fingerprint": "c8ae4649b8bcf41ec8bfd359bd6239ff"
+        }
+      ]
+    },
+    {
+      "name": "liblzma",
+      "version": "5.8.3",
+      "build": "hfd05255_1",
+      "filename": "liblzma-5.8.3-hfd05255_1.conda",
+      "size": 105809,
+      "sha256": "d36c4a1e1f80fd08e18a407e03622ff2f34dfdd022da6488ad19603dea19e6d5",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/liblzma-5.8.3-hfd05255_1.conda",
+      "upstream": "http://tukaani.org/xz/",
+      "recipe_sources": [
+        {
+          "url": "https://github.com/tukaani-project/xz/releases/download/v5.8.3/xz-5.8.3.tar.gz",
+          "sha256": "3d3a1b973af218114f4f889bbaa2f4c037deaae0c8e815eec381c3d546b974a0"
+        }
+      ],
+      "declared_license": "0BSD",
+      "licenses": [
+        {
+          "member": "info/licenses/COPYING",
+          "stream": "info",
+          "size": 3119,
+          "sha256": "616a3ad264ce29b8f1cb97e53037b139d406899ca8d1f799651e17bfa09830b8",
+          "install_as": "liblzma/COPYING"
+        },
+        {
+          "member": "info/licenses/COPYING.0BSD",
+          "stream": "info",
+          "size": 607,
+          "sha256": "0b01625d853911cd0e2e088dcfb743261034a091bb379246cb25a14cc4c74bf1",
+          "install_as": "liblzma/COPYING.0BSD"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/liblzma.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/liblzma-8439ed3564a8dbbf6355e29c92e88fdf.dll",
+          "original_sha256": "8439ed3564a8dbbf6355e29c92e88fdf1f6dee096504149fc051104155c868a9",
+          "wheel_sha256": "8439ed3564a8dbbf6355e29c92e88fdf1f6dee096504149fc051104155c868a9",
+          "text_sha256": "9281f139e750cce411a3cab5db6555af68b0f1cf30b2e1e58d762c36d7959b45",
+          "delvewheel_fingerprint": "8439ed3564a8dbbf6355e29c92e88fdf"
+        }
+      ]
+    },
+    {
+      "name": "libpng",
+      "version": "1.6.59",
+      "build": "hdc8cecf_0",
+      "filename": "libpng-1.6.59-hdc8cecf_0.conda",
+      "size": 385760,
+      "sha256": "36050852deae6edc98d7b71489b8d07254e2753c69bd524bf5784927cd1f0b2c",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/libpng-1.6.59-hdc8cecf_0.conda",
+      "upstream": "http://www.libpng.org/pub/png/libpng.html",
+      "recipe_sources": [
+        {
+          "url": "https://downloads.sourceforge.net/project/libpng/libpng16/1.6.59/libpng-1.6.59.tar.gz",
+          "sha256": "86a3e4b501f7f50e392c4e456ea158893e9a595b1c63eb88c7bb9f6cf8772dad"
+        }
+      ],
+      "declared_license": "zlib-acknowledgement",
+      "licenses": [
+        {
+          "member": "info/licenses/LICENSE",
+          "stream": "info",
+          "size": 5345,
+          "sha256": "bdb0a645ea18c60507d0368379b1ac5474b92255fcc2d115e07486a7672ba526",
+          "install_as": "libpng/LICENSE"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/libpng16.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/libpng16-0bb95036074bc1e2acf41fe8590e18d3.dll",
+          "original_sha256": "d4547a7b9f58e4525be0e8b16cb688e16f314ad8e199456c7217dc8835ad4152",
+          "wheel_sha256": "8c9e2d87978385030f310c48b81f5cd46608172263f570e06c1dca8b44e8b43c",
+          "text_sha256": "12ae0aba314631d639edf5f04466f04607c4666ae5fa50188856c943f7cf0b91",
+          "delvewheel_fingerprint": "0bb95036074bc1e2acf41fe8590e18d3"
+        }
+      ]
+    },
+    {
+      "name": "libraw",
+      "version": "0.22.2",
+      "build": "h345c428_0",
+      "filename": "libraw-0.22.2-h345c428_0.conda",
+      "size": 581445,
+      "sha256": "347df3aa8db67e51702d3478bcba7a85745dde82c6824b252744e8de676e5e23",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/libraw-0.22.2-h345c428_0.conda",
+      "upstream": "http://www.libraw.org/",
+      "recipe_sources": [
+        {
+          "url": "https://github.com/LibRaw/LibRaw/archive/0.22.2.tar.gz",
+          "sha256": "627928088300ecde6ca91ffd202e189203f04ad61ad12f0fe9dc57b9a7a0fb3c"
+        },
+        {
+          "url": "https://github.com/LibRaw/LibRaw-cmake/archive/eb98e4325aef2ce85d2eb031c2ff18640ca616d3.tar.gz",
+          "sha256": "3cd218bf6d1254de86e27269541277fbfc5bae57a9002ce0b46fbe2a97088b43"
+        }
+      ],
+      "declared_license": "LGPL-2.1-only",
+      "licenses": [
+        {
+          "member": "info/licenses/libraw/LICENSE.LGPL",
+          "stream": "info",
+          "size": 24389,
+          "sha256": "eea173a556abac0370461e57e12aab266894ea6be3874c2be05fd87871f75449",
+          "install_as": "libraw/libraw/LICENSE.LGPL"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/raw.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/raw-4406ceb5271df80f8a6e4fdd4a48cf2c.dll",
+          "original_sha256": "258c384c3cb5c32240826c6bc5f95ad7e7b248f6bcd24b20675dc8fb4b8bb493",
+          "wheel_sha256": "e4d912b91ac899c37f4c77faa2c61f31a7667dd0ca55f5bc62dd2bf7bd4b6884",
+          "text_sha256": "6f5e8511d906d97e3eeb2ff60e33e87775ddebcb541e411d5da204e30b172e4e",
+          "delvewheel_fingerprint": "4406ceb5271df80f8a6e4fdd4a48cf2c"
+        }
+      ]
+    },
+    {
+      "name": "libtiff",
+      "version": "4.7.2",
+      "build": "h8f73337_1",
+      "filename": "libtiff-4.7.2-h8f73337_1.conda",
+      "size": 1014211,
+      "sha256": "3575a092e3e52625a1767804a4ebd321becaadf61b63dcd6735ebb88c0b3c359",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/libtiff-4.7.2-h8f73337_1.conda",
+      "upstream": "http://www.libtiff.org/",
+      "recipe_sources": [
+        {
+          "url": "https://download.osgeo.org/libtiff/tiff-4.7.2.tar.gz",
+          "sha256": "672bd7d10aee4606171afb864f3570b83340f6a33e2c186dc0512f7145ffdf6a"
+        }
+      ],
+      "declared_license": "HPND",
+      "licenses": [
+        {
+          "member": "info/licenses/LICENSE.md",
+          "stream": "info",
+          "size": 2416,
+          "sha256": "0e27c2382d7b8147972bbb746e04059a1152c8d0fda9d03ef1399d1a433c4ade",
+          "install_as": "libtiff/LICENSE.md"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/tiff.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/tiff-c9f1d4bd42b46208492c347254c25d5c.dll",
+          "original_sha256": "e5555ff9f826a47885c87d9a648f9823d8bf6967b7c848e4d4824abcf518e356",
+          "wheel_sha256": "4094a90c2752b0ed41435a866aa0216d22bc4110bf9087659a4367b7b7d6eae5",
+          "text_sha256": "b575c77abee34a99ce3a94af1f6d9f80498ec0b2e5865c27618d015b5ac398c4",
+          "delvewheel_fingerprint": "c9f1d4bd42b46208492c347254c25d5c"
+        }
+      ]
+    },
+    {
+      "name": "libwebp-base",
+      "version": "1.6.0",
+      "build": "h4d5522a_1",
+      "filename": "libwebp-base-1.6.0-h4d5522a_1.conda",
+      "size": 278886,
+      "sha256": "4470d98d3178b0d45492eed4808afe421d2e7808352b8d06c2dc29166b75d94d",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/libwebp-base-1.6.0-h4d5522a_1.conda",
+      "upstream": "https://developers.google.com/speed/webp",
+      "recipe_sources": [
+        {
+          "url": "http://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz",
+          "sha256": "e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564"
+        }
+      ],
+      "declared_license": "BSD-3-Clause",
+      "licenses": [
+        {
+          "member": "info/licenses/COPYING",
+          "stream": "info",
+          "size": 1496,
+          "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf",
+          "install_as": "libwebp-base/COPYING"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/libwebpmux.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/libwebpmux-e5dee9448ea8f8f080bb950f4004014d.dll",
+          "original_sha256": "dfa99a3245a78c0ea006907a52705aa07413200c38a190a6ad6e3839455705f3",
+          "wheel_sha256": "a3900210c40c3b3fc486639e5cf001ccac0dceb678e2b81fae788786329362fd",
+          "text_sha256": "342be4020e50cb3779221d0ed30f34a0add6d79b0415dbab3c52956f5effd1ba",
+          "delvewheel_fingerprint": "e5dee9448ea8f8f080bb950f4004014d"
+        },
+        {
+          "member": "Library/bin/libsharpyuv.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/libsharpyuv-09e089c9ad5da983f04e98ccc8f41de1.dll",
+          "original_sha256": "09e089c9ad5da983f04e98ccc8f41de1750b0a351370a4d42b9080c3e68eac50",
+          "wheel_sha256": "09e089c9ad5da983f04e98ccc8f41de1750b0a351370a4d42b9080c3e68eac50",
+          "text_sha256": "82c0d3a27e4900d8beed76473fb51070c4809c44271ac78ece120cf9acdd8939",
+          "delvewheel_fingerprint": "09e089c9ad5da983f04e98ccc8f41de1"
+        },
+        {
+          "member": "Library/bin/libwebp.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/libwebp-d3840055b4660e579d94d60722c712b7.dll",
+          "original_sha256": "9e13857e99f7fa275aa7870393322d3d54dc55d0a9293098f60f199ae070d235",
+          "wheel_sha256": "c8e3097cc849cc7f65139c309c783986c274fcce6b390f9ec7d00e0a3dadaf06",
+          "text_sha256": "37a8415c567187db90786acf0d28963decab2091c0f2a8b559c8fae7eff33a9e",
+          "delvewheel_fingerprint": "d3840055b4660e579d94d60722c712b7"
+        }
+      ]
+    },
+    {
+      "name": "libzlib",
+      "version": "1.3.2",
+      "build": "hfd05255_3",
+      "filename": "libzlib-1.3.2-hfd05255_3.conda",
+      "size": 58529,
+      "sha256": "0629c2cc0404d3bb29d6baa7b4ba62da80797015e86de050db81ea5a07050527",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/libzlib-1.3.2-hfd05255_3.conda",
+      "upstream": "http://zlib.net/",
+      "recipe_sources": [
+        {
+          "url": "http://zlib.net/zlib-1.3.2.tar.gz",
+          "sha256": "bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16",
+          "mirror": "https://gnupg.org/ftp/gcrypt/zlib/zlib-1.3.2.tar.gz"
+        }
+      ],
+      "declared_license": "Zlib",
+      "licenses": [
+        {
+          "member": "info/licenses/LICENSE",
+          "stream": "info",
+          "size": 1002,
+          "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2",
+          "install_as": "libzlib/LICENSE"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/zlib.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/zlib-f4f26ea6300c8449daad4650915e01ac.dll",
+          "original_sha256": "f4f26ea6300c8449daad4650915e01ac80aafc6ca8b73a50be450f1fb66cdd63",
+          "wheel_sha256": "f4f26ea6300c8449daad4650915e01ac80aafc6ca8b73a50be450f1fb66cdd63",
+          "text_sha256": "57db7196efe2f25309d2ef469d618f5e8f1ad3cbba0f7e499fed7df87fccbfeb",
+          "delvewheel_fingerprint": "f4f26ea6300c8449daad4650915e01ac"
+        }
+      ]
+    },
+    {
+      "name": "openexr",
+      "version": "3.4.15",
+      "build": "hea798b2_0",
+      "filename": "openexr-3.4.15-hea798b2_0.conda",
+      "size": 953697,
+      "sha256": "bdfba4f17815c7a27d02a9a90a753909f59dbd3ca9093ab134978ae7ed531b33",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/openexr-3.4.15-hea798b2_0.conda",
+      "upstream": "https://github.com/openexr/openexr",
+      "recipe_sources": [
+        {
+          "url": "https://github.com/AcademySoftwareFoundation/openexr/archive/v3.4.15.tar.gz",
+          "sha256": "445ed5b0ea4d9cf98be3a4f219e419628b123b61dec65ccb743ab9b07fbebdaa"
+        }
+      ],
+      "declared_license": "BSD-3-Clause",
+      "licenses": [
+        {
+          "member": "info/licenses/LICENSE.md",
+          "stream": "info",
+          "size": 1501,
+          "sha256": "84853c91d4c2e0310741d4773469d98bb93e61029608e0ba0882a3fffdf330bd",
+          "install_as": "openexr/LICENSE.md"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/Iex.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/Iex-138f449be55261c046328ae64c124a9d.dll",
+          "original_sha256": "450a69d3505f6184172d5412855ce2f9c03d4d2f8ad2d415b16d2e5ac7270c9d",
+          "wheel_sha256": "d9711485b28161deea602f1e3dc4a9f6adf168ca775885d17c8d513f96062ee0",
+          "text_sha256": "de2802b9a420290d1556102945b61a957d8c0500e5d2c2aaceb63216fa48dc0a",
+          "delvewheel_fingerprint": "138f449be55261c046328ae64c124a9d"
+        },
+        {
+          "member": "Library/bin/IlmThread.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/IlmThread-5c7f108988d2554433bb26a9785ab0e5.dll",
+          "original_sha256": "78a49bc010029b53e143ade9736d5d527c6af5ec5310a5c092aa3449526d6dd1",
+          "wheel_sha256": "d3089835d8722de70afe7eb0fa89dd8971640c5ef09f8b3772ed3336949813fe",
+          "text_sha256": "570e200ffaa5264b7e32484254c50ea6deab571346cf7fe0908b9068853856be",
+          "delvewheel_fingerprint": "5c7f108988d2554433bb26a9785ab0e5"
+        },
+        {
+          "member": "Library/bin/OpenEXR.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/OpenEXR-210cc62a9c46faa0d7e864fbe1130f16.dll",
+          "original_sha256": "60bba322d0e3a830242e180e8df567b57eafdaa43c13e3c18735234b73fc83c6",
+          "wheel_sha256": "4aea0227514342e458427522cc713e48d34d0bcb725648f5cb2ba4ff03c901e2",
+          "text_sha256": "9c5b04b5e90466aca220b30727dea5ee4b324efdd3caaaeb015a1959f6b683f6",
+          "delvewheel_fingerprint": "210cc62a9c46faa0d7e864fbe1130f16"
+        },
+        {
+          "member": "Library/bin/OpenEXRCore.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/OpenEXRCore-68c33f2c309d9810ec2942109eb9ec80.dll",
+          "original_sha256": "a2a2f3eada0adb22f0362394cde917f14be3de2b32ff47593a7babe407ec7640",
+          "wheel_sha256": "bf919ffc688d5bcb164b1d5e1eea3d209c4a47364ff2ecbab89584843f8ed43b",
+          "text_sha256": "b8f42cd02669375d01f20c3232ee1bf01cf8a55be8030739fc3b1de87ac86d60",
+          "delvewheel_fingerprint": "68c33f2c309d9810ec2942109eb9ec80"
+        }
+      ]
+    },
+    {
+      "name": "openjpeg",
+      "version": "2.5.4",
+      "build": "h90fa87c_2",
+      "filename": "openjpeg-2.5.4-h90fa87c_2.conda",
+      "size": 274994,
+      "sha256": "d1c630ccd9ae0898b48d84e986f4c330f66a25e535f99efe8cbf03f042b33da5",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/openjpeg-2.5.4-h90fa87c_2.conda",
+      "upstream": "http://www.openjpeg.org/",
+      "recipe_sources": [
+        {
+          "url": "https://github.com/uclouvain/openjpeg/archive/v2.5.4.tar.gz",
+          "sha256": "a695fbe19c0165f295a8531b1e4e855cd94d0875d2f88ec4b61080677e27188a"
+        }
+      ],
+      "declared_license": "BSD-2-Clause",
+      "licenses": [
+        {
+          "member": "info/licenses/LICENSE",
+          "stream": "info",
+          "size": 2112,
+          "sha256": "a6af136f3e15038a666b61f376612a07d9a4e48cb7c01adbf3e33b3f14ab49b6",
+          "install_as": "openjpeg/LICENSE"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/openjp2.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/openjp2-5d11a0abfa2b679c22f0d91df66bd2ab.dll",
+          "original_sha256": "5d11a0abfa2b679c22f0d91df66bd2abc83acb6988b050ad9e75ea0b0025e2b0",
+          "wheel_sha256": "5d11a0abfa2b679c22f0d91df66bd2abc83acb6988b050ad9e75ea0b0025e2b0",
+          "text_sha256": "421156cf8c6790ecb5b7e2a7cbc053d6634734ef1336ac471e1da2c01d91e932",
+          "delvewheel_fingerprint": "5d11a0abfa2b679c22f0d91df66bd2ab"
+        }
+      ]
+    },
+    {
+      "name": "openjph",
+      "version": "0.31.0",
+      "build": "hf13a347_0",
+      "filename": "openjph-0.31.0-hf13a347_0.conda",
+      "size": 227064,
+      "sha256": "37a5104c0adb4bbdccc856dd9458c631fc260da4ba1aaced3fb27b4a08a0c341",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/openjph-0.31.0-hf13a347_0.conda",
+      "upstream": "https://github.com/aous72/OpenJPH",
+      "recipe_sources": [
+        {
+          "url": "https://github.com/aous72/OpenJPH/archive/0.31.0.tar.gz",
+          "sha256": "fe169dbbaae71a169a0a6a68dccb346616193252c1ca044217afa0d5d1dc436f"
+        }
+      ],
+      "declared_license": "BSD-2-Clause",
+      "licenses": [
+        {
+          "member": "info/licenses/LICENSE",
+          "stream": "info",
+          "size": 1448,
+          "sha256": "5ddf5177863dfc9ab65fa129d587db651241f00e21ed2427b218bea997591f98",
+          "install_as": "openjph/LICENSE"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/openjph.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/openjph-77a805c39a4057939dfa655d77639be9.dll",
+          "original_sha256": "77a805c39a4057939dfa655d77639be9a30465373b9ada4e70d56e98eb95eebf",
+          "wheel_sha256": "77a805c39a4057939dfa655d77639be9a30465373b9ada4e70d56e98eb95eebf",
+          "text_sha256": "b866df9fdd958b607b92955e7bf1b8115c5d2eb7bdd54c7f0abc5054106c957c",
+          "delvewheel_fingerprint": "77a805c39a4057939dfa655d77639be9"
+        }
+      ]
+    },
+    {
+      "name": "vc14_runtime",
+      "version": "14.51.36247",
+      "build": "habf1de7_41",
+      "filename": "vc14_runtime-14.51.36247-habf1de7_41.conda",
+      "size": 767955,
+      "sha256": "4e4cb599cdc41bf2109d1464c127b5bcbddf548ce3e322e612afb691338b48f8",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.51.36247-habf1de7_41.conda",
+      "upstream": "https://visualstudio.microsoft.com/downloads/",
+      "recipe_sources": [
+        {
+          "url": "https://download.visualstudio.microsoft.com/download/pr/ebdab8e5-1d7b-4d9f-a11b-cbb1720c3b12/843068991DAAA1F73AD9F6239BCE4D0F6A07A51F18C37EA2A867E9BECA71295C/vc_redist.x64.exe",
+          "sha256": "843068991daaa1f73ad9f6239bce4d0f6a07a51f18c37ea2a867e9beca71295c"
+        }
+      ],
+      "declared_license": "LicenseRef-MicrosoftVisualCpp2015-2022Runtime",
+      "licenses": [
+        {
+          "member": "info/licenses/LICENSE.DOCX",
+          "stream": "info",
+          "size": 39553,
+          "sha256": "08651651a7602fc7c0e2763de0fde1ff9f868df2780597cd1775ee9d6441c783",
+          "install_as": "vc14_runtime/LICENSE.DOCX"
+        },
+        {
+          "member": "info/licenses/LICENSE.RTF",
+          "stream": "info",
+          "size": 45,
+          "sha256": "9020a331682370e8359e02c5e51762d375896d62f42e33aef331be83255036bc",
+          "install_as": "vc14_runtime/LICENSE.RTF"
+        },
+        {
+          "member": "info/licenses/LICENSE.TXT",
+          "stream": "info",
+          "size": 7590,
+          "sha256": "cf89b37107c22cf8ce21043da1da143087b86ce7fd4556f91c25bc429533807e",
+          "install_as": "vc14_runtime/LICENSE.TXT"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/msvcp140.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/msvcp140-7c26614e1d733892c2deac7e245ce115.dll",
+          "original_sha256": "7c26614e1d733892c2deac7e245ce115504b1d80592dd0a01b08e3e5a55f89ca",
+          "wheel_sha256": "7c26614e1d733892c2deac7e245ce115504b1d80592dd0a01b08e3e5a55f89ca",
+          "text_sha256": "c962aac47d3fce1253d28b5a7bfbb67312b3e0d40a1ab8813d8afbd1f90f9428",
+          "delvewheel_fingerprint": "7c26614e1d733892c2deac7e245ce115"
+        }
+      ]
+    },
+    {
+      "name": "vcomp14",
+      "version": "14.51.36247",
+      "build": "habf1de7_41",
+      "filename": "vcomp14-14.51.36247-habf1de7_41.conda",
+      "size": 155910,
+      "sha256": "731e043390c9457299484d39e427221fc868a9249540a498a5a4f6456c7744d1",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.51.36247-habf1de7_41.conda",
+      "upstream": "https://visualstudio.microsoft.com/downloads/",
+      "recipe_sources": [
+        {
+          "url": "https://download.visualstudio.microsoft.com/download/pr/ebdab8e5-1d7b-4d9f-a11b-cbb1720c3b12/843068991DAAA1F73AD9F6239BCE4D0F6A07A51F18C37EA2A867E9BECA71295C/vc_redist.x64.exe",
+          "sha256": "843068991daaa1f73ad9f6239bce4d0f6a07a51f18c37ea2a867e9beca71295c"
+        }
+      ],
+      "declared_license": "LicenseRef-MicrosoftVisualCpp2015-2022Runtime",
+      "licenses": [
+        {
+          "member": "info/licenses/LICENSE.DOCX",
+          "stream": "info",
+          "size": 39553,
+          "sha256": "08651651a7602fc7c0e2763de0fde1ff9f868df2780597cd1775ee9d6441c783",
+          "install_as": "vcomp14/LICENSE.DOCX"
+        },
+        {
+          "member": "info/licenses/LICENSE.RTF",
+          "stream": "info",
+          "size": 45,
+          "sha256": "9020a331682370e8359e02c5e51762d375896d62f42e33aef331be83255036bc",
+          "install_as": "vcomp14/LICENSE.RTF"
+        },
+        {
+          "member": "info/licenses/LICENSE.TXT",
+          "stream": "info",
+          "size": 7590,
+          "sha256": "cf89b37107c22cf8ce21043da1da143087b86ce7fd4556f91c25bc429533807e",
+          "install_as": "vcomp14/LICENSE.TXT"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/vcomp140.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/vcomp140-95d4ce4a6802d1e18b5e0e1722cc30ea.dll",
+          "original_sha256": "95d4ce4a6802d1e18b5e0e1722cc30ea72ca7e033f83828f05c0b7b993fe7cbf",
+          "wheel_sha256": "95d4ce4a6802d1e18b5e0e1722cc30ea72ca7e033f83828f05c0b7b993fe7cbf",
+          "text_sha256": "7ede08a23580067098134c96056482799abc4a2481011b9ca47afb4a1db4c93e",
+          "delvewheel_fingerprint": "95d4ce4a6802d1e18b5e0e1722cc30ea"
+        }
+      ]
+    },
+    {
+      "name": "zstd",
+      "version": "1.5.7",
+      "build": "h534d264_7",
+      "filename": "zstd-1.5.7-h534d264_7.conda",
+      "size": 387535,
+      "sha256": "ca7daae4f218a11fab82cc2857f0ea518ec3f46acec60490485347a4c22c6b3e",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/zstd-1.5.7-h534d264_7.conda",
+      "upstream": "http://www.zstd.net/",
+      "recipe_sources": [
+        {
+          "url": "https://github.com/facebook/zstd/archive/v1.5.7.tar.gz",
+          "sha256": "37d7284556b20954e56e1ca85b80226768902e2edabd3b649e9e72c0c9012ee3"
+        }
+      ],
+      "declared_license": "BSD-3-Clause",
+      "licenses": [
+        {
+          "member": "info/licenses/LICENSE",
+          "stream": "info",
+          "size": 1549,
+          "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8",
+          "install_as": "zstd/LICENSE"
+        }
+      ],
+      "dlls": [
+        {
+          "member": "Library/bin/zstd.dll",
+          "stream": "pkg",
+          "wheel_member": "cadquery_ocp_novtk.libs/zstd-fcc1dc71b7df5489e37a78abab9c31d7.dll",
+          "original_sha256": "fcc1dc71b7df5489e37a78abab9c31d763570d55e93c67f388058c41c0d7b8df",
+          "wheel_sha256": "fcc1dc71b7df5489e37a78abab9c31d763570d55e93c67f388058c41c0d7b8df",
+          "text_sha256": "1d82c2c1f5dd15589a7e67fce33d861de98b7b117783861fef9e6106cb48e64d",
+          "delvewheel_fingerprint": "fcc1dc71b7df5489e37a78abab9c31d7"
+        }
+      ]
+    },
+    {
+      "name": "libwebp-patent-grant",
+      "filename": "libwebp-1.6.0.tar.gz",
+      "version": "1.6.0",
+      "upstream": "https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz",
+      "url": "https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz",
+      "size": 4296070,
+      "sha256": "e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564",
+      "licenses": [
+        {
+          "member": "libwebp-1.6.0/PATENTS",
+          "size": 1436,
+          "sha256": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c",
+          "install_as": "libwebp-base/PATENTS"
+        },
+        {
+          "member": "libwebp-1.6.0/AUTHORS",
+          "size": 3279,
+          "sha256": "f251be89fd442bd9d701360730aea163cc8e2076ff03528f59267dc2c4f8b60a",
+          "install_as": "libwebp-base/AUTHORS"
+        }
+      ],
+      "dlls": []
+    },
+    {
+      "name": "lerc-upstream-notice",
+      "filename": "lerc-4.2.0.tar.gz",
+      "version": "4.2.0",
+      "upstream": "https://codeload.github.com/Esri/lerc/tar.gz/refs/tags/v4.2.0",
+      "url": "https://codeload.github.com/Esri/lerc/tar.gz/refs/tags/v4.2.0",
+      "size": 4059752,
+      "sha256": "a1fb593ed1fcb5b38800caf3c4454f872745202e961d00d745e53d81447e17c9",
+      "licenses": [
+        {
+          "member": "lerc-4.2.0/NOTICE",
+          "size": 679,
+          "sha256": "f222a70d24e261b9b4b238df4fe9132e669d7776f137753c6cbbc5be4701124d",
+          "install_as": "lerc/NOTICE"
+        }
+      ],
+      "dlls": []
+    },
+    {
+      "name": "jxrlib",
+      "version": "1.1",
+      "build": "hcfcfb64_3",
+      "filename": "jxrlib-1.1-hcfcfb64_3.conda",
+      "size": 355340,
+      "sha256": "a9ac265bcf65fce57cfb6512a1b072d5489445d14aa1b60c9bdf73370cf261b2",
+      "url": "https://conda.anaconda.org/conda-forge/win-64/jxrlib-1.1-hcfcfb64_3.conda",
+      "upstream": "https://packages.debian.org/source/sid/jxrlib",
+      "recipe_sources": [
+        {
+          "url": "http://http.debian.net/debian/pool/main/j/jxrlib/jxrlib_1.1.orig.tar.gz",
+          "sha256": "c7287b86780befa0914f2eeb8be2ac83e672ebd4bd16dc5574a36a59d9708303"
+        }
+      ],
+      "declared_license": "BSD-2-Clause",
+      "role": "FreeImage 3.18.0 h81f0cfa_25 build recipe names this host package and links its static libraries",
+      "licenses": [
+        {
+          "member": "info/licenses/LICENSE",
+          "size": 1414,
+          "sha256": "19bbc8c9c49e7b91c4605f652df5b0f70b40687d4020475609093786f19e466b",
+          "stream": "pkg",
+          "install_as": "FreeImage-jxrlib/LICENSE"
+        }
+      ],
+      "dlls": []
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "format_version": 1,
+  "name": "图像选点 · 棋盘与教学臂",
+  "units": {
+    "length": "m",
+    "angle": "rad",
+    "mass": "kg"
+  },
+  "coordinates": "右手系，Z 向上。场景姿态为局部 XYZ 欧拉角。",
+  "robot": "robot/robot.xml",
+  "tip": "tip",
+  "base": {
+    "pos": [
+      0,
+      0,
+      0
+    ],
+    "euler": [
+      0,
+      0,
+      0
+    ]
+  },
+  "scene": [
+    {
+      "name": "table",
+      "kind": "table",
+      "pos": [
+        0.04,
+        0.03,
+        -0.01
+      ],
+      "size": [
+        0.42,
+        0.32,
+        0.02
+      ],
+      "euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass": 0.07,
+      "friction": 0.55,
+      "rgba": [
+        0.31,
+        0.36,
+        0.4,
+        1
+      ]
+    },
+    {
+      "name": "cube",
+      "kind": "block",
+      "pos": [
+        0.17,
+        -0.076,
+        0.025
+      ],
+      "size": [
+        0.05,
+        0.05,
+        0.05
+      ],
+      "euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass": 0.07,
+      "friction": 0.55,
+      "rgba": [
+        0.94,
+        0.39,
+        0.16,
+        1
+      ]
+    }
+  ],
+  "timestep": 0.002,
+  "scripts": [
+    "scripts/01_board_point.py"
+  ],
+  "physics_source": "场景质量、摩擦及驱动参数为仿真估计，待实物标定"
+}

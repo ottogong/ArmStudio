@@ -1,0 +1,94 @@
+{
+  "name": "v2-waypoints",
+  "fps": 15,
+  "frames": 356,
+  "seconds": 23.733333333333334,
+  "decoded": 356,
+  "content_minimum_frame_peak": 255,
+  "changing_frame_pairs": 107,
+  "size": [
+    1280,
+    720
+  ],
+  "codec": "H.264 / yuv420p / faststart",
+  "audio": false,
+  "chapters": [
+    {
+      "frame": 0,
+      "section": "V2   /   拖动末端",
+      "caption": "抓住末端的白色圆环，拖到第一个位置。"
+    },
+    {
+      "frame": 35,
+      "section": "V2   /   第一个路点",
+      "caption": "绿色是预览姿态。点「存路点」，实体留在原位。"
+    },
+    {
+      "frame": 78,
+      "section": "V2   /   世界坐标",
+      "caption": "在「拖动末端」右侧展开箭头，选择「末端精确定位」。"
+    },
+    {
+      "frame": 105,
+      "section": "V2   /   输入第二点",
+      "caption": "输入世界 XYZ 毫米坐标，在最后一个输入框按 Enter 预览。"
+    },
+    {
+      "frame": 142,
+      "section": "V2   /   毫米微调",
+      "caption": "选 5 mm，点 U+。目标沿运动平面精确平移 5 mm。"
+    },
+    {
+      "frame": 175,
+      "section": "V2   /   第二个路点",
+      "caption": "点「存路点」。视口底部可以选择、替换或试走路点。"
+    },
+    {
+      "frame": 204,
+      "section": "V2   /   替换路点",
+      "caption": "第二点已选中。再拖一次圆环，点「替换所选」调整第二点。"
+    },
+    {
+      "frame": 252,
+      "section": "V2   /   整段试走",
+      "caption": "点「整段试走」，工作台从当前姿态在仿真副本里执行这两个点。"
+    },
+    {
+      "frame": 293,
+      "section": "V2   /   检查反馈",
+      "caption": "沿时间轴查看蓝色副本的实际运动、峰值偏差和末帧误差。"
+    }
+  ],
+  "poster_frame": 147,
+  "sha256": "2bef175ce9635338e4327d7c54879b1c053a83bf2e1330df74d84adc88d1b35f",
+  "project": "V2_J1_J2",
+  "platform": "offscreen",
+  "capture": "Qt widget grabs, real simulation, manual cursor annotation; short holds and cuts",
+  "operation": {
+    "waypoints": [
+      [
+        0.91,
+        {
+          "J1": 1.0294219093710217,
+          "J2": 1.4861036728083903
+        }
+      ],
+      [
+        1.3900000000000001,
+        {
+          "J1": 1.1172209963016289,
+          "J2": 1.8814832873241056
+        }
+      ]
+    ],
+    "replaced_previous": {
+      "J1": 1.1181249310386903,
+      "J2": 1.7529299484097258
+    },
+    "nudge_mm": 5.000000000000004,
+    "trial_samples": 438,
+    "elapsed_sim_s": 1.74,
+    "trial_peak_tracking_mm": 54.07230782831416,
+    "live_state_unchanged": true
+  }
+}

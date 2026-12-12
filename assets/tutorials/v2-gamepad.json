@@ -1,0 +1,102 @@
+{
+  "name": "v2-gamepad",
+  "fps": 15,
+  "frames": 382,
+  "seconds": 25.466666666666665,
+  "decoded": 382,
+  "content_minimum_frame_peak": 255,
+  "changing_frame_pairs": 71,
+  "size": [
+    1280,
+    720
+  ],
+  "codec": "H.264 / yuv420p / faststart",
+  "audio": false,
+  "chapters": [
+    {
+      "frame": 0,
+      "section": "V2   /   屏幕手柄",
+      "caption": "点工具栏上的「录制示教」，再点「手柄面板」。"
+    },
+    {
+      "frame": 32,
+      "section": "V2   /   启用控制",
+      "caption": "输入选「屏幕摇杆 / 本地键盘」。先回中，再点「启用并运行」。"
+    },
+    {
+      "frame": 64,
+      "section": "V2   /   点动两个关节",
+      "caption": "按住左摇杆中心往右上拖。虚线围出可达范围，箭头显示预计方向。"
+    },
+    {
+      "frame": 109,
+      "section": "V2   /   改变方向",
+      "caption": "保持按下，改变方向。摇杆横轴驱动 J1，纵轴驱动 J2。"
+    },
+    {
+      "frame": 135,
+      "section": "V2   /   放手回中",
+      "caption": "松开鼠标后摇杆回中，点动结束。右下角可以查看跟踪滞后。"
+    },
+    {
+      "frame": 143,
+      "section": "V2   /   目标与反馈",
+      "caption": "灰虚线是目标，蓝实线是反馈。这次点动中，J1 最大差值为 4.1°。"
+    },
+    {
+      "frame": 184,
+      "section": "V2   /   保存示教",
+      "caption": "点「释放控制」，再点工具栏的「结束示教」。"
+    },
+    {
+      "frame": 209,
+      "section": "V2   /   从示教提取关键帧",
+      "caption": "在「工具」菜单里选择「示教转路点 / Python」。"
+    },
+    {
+      "frame": 227,
+      "section": "V2   /   原始与拟合曲线",
+      "caption": "打开刚结束的记录，查看原始目标与提取出的关键帧。"
+    },
+    {
+      "frame": 266,
+      "section": "V2   /   生成 Python",
+      "caption": "本段提取了 28 个关键帧。点「生成并打开 Python（F5）」。"
+    },
+    {
+      "frame": 296,
+      "section": "V2   /   F5 复演",
+      "caption": "按 F5 运行刚生成的脚本，重新执行这次示教的关节目标。"
+    },
+    {
+      "frame": 356,
+      "section": "V2   /   复演完成",
+      "caption": "本次 F5 已完成。返回编辑器，可以调整路点时间和关节角度。"
+    }
+  ],
+  "poster_frame": 98,
+  "sha256": "908193ea0f6f2b178a3919cd60b31768a71ce119441d83cadafb5dad7a27cfcf",
+  "project": "V2_J1_J2",
+  "platform": "offscreen",
+  "capture": "Qt widget grabs, real simulation, manual cursor annotation; short holds and cuts",
+  "operation": {
+    "source": "Qt mouse / simulated sticks",
+    "axes_at_hold": {
+      "LX": 0.2235294117647059,
+      "LY": -0.7529411764705882,
+      "RX": 0.0,
+      "RY": 0.0,
+      "RT-LT": 0.0
+    },
+    "start_J1_deg": 29.99999999998288,
+    "end_held_J1_deg": 75.49076721931455,
+    "trace_samples": 45,
+    "peak_J1_tracking_error_deg": 4.100990344848604,
+    "release_holds": true,
+    "teach_target_commands": 338,
+    "keyframes": 28,
+    "generated": "waypoints_6bb2d3d104.py",
+    "f5": "脚本完成",
+    "physical_devices": false
+  }
+}

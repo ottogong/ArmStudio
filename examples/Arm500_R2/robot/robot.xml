@@ -1,0 +1,91 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mujoco model="Arm500_R2">
+  <compiler angle="radian" />
+  <asset>
+    <mesh name="riser" file="meshes/A00_5mm_riser.stl" scale=".001 .001 .001" />
+    <mesh name="base_drive" file="meshes/base_drive.stl" scale=".001 .001 .001" />
+    <mesh name="base_frame" file="meshes/base_frame.stl" scale=".001 .001 .001" />
+    <mesh name="base_gear" file="meshes/base_gear.stl" scale=".001 .001 .001" />
+    <mesh name="base_pcb" file="meshes/base_pcb.stl" scale=".001 .001 .001" />
+    <mesh name="base_steel" file="meshes/base_steel.stl" scale=".001 .001 .001" />
+    <mesh name="forearm_drive" file="meshes/forearm_drive.stl" scale=".001 .001 .001" />
+    <mesh name="forearm_frame" file="meshes/forearm_frame.stl" scale=".001 .001 .001" />
+    <mesh name="forearm_gear" file="meshes/forearm_gear.stl" scale=".001 .001 .001" />
+    <mesh name="forearm_steel" file="meshes/forearm_steel.stl" scale=".001 .001 .001" />
+    <mesh name="left_finger" file="meshes/left_finger.stl" scale=".001 .001 .001" />
+    <mesh name="right_finger" file="meshes/right_finger.stl" scale=".001 .001 .001" />
+    <mesh name="upper_drive" file="meshes/upper_drive.stl" scale=".001 .001 .001" />
+    <mesh name="upper_frame" file="meshes/upper_frame.stl" scale=".001 .001 .001" />
+    <mesh name="upper_gear" file="meshes/upper_gear.stl" scale=".001 .001 .001" />
+    <mesh name="upper_pcb" file="meshes/upper_pcb.stl" scale=".001 .001 .001" />
+    <mesh name="upper_steel" file="meshes/upper_steel.stl" scale=".001 .001 .001" />
+    <mesh name="wrist_drive" file="meshes/wrist_drive.stl" scale=".001 .001 .001" />
+    <mesh name="wrist_frame" file="meshes/wrist_frame.stl" scale=".001 .001 .001" />
+    <mesh name="wrist_gear" file="meshes/wrist_gear.stl" scale=".001 .001 .001" />
+    <mesh name="wrist_steel" file="meshes/wrist_steel.stl" scale=".001 .001 .001" />
+  </asset>
+  <worldbody>
+    <body name="base">
+      <geom name="base_plate" type="box" pos="0 -0.0135 0.0065" size="0.05 0.0575 0.0065" group="3" rgba=".22 .66 .78 .5" />
+      <geom name="base_tower" type="box" pos="0 -0.014 0.076" size="0.024 0.035 0.063" group="3" rgba=".22 .66 .78 .5" />
+      <body name="upper" pos="0 0 0.152" euler="0 0 0.523598775598">
+        <joint name="J1" type="hinge" axis="0 0 1" range="-0.907571211037 2.05948851735" ref="0.523598775598" damping="1.9" armature=".001" />
+        <inertial pos="0.17 0 0.02" mass="0.8" diaginertia="0.0008 0.009 0.009" />
+        <geom name="upper_beam" type="box" pos="0.15 0 0.034" size="0.15 0.018 0.015" group="3" rgba=".22 .66 .78 .5" />
+        <body name="forearm" pos="0.3 0 -0.001" euler="0 0 1.65806278939">
+          <joint name="J2" type="hinge" axis="0 0 1" range="0.331612557879 2.79252680319" ref="1.65806278939" damping="0.9" armature=".001" />
+          <inertial pos="0.15 0 -0.029" mass="0.43" diaginertia="0.0005 0.004 0.004" />
+          <geom name="fore_beam" type="box" pos="0.15 0 -0.031" size="0.15 0.016 0.0125" group="3" rgba=".22 .66 .78 .5" />
+          <body name="wrist" pos="0.3 0 -0.046" euler="0 0 -2.18166156499">
+            <joint name="J3" type="hinge" axis="0 0 1" range="-4.71238898038 4.71238898038" ref="-2.18166156499" damping="0.12" armature=".001" />
+            <inertial pos="0 0 -0.025" mass="0.13" diaginertia="0.0001 0.0001 0.00011" />
+            <geom name="tool_bridge" type="box" pos="0 0 -0.037" size="0.0405 0.017 0.008" group="3" rgba=".22 .66 .78 .5" />
+            <site name="tip" pos="0 0 -.084" size=".003" />
+            <body name="right" pos="0.0345 0 -0.084" euler="0 0 0">
+              <joint name="jaw" type="slide" axis="1 0 0" range="0 0.008" ref="0.008" damping="3" armature=".004" />
+              <inertial pos="0 0 0.018" mass="0.013" diaginertia="4e-06 4e-06 1e-06" />
+              <geom name="right_pad" type="box" pos="0 0 0" size="0.0035 0.01 0.008" group="3" rgba=".22 .66 .78 .5" />
+              <geom name="right_stem" type="box" pos="0 0 0.023" size="0.00302 0.01 0.015" group="3" rgba=".22 .66 .78 .5" />
+              <geom name="right_finger_visual" type="mesh" mesh="right_finger" group="2" mass="0" contype="0" conaffinity="0" rgba=".88 .60 .24 1" />
+            </body>
+            <body name="left" pos="-0.0345 0 -0.084" euler="0 0 0">
+              <joint name="jaw_follower" type="slide" axis="-1 0 0" range="0 0.008" ref="0.008" damping="3" armature=".004" />
+              <inertial pos="0 0 0.018" mass="0.013" diaginertia="4e-06 4e-06 1e-06" />
+              <geom name="left_pad" type="box" pos="0 0 0" size="0.0035 0.01 0.008" group="3" rgba=".22 .66 .78 .5" />
+              <geom name="left_stem" type="box" pos="0 0 0.023" size="0.00302 0.01 0.015" group="3" rgba=".22 .66 .78 .5" />
+              <geom name="left_finger_visual" type="mesh" mesh="left_finger" group="2" mass="0" contype="0" conaffinity="0" rgba=".88 .60 .24 1" />
+            </body>
+            <geom name="wrist_drive_visual" type="mesh" mesh="wrist_drive" group="2" mass="0" contype="0" conaffinity="0" rgba=".26 .32 .36 1" />
+            <geom name="wrist_frame_visual" type="mesh" mesh="wrist_frame" group="2" mass="0" contype="0" conaffinity="0" rgba=".22 .54 .55 1" />
+            <geom name="wrist_gear_visual" type="mesh" mesh="wrist_gear" group="2" mass="0" contype="0" conaffinity="0" rgba=".83 .55 .25 1" />
+            <geom name="wrist_steel_visual" type="mesh" mesh="wrist_steel" group="2" mass="0" contype="0" conaffinity="0" rgba=".64 .71 .72 1" />
+          </body>
+          <geom name="forearm_drive_visual" type="mesh" mesh="forearm_drive" group="2" mass="0" contype="0" conaffinity="0" rgba=".26 .32 .36 1" />
+          <geom name="forearm_frame_visual" type="mesh" mesh="forearm_frame" group="2" mass="0" contype="0" conaffinity="0" rgba=".22 .54 .55 1" />
+          <geom name="forearm_gear_visual" type="mesh" mesh="forearm_gear" group="2" mass="0" contype="0" conaffinity="0" rgba=".83 .55 .25 1" />
+          <geom name="forearm_steel_visual" type="mesh" mesh="forearm_steel" group="2" mass="0" contype="0" conaffinity="0" rgba=".64 .71 .72 1" />
+        </body>
+        <geom name="upper_drive_visual" type="mesh" mesh="upper_drive" group="2" mass="0" contype="0" conaffinity="0" rgba=".26 .32 .36 1" />
+        <geom name="upper_frame_visual" type="mesh" mesh="upper_frame" group="2" mass="0" contype="0" conaffinity="0" rgba=".22 .54 .55 1" />
+        <geom name="upper_gear_visual" type="mesh" mesh="upper_gear" group="2" mass="0" contype="0" conaffinity="0" rgba=".83 .55 .25 1" />
+        <geom name="upper_pcb_visual" type="mesh" mesh="upper_pcb" group="2" mass="0" contype="0" conaffinity="0" rgba=".22 .54 .38 1" />
+        <geom name="upper_steel_visual" type="mesh" mesh="upper_steel" group="2" mass="0" contype="0" conaffinity="0" rgba=".64 .71 .72 1" />
+      </body>
+      <geom name="riser_visual" type="mesh" mesh="riser" group="2" mass="0" contype="0" conaffinity="0" rgba=".22 .54 .55 1" euler="0 0 1.57079632679" />
+      <geom name="base_drive_visual" type="mesh" mesh="base_drive" group="2" mass="0" contype="0" conaffinity="0" rgba=".26 .32 .36 1" />
+      <geom name="base_frame_visual" type="mesh" mesh="base_frame" group="2" mass="0" contype="0" conaffinity="0" rgba=".22 .54 .55 1" />
+      <geom name="base_gear_visual" type="mesh" mesh="base_gear" group="2" mass="0" contype="0" conaffinity="0" rgba=".83 .55 .25 1" />
+      <geom name="base_pcb_visual" type="mesh" mesh="base_pcb" group="2" mass="0" contype="0" conaffinity="0" rgba=".22 .54 .38 1" />
+      <geom name="base_steel_visual" type="mesh" mesh="base_steel" group="2" mass="0" contype="0" conaffinity="0" rgba=".64 .71 .72 1" />
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="J1_drive" joint="J1" kp="45" ctrlrange="-0.907571211037 2.05948851735" forcerange="-4 4" />
+    <position name="J2_drive" joint="J2" kp="28" ctrlrange="0.331612557879 2.79252680319" forcerange="-3 3" />
+    <position name="J3_drive" joint="J3" kp="6" ctrlrange="-4.71238898038 4.71238898038" forcerange="-0.65 0.65" />
+    <position name="jaw_drive" joint="jaw" kp="1600" ctrlrange="0 0.008" forcerange="-12 12" />
+  </actuator>
+  <equality>
+    <joint name="parallel_jaws" joint1="jaw_follower" joint2="jaw" polycoef="0 1 0 0 0" solref=".004 1" />
+  </equality>
+</mujoco>

@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mujoco model="V1 B125 · 最终桌夹装配">
+  <compiler angle="radian" />
+  <asset>
+    </asset>
+  <worldbody>
+    <body name="mount" pos="0 0 0.0625">
+      <body name="first_link">
+        <body name="tool_link" pos="-.1 0 0">
+          <joint name="J2" type="hinge" axis="0 0 1" range="-2.35619449 2.35619449" damping="0.15" armature=".002" />
+          <inertial pos="-.09 0 0" mass=".65" diaginertia=".0015 .006 .006" />
+          <geom name="palm" type="box" pos="-0.1424981882 0.0007185829389 -0.02085243175" size="0.0425 0.029 0.0265" group="3" rgba=".28 .64 .63 .35" quat="0.00252135166 0 0 0.9999968214" />
+          <geom name="left_finger" type="box" pos="-0.2051083327 -0.02096596939 -0.04135243175" size="0.02 0.007 0.006" group="3" rgba=".28 .64 .63 .35" quat="0.00252135166 0 0 0.9999968214" />
+          <geom name="right_finger" type="box" pos="-0.2048864544 0.02303347118 -0.04135243175" size="0.02 0.007 0.006" group="3" rgba=".28 .64 .63 .35" quat="0.00252135166 0 0 0.9999968214" />
+          <geom name="hanging_bracket" type="box" pos="-0.08499891927 0.0004286284197 0.001397568251" size="0.015 0.012 0.02675" group="3" rgba=".28 .64 .63 .35" quat="0.00252135166 0 0 0.9999968214" />
+          <geom name="link2_plate" type="box" pos="-0.02999448851 2.77347801e-05 0.02939756825" size="0.0700670989 0.01621915347 0.00125" group="3" rgba=".28 .64 .63 .35" />
+          <site name="tip" pos="-0.2249971393 0.00113460464 -0.04135243175" quat="0.00252135166 0 0 0.9999968214" size=".002" />
+          <site name="preview_L_reference" pos="-0.09999873 0.00050427 0" size=".001" />
+          <geom name="palm_visual" type="box" pos="-0.1424981882 0.0007185829389 -0.02085243175" size="0.0425 0.029 0.0265" group="2" rgba=".25 .56 .61 1" quat="0.00252135166 0 0 0.9999968214" contype="0" conaffinity="0" mass="0" />
+          <geom name="left_finger_visual" type="box" pos="-0.2051083327 -0.02096596939 -0.04135243175" size="0.02 0.007 0.006" group="2" rgba=".25 .56 .61 1" quat="0.00252135166 0 0 0.9999968214" contype="0" conaffinity="0" mass="0" />
+          <geom name="right_finger_visual" type="box" pos="-0.2048864544 0.02303347118 -0.04135243175" size="0.02 0.007 0.006" group="2" rgba=".25 .56 .61 1" quat="0.00252135166 0 0 0.9999968214" contype="0" conaffinity="0" mass="0" />
+          <geom name="hanging_bracket_visual" type="box" pos="-0.08499891927 0.0004286284197 0.001397568251" size="0.015 0.012 0.02675" group="2" rgba=".25 .56 .61 1" quat="0.00252135166 0 0 0.9999968214" contype="0" conaffinity="0" mass="0" />
+          <geom name="link2_plate_visual" type="box" pos="-0.02999448851 2.77347801e-05 0.02939756825" size="0.0700670989 0.01621915347 0.00125" group="2" rgba=".25 .56 .61 1" contype="0" conaffinity="0" mass="0" />
+        </body>
+        <joint name="J1" type="hinge" axis="0 0 1" range="-3.141592654 3.141592654" damping="0.24" armature=".002" />
+        <inertial pos="-.05 0 .02" mass=".75" diaginertia=".0015 .006 .006" />
+        <geom name="link1_plate" type="box" pos="-0.03651369228 -3.032590508e-05 -0.001438115875" size="0.07869211479 0.03018122509 0.01076188413" group="3" rgba=".28 .64 .63 .35" />
+        <geom name="link1_plate_visual" type="box" pos="-0.03651369228 -3.032590508e-05 -0.001438115875" size="0.07869211479 0.03018122509 0.01076188413" group="2" rgba=".25 .56 .61 1" contype="0" conaffinity="0" mass="0" />
+      </body>
+      <geom name="rail_1" type="box" pos="0 -0.02000000001 -0.05250000002" size="0.1 0.01000000001 0.01000000001" group="3" rgba=".28 .64 .63 .35" />
+      <geom name="rail_2" type="box" pos="0 0.01999999999 -0.05250000002" size="0.1 0.01000000001 0.01000000001" group="3" rgba=".28 .64 .63 .35" />
+      <geom name="rail_1_visual" type="box" pos="0 -0.02000000001 -0.05250000002" size="0.1 0.01000000001 0.01000000001" group="2" rgba=".25 .56 .61 1" contype="0" conaffinity="0" mass="0" />
+      <geom name="rail_2_visual" type="box" pos="0 0.01999999999 -0.05250000002" size="0.1 0.01000000001 0.01000000001" group="2" rgba=".25 .56 .61 1" contype="0" conaffinity="0" mass="0" />
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="drive_J1" joint="J1" kp="20" ctrlrange="-3.141592654 3.141592654" forcerange="-4 4" />
+    <position name="drive_J2" joint="J2" kp="14" ctrlrange="-2.35619449 2.35619449" forcerange="-4 4" />
+  </actuator>
+</mujoco>

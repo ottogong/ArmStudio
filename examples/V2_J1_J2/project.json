@@ -1,0 +1,26 @@
+{
+  "format_version": 1,
+  "name": "V2 双轴裸臂 · RevC 肩座",
+  "units": {"length": "m", "angle": "rad", "mass": "kg"},
+  "coordinates": "世界桌面为 Z=0。J1 以底座局部 +X 为零，J2 相对大臂计角。从底座 +Z 一侧朝底座看，逆时针为正。",
+  "robot": "robot/robot.xml",
+  "tip": "tip",
+  "base": {"pos": [0, -0.15, 0], "euler": [0, 0, 0]},
+  "scene": [
+    {"name": "table", "kind": "table", "pos": [0, 0.1175, -0.01],
+     "size": [0.77, 0.685, 0.02], "euler": [0, 0, 0], "mass": 0.07,
+     "friction": 0.55, "rgba": [0.31, 0.36, 0.4, 1]}
+  ],
+  "timestep": 0.002,
+  "scripts": ["scripts/01_two_axes.py", "scripts/02_transmission.py", "scripts/03_configuration_space.py", "scripts/04_live_gamepad.py"],
+  "transmission": {"enabled": true, "payload_kg": 0.0},
+  "physics_source": "Arm500 R2 裸臂零件清单，J1 采用 A01 RevC。底座固定，碰撞采用简化几何，驱动参数为仿真估计。",
+  "sensors": [
+    {"name": "J1_position", "joint": "J1", "kind": "position"},
+    {"name": "J1_velocity", "joint": "J1", "kind": "velocity"},
+    {"name": "J2_position", "joint": "J2", "kind": "position"},
+    {"name": "J2_velocity", "joint": "J2", "kind": "velocity"},
+    {"name": "J1_MT6701", "joint": "J1", "kind": "position", "bits": 14, "direction": 1, "bias": 0, "rate_hz": 100},
+    {"name": "J2_MT6701", "joint": "J2", "kind": "position", "bits": 14, "direction": 1, "bias": 0, "rate_hz": 100}
+  ]
+}

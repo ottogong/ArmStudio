@@ -1,0 +1,16 @@
+{
+  "format_version": 1,
+  "name": "全位姿教学台 · 三滑轴与四转轴",
+  "units": {"length": "m", "angle": "rad", "mass": "kg"},
+  "coordinates": "右手系，Z 向上",
+  "robot": "robot/stage.xml",
+  "tip": "tip",
+  "base": {"pos": [0, 0, 0], "euler": [0, 0, 0]},
+  "scene": [
+    {"name": "table", "kind": "table", "pos": [0, 0, -0.01], "euler": [0, 0, 0],
+     "size": [0.42, 0.34, 0.02], "mass": 1, "friction": 0.6, "rgba": [0.28, 0.34, 0.39, 1]}
+  ],
+  "timestep": 0.002,
+  "scripts": ["scripts/01_pose.py"],
+  "physics_source": "自建七轴数值教学模型。滑轴及腕轴采用重力补偿；轨道与腕架采用外观几何，碰撞示例采用末端探头。"
+}

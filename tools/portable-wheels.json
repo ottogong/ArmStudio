@@ -1,0 +1,152 @@
+[
+  {
+    "name": "cadquery-ocp-novtk",
+    "version": "8.0.1.1.0",
+    "filename": "cadquery_ocp_novtk-8.0.1.1.0-cp312-cp312-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/29/ad/ffa8c0f9fc2128d77d24e3afdd778cc699365eed66a895ded249cfdca5ac/cadquery_ocp_novtk-8.0.1.1.0-cp312-cp312-win_amd64.whl",
+    "size": 47747323,
+    "sha256": "af3ecbeaf28ee4df17a07c8a3b88e3009bb820c7f4c7d7d1732745d064c96781",
+    "release": "https://pypi.org/pypi/cadquery-ocp-novtk/8.0.1.1.0/json",
+    "license_expression": null
+  },
+  {
+    "name": "cadquery-ocp-proxy",
+    "version": "8.0.1.1.0",
+    "filename": "cadquery_ocp_proxy-8.0.1.1.0-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/13/5e/29c3d8c4b290dee82387468a33ac06c663518a167963cdb9ff48e6bbd8f9/cadquery_ocp_proxy-8.0.1.1.0-py3-none-any.whl",
+    "size": 3250,
+    "sha256": "98c71bb60cfb651afe179b134ab88580fd75384fce0cc6d633f727002cd18abd",
+    "release": "https://pypi.org/pypi/cadquery-ocp-proxy/8.0.1.1.0/json",
+    "license_expression": null
+  },
+  {
+    "name": "cv2_enumerate_cameras",
+    "version": "1.4.0",
+    "filename": "cv2_enumerate_cameras-1.4.0-cp310-abi3-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/e8/6d/15b6f504b79749a45a53304310c1665044f03d1b79ec2b00598924fc0d99/cv2_enumerate_cameras-1.4.0-cp310-abi3-win_amd64.whl",
+    "size": 209221,
+    "sha256": "0dcc60c0cc1638bbfb381d0430391d3aabb70324e5eef338d018831207813060",
+    "release": "https://pypi.org/pypi/cv2_enumerate_cameras/1.4.0/json",
+    "license_expression": null
+  },
+  {
+    "name": "glfw",
+    "version": "2.11.1",
+    "filename": "glfw-2.11.1-py2.py3-none-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/8a/f7/ae7ede9fdeb304a5f41451657eb4352da8e2d18d5755a8f387a7b3176aa6/glfw-2.11.1-py2.py3-none-win_amd64.whl",
+    "size": 564514,
+    "sha256": "a2b6b94de754b8358949b701af4f3ee19a3387906456d7d55252c32b9e500863",
+    "release": "https://pypi.org/pypi/glfw/2.11.1/json",
+    "license_expression": null
+  },
+  {
+    "name": "mujoco",
+    "version": "4.1.0",
+    "filename": "mujoco-4.1.0-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/73/11/176cb8b2763a78a32bb0f65e7217da384fc1bde31c97711b96de42af6ff8/mujoco-4.1.0-py3-none-any.whl",
+    "size": 108621,
+    "sha256": "eda027b90442bbd786862f7a2d6125162712ea2a5066228413678c3ed02b359b",
+    "release": "https://pypi.org/pypi/mujoco/4.1.0/json",
+    "license_expression": "Apache-2.0"
+  },
+  {
+    "name": "mujoco-core",
+    "version": "4.1.0",
+    "filename": "mujoco_core-4.1.0-cp312-cp312-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/6b/d9/75146dae2a66cd22d9addc1293ea1d21d3e38162a5f6dc75e277177640bf/mujoco_core-4.1.0-cp312-cp312-win_amd64.whl",
+    "size": 8268361,
+    "sha256": "771e7aa6f7dccd1c4a96ecac4fe8176345087a842c2547a7f995d375019f0a3e",
+    "release": "https://pypi.org/pypi/mujoco-core/4.1.0/json",
+    "license_expression": "Apache-2.0"
+  },
+  {
+    "name": "mujoco-studio",
+    "version": "4.1.0",
+    "filename": "mujoco_studio-4.1.0-cp312-cp312-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/84/af/f7ff9b1f94aea092e55d3fc1e0fb803b9be12b228b664bb32d466e30e8f9/mujoco_studio-4.1.0-cp312-cp312-win_amd64.whl",
+    "size": 7307749,
+    "sha256": "467cf427123b26fc3661d087c9291312e491467805003467ddd7e2a7fad30411",
+    "release": "https://pypi.org/pypi/mujoco-studio/4.1.0/json",
+    "license_expression": "Apache-2.0"
+  },
+  {
+    "name": "mujoco-studio-wasm",
+    "version": "4.1.0",
+    "filename": "mujoco_studio_wasm-4.1.0-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/f3/f0/e784efd985867c745395410d89985d705de93ca4dac85fb41cb7ab8bf65c/mujoco_studio_wasm-4.1.0-py3-none-any.whl",
+    "size": 2545870,
+    "sha256": "588562726c1ace9d78e3778a17f944b23b904376fa5ea26fa52840c5267e8f7f",
+    "release": "https://pypi.org/pypi/mujoco-studio-wasm/4.1.0/json",
+    "license_expression": "Apache-2.0"
+  },
+  {
+    "name": "numpy",
+    "version": "2.5.5",
+    "filename": "numpy-2.5.5-cp312-cp312-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/d1/71/b1ce51834c21020d189332979d38ba7350eb6cd7ca8c8ec424a663b0ca6f/numpy-2.5.5-cp312-cp312-win_amd64.whl",
+    "size": 12580189,
+    "sha256": "919eb420662b0b4ba34889df503f3d5329775b0c1d5f7e5f5af4fba8315b1e30",
+    "release": "https://pypi.org/pypi/numpy/2.5.5/json",
+    "license_expression": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+  },
+  {
+    "name": "opencv-python-headless",
+    "version": "5.1.0.95",
+    "filename": "opencv_python_headless-5.1.0.95-cp37-abi3-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/26/d1/a52c8d8e1cecf86725930170dfba1c7c1f59674ac8f131e96583aa41433d/opencv_python_headless-5.1.0.95-cp37-abi3-win_amd64.whl",
+    "size": 47789463,
+    "sha256": "2fd11ce2e88feb28869ad5762a31546ce0062e7c55c130c425ccd3918a19e4fa",
+    "release": "https://pypi.org/pypi/opencv-python-headless/5.1.0.95/json",
+    "license_expression": null
+  },
+  {
+    "name": "PyOpenGL",
+    "version": "3.1.10",
+    "filename": "pyopengl-3.1.10-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/de/e4/1ba6f44e491c4eece978685230dde56b14d51a0365bc1b774ddaa94d14cd/pyopengl-3.1.10-py3-none-any.whl",
+    "size": 3194996,
+    "sha256": "794a943daced39300879e4e47bd94525280685f42dbb5a998d336cfff151d74f",
+    "release": "https://pypi.org/pypi/PyOpenGL/3.1.10/json",
+    "license_expression": null
+  },
+  {
+    "name": "pyserial",
+    "version": "3.5",
+    "filename": "pyserial-3.5-py2.py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/07/bc/587a445451b253b285629263eb51c2d8e9bcea4fc97826266d186f96f558/pyserial-3.5-py2.py3-none-any.whl",
+    "size": 90585,
+    "sha256": "c4451db6ba391ca6ca299fb3ec7bae67a5c55dde170964c7a14ceefec02f2cf0",
+    "release": "https://pypi.org/pypi/pyserial/3.5/json",
+    "license_expression": null
+  },
+  {
+    "name": "PySide6_Essentials",
+    "version": "6.12.1",
+    "filename": "pyside6_essentials-6.12.1-cp310-abi3-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/6f/f0/8db372b4730d9a847edd7c1007f23a468e5ee529a322a2e7d26fc788186f/pyside6_essentials-6.12.1-cp310-abi3-win_amd64.whl",
+    "size": 81906382,
+    "sha256": "b5b31abbf2d5c64e8b756d81b198744ef62b0a3c47f0e33ca87523fdd369a9ea",
+    "release": "https://pypi.org/pypi/PySide6_Essentials/6.12.1/json",
+    "license_expression": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only"
+  },
+  {
+    "name": "shiboken6",
+    "version": "6.12.1",
+    "filename": "shiboken6-6.12.1-cp310-abi3-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/d7/6e/afda9ab9c5a148af65ac154815b1a857407e35c3b9a629bf08bceb308ff2/shiboken6-6.12.1-cp310-abi3-win_amd64.whl",
+    "size": 1284082,
+    "sha256": "2f1946526681a6b18c5cb9bc3dd40c30d1eb1e074d5ae092ab05ecdd9b50b8ff",
+    "release": "https://pypi.org/pypi/shiboken6/6.12.1/json",
+    "license_expression": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only"
+  },
+  {
+    "name": "websockets",
+    "version": "17.4",
+    "filename": "websockets-17.4-cp312-cp312-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/59/31/d1636ba67ee9232a60033d90483e48686aa3856014e59110f29015f97bd2/websockets-17.4-cp312-cp312-win_amd64.whl",
+    "size": 219561,
+    "sha256": "dde9cd67f18803949ebf96de8aba12b8ec5ee3115e34c75a2db85a3b0a6c20d5",
+    "release": "https://pypi.org/pypi/websockets/17.4/json",
+    "license_expression": "BSD-3-Clause"
+  }
+]

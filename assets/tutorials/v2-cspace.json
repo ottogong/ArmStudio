@@ -1,0 +1,110 @@
+{
+  "name": "v2-cspace",
+  "fps": 15,
+  "frames": 331,
+  "seconds": 22.066666666666666,
+  "decoded": 331,
+  "content_minimum_frame_peak": 255,
+  "changing_frame_pairs": 49,
+  "size": [
+    1280,
+    720
+  ],
+  "codec": "H.264 / yuv420p / faststart",
+  "audio": false,
+  "chapters": [
+    {
+      "frame": 0,
+      "section": "V2   /   双轴构型空间",
+      "caption": "在「场景」菜单中打开「双轴构型空间」。"
+    },
+    {
+      "frame": 24,
+      "section": "V2   /   小臂端面",
+      "caption": "零附加载荷。点「只转第一轴」，让 J2 保持不动。"
+    },
+    {
+      "frame": 55,
+      "section": "V2   /   两幅图读同一动作",
+      "caption": "左边端面画圆弧。右边 J2 始终是 95°，所以轨迹是横线。"
+    },
+    {
+      "frame": 93,
+      "section": "V2   /   同步游标",
+      "caption": "点「播放」。右边的方框与左边的半透明手臂指向同一个采样点。"
+    },
+    {
+      "frame": 137,
+      "section": "V2   /   读世界坐标",
+      "caption": "J1 从 30° 到 110°，端面半径保持 373.4 mm。"
+    },
+    {
+      "frame": 169,
+      "section": "V2   /   加入桌面障碍物",
+      "caption": "切到带一根障碍柱的同款裸臂。点「碰撞图」检查关节范围。"
+    },
+    {
+      "frame": 202,
+      "section": "V2   /   读碰撞网格",
+      "caption": "红格是采样时发生接触的姿态。本次 3721 个格点有 747 个接触。"
+    },
+    {
+      "frame": 236,
+      "section": "V2   /   定位接触",
+      "caption": "路线上的红叉是受阻采样。在「清除」的箭头里定位首个受阻构型。"
+    },
+    {
+      "frame": 265,
+      "section": "V2   /   首个受阻姿态",
+      "caption": "时间轴已停在首次受阻的采样点。左边红叉与右边的游标对应。"
+    },
+    {
+      "frame": 289,
+      "section": "V2   /   无渲染导出   ·   --cspace --csv",
+      "caption": "同一行 CSV 的世界坐标是 (0.1040, 0.2086, 0.1200) m，与视口一致。"
+    }
+  ],
+  "poster_frame": 115,
+  "sha256": "acba2ea70caf28ae78868138ad62ae61caeb22fe9ad6e8d6e06e452cea6c5a0a",
+  "project": "V2_J1_J2",
+  "platform": "offscreen",
+  "capture": "Qt widget grabs, real simulation, manual cursor annotation; short holds and cuts",
+  "operation": {
+    "payload_kg": 0.0,
+    "tip": "小臂型材端面中心",
+    "world_radius_mm": 373.3987661850807,
+    "chord_sag_mm": 87.35871628151722,
+    "clean_path_samples": 81,
+    "clean_path_contacts": 0,
+    "start_deg": [
+      29.99999999998288,
+      94.99999999973569
+    ],
+    "end_deg": [
+      109.99999999998288,
+      94.99999999973569
+    ],
+    "distinct_playback_cursors": 39,
+    "grid_shape": [
+      61,
+      61
+    ],
+    "sampled_contacts": 747,
+    "selected_index": 2,
+    "contact_pair": [
+      "elbow_socket",
+      "wall"
+    ],
+    "cli_path_csv": "v2-cspace-path.csv",
+    "matching_export_rows": 81,
+    "cli_grid_matches_ui": true,
+    "max_xyz_difference_m": 1.2606582444618653e-13,
+    "selected_world_m": [
+      0.1039606730599611,
+      0.2086346567825725,
+      0.12
+    ],
+    "live_qpos_and_ctrl_unchanged": true,
+    "physical_devices": false
+  }
+}

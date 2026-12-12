@@ -1,0 +1,276 @@
+{
+  "000fed8a9b63756a68ac28e63765b12a9eb71967a1c2c1dfffaa5cfb176c8563": {
+    "舵盘贯穿螺钉 M3×30 1": 4
+  },
+  "026cdd2ccb954a400d8180ddbc50f73496eb9f049aa8e5854aa7d157a32e3ac3": {
+    "外圈座上压板": 1,
+    "外圈座下压板与支撑连接耳": 1,
+    "外圈座薄定位板 2 mm": 1
+  },
+  "11b331ccdc508641f60330821f7ebd8f5e5f1f4674303346b9e62545393eda41": {
+    "T04_rotor_crown": 1,
+    "T05_retaining_collar": 1,
+    "T06_slide_chassis": 1
+  },
+  "18c486f802509b7aa9689cdd0cd9d407abe74f020f1daa56a8990872bf54f45f": {
+    "CB3-10 X76": 1,
+    "CB3-10 X88": 1,
+    "LBNR3 X76": 1,
+    "LBNR3 X88": 1,
+    "外圈座螺母 M3 1": 8,
+    "外圈座贯穿螺钉 M3×16 1": 4,
+    "支撑板下螺钉 M3×8 1": 4,
+    "舵机耳螺母 M4 1": 4,
+    "舵机耳螺钉 M4×10 1": 4
+  },
+  "211732fc24368ac5888741c519eea651e4ecc03c76b3328ebfa7e40ed8aa62c0": {
+    "J1_A04_mag_cap": 1,
+    "J2_A05_sensor_slide": 1,
+    "L1_A06_upper_socket": 1,
+    "L1_A07_lock_plate": 1,
+    "L1_A08_elbow_slider": 1
+  },
+  "2cd7b4503c002e6782f7cfbc4149f90fc874a33f1e702713e85146a9a4126a65": {
+    "J1_cap_CSK_M3x8_1": 1,
+    "J1_cap_CSK_M3x8_2": 1,
+    "J1_diametric_D6x2p5": 1,
+    "J1_flange_M3x12_1": 1,
+    "J1_flange_M3x12_2": 1,
+    "J1_flange_M3x12_3": 1,
+    "J1_flange_M3x12_4": 1,
+    "J2_C-E6805ZZ_1": 1,
+    "J2_C-E6805ZZ_2": 1,
+    "J2_motor_D5": 1,
+    "J2_motor_M3x8_1": 1,
+    "J2_motor_M3x8_2": 1,
+    "J2_motor_M3x8_3": 1,
+    "J2_motor_M3x8_4": 1,
+    "J2_pcb_M3x12_1": 1,
+    "J2_pcb_M3x12_2": 1,
+    "J2_pinion_M3x6": 1,
+    "L1_LCF6_2020_200": 1,
+    "L1_clamp_M3x35_1": 1,
+    "L1_clamp_M3x35_2": 1,
+    "L1_clamp_M3x35_3": 1,
+    "L1_clamp_M3x35_4": 1,
+    "L1_clamp_nut_1": 1,
+    "L1_clamp_nut_2": 1,
+    "L1_clamp_nut_3": 1,
+    "L1_clamp_nut_4": 1,
+    "L1_rail_M3x35_1": 1,
+    "L1_rail_M3x35_2": 1,
+    "L1_rail_nut_1": 1,
+    "L1_rail_nut_2": 1,
+    "L1_setting_M3x16": 1
+  },
+  "3e7b65c0a3e51fa51af3c193d03dc7f5cfe78427c891060e75d10f3025aa5dd1": {
+    "B_nut_M6_1": 1,
+    "B_nut_M6_2": 1,
+    "B_nut_M6_3": 1,
+    "B_nut_M6_4": 1,
+    "B_platen_M6x45_1": 1,
+    "B_platen_M6x45_2": 1,
+    "B_platen_M6x45_3": 1,
+    "B_platen_M6x45_4": 1,
+    "B_washer_M6_1": 1,
+    "B_washer_M6_2": 1,
+    "B_washer_M6_3": 1,
+    "B_washer_M6_4": 1,
+    "J1_C-E6805ZZ_1": 1,
+    "J1_C-E6805ZZ_2": 1,
+    "J1_motor_D5": 1,
+    "J1_motor_M3x8_1": 1,
+    "J1_motor_M3x8_2": 1,
+    "J1_motor_M3x8_3": 1,
+    "J1_motor_M3x8_4": 1,
+    "J1_pcb_M3x12_1": 1,
+    "J1_pcb_M3x12_2": 1,
+    "J1_pinion_M3x6": 1
+  },
+  "3f061c864aec705ab06fcfba4ebe3f30f2d27c2ee29a83df89c17142b50ef9ca": {
+    "第二节臂外侧双折弯支撑板": 1
+  },
+  "43d55bf6c791b182180219d62215fde7eabf7675f478d52857fad4e7ec940fb3": {
+    "T08_cam": 1
+  },
+  "49655ce112f991a0a5d64eaf74119c090fbd3e076e5b76cd1ed068bacd1727b9": {
+    "04 内圈定位环:1": 1,
+    "05 内圈平压环:1": 2,
+    "06 内圈螺栓垫套:1": 6,
+    "M3 上置螺母:1": 18,
+    "M3×30 向上连接螺栓:1": 6,
+    "M4 六角螺母:1": 4,
+    "M4×20 内六角螺钉:1": 2,
+    "四角间隔钢垫圈 WSSB8-4-5:1": 2,
+    "柱脚钢垫圈 WSSB8-4-3:1": 2,
+    "舵机耳 M4×10 圆柱头螺钉 CB4-10:1": 2
+  },
+  "4b22d0488e24b96f1823c248cb7d8ab4bf5cf8f095cedbf0a809bba8b29e7d2e": {
+    "J2 舵盘": 1
+  },
+  "4dd7d4a5e39a08efb0b5e1cf31d26f91966359639177af1d09b9c87487158d9a": {
+    "J1_A03_pinion16": 1
+  },
+  "4eb7f8c1d52d4c454764013e0114bc9cbe501133106d09d8e33c5c91bdb9e9b6": {
+    "steering gear:1": 1
+  },
+  "562bb21dd5287c8e9f48065e563cbd2880c354da799c402309d945388e5e96a8": {
+    "6806ZZ 上防尘盖（简化）": 1,
+    "6806ZZ 下防尘盖（简化）": 1
+  },
+  "65aa27e1e93178711450e10487dbd4b7404bd822d557ae8b02ec3f995e7f40ba": {
+    "底座方板 100×100×2.5": 1
+  },
+  "679f9f02d2c09232cdf3c33415e1fe5fda4f92676a6a51b24dc2023fd06cf4de": {
+    "微张夹爪 右爪": 1,
+    "微张夹爪 左爪": 1
+  },
+  "69bde4cb1a3a95e6642751f0c9fabe819fd000a1ba5c1fcc1db42f6a45c4f084": {
+    "6806ZZ 轴承外圈（简化）": 1
+  },
+  "6c2eed20fa448136a5a5aedfc3cf35bddab23f8509129f47d5701a95f838d689": {
+    "内圈通孔垫套 6×3.2×5 1": 1,
+    "内圈通孔垫套 6×3.2×5 2": 1,
+    "内圈通孔垫套 6×3.2×5 3": 1,
+    "内圈通孔垫套 6×3.2×5 4": 1,
+    "等高隔套 M3×12 1": 1,
+    "等高隔套 M3×12 2": 1,
+    "等高隔套 M3×12 3": 1,
+    "等高隔套 M3×12 4": 1
+  },
+  "7c018eade55656c67e531af4551f424e6da7953751a00bd9655b580d5736dab7": {
+    "T07_blade_L": 1
+  },
+  "881f64e53d4359f51f6d49cafa1f9ee4580655810d645751f32e3f87df55e627": {
+    "J2_A04_mag_cap": 1,
+    "L2_A09_forearm_inner": 1,
+    "L2_A10_forearm_outer": 1,
+    "T01_motor_flange": 1,
+    "T02_bearing_seat": 1,
+    "T03_bearing_keeper": 1
+  },
+  "8c7db13db7cdac0ed013512b66eaf5bd7abcebfac7eca3aa6799ac303bfdaf27": {
+    "B608_8x22x7": 1,
+    "F_M3x16_1": 1,
+    "F_M3x16_2": 1,
+    "F_M3x16_3": 1,
+    "F_M3x16_4": 1,
+    "F_motor_M3x8_1": 1,
+    "F_motor_M3x8_2": 1,
+    "J2_cap_CSK_M3x8_1": 1,
+    "J2_cap_CSK_M3x8_2": 1,
+    "J2_diametric_D6x2p5": 1,
+    "J2_flange_M3x12_1": 1,
+    "J2_flange_M3x12_2": 1,
+    "J2_flange_M3x12_3": 1,
+    "J2_flange_M3x12_4": 1,
+    "L2_LCF6_2020_200": 1,
+    "L2_rail_M3x35_1": 1,
+    "L2_rail_M3x35_2": 1,
+    "L2_rail_M3x35_3": 1,
+    "L2_rail_M3x35_4": 1,
+    "L2_rail_nut_1": 1,
+    "L2_rail_nut_2": 1,
+    "L2_rail_nut_3": 1,
+    "L2_rail_nut_4": 1
+  },
+  "8ce321bbe0bc8fa8b2e79a06c24104d00ee3d4f6af0432cfb904586d5c805e03": {
+    "E28_28BYJ48": 1
+  },
+  "9c97184edc6ffdc0b518c19846f004fea55bb8499fb91da80a42e2bc03d393cb": {
+    "B_A01_base": 1,
+    "J1_A05_sensor_slide": 1
+  },
+  "a32639705fdc370ca55b23ca33725d737a05c33caaeebb78244f2e606473ce65": {
+    "LCF6-2020-200 型材 1": 2
+  },
+  "a527763766d4b36b1c43d4f62819eb8b02888f143e4122bfa512e323f02ffca0": {
+    "J2_A02_output56": 1
+  },
+  "a58bebe08fb9eb4cb8d8aab7403a30ea0ed124ae96b80712bf3677ef0b2a2bdc": {
+    "53.5mm L形夹爪转接件": 1
+  },
+  "abc5389063da19aff568a5870e62d2d9d8657e6fe9772cf93cfb528ef37ccfed": {
+    "J2_17HS4401S": 1
+  },
+  "ae46f8c1d139b648c157795e9c3c3a6a2d81748610b5588b035c1db30ba71cd9": {
+    "外圈隔圈 WSSB8-4-5 1": 1,
+    "外圈隔圈 WSSB8-4-5 2": 1,
+    "外圈隔圈 WSSB8-4-5 3": 1,
+    "外圈隔圈 WSSB8-4-5 4": 1,
+    "第二节臂板 轴心至末端100mm": 1
+  },
+  "af78bd5df2bdd655c40ea83dbdaf79882cde5763b96a61a5b3d464c2d4f0cf27": {
+    "夹爪掌部": 1
+  },
+  "af9821479757228ef233c00ccdcb84c4395853a47b3db3221d326c0fd78c76d2": {
+    "T07_blade_R": 1
+  },
+  "b28751f6d62c183f06b7e90e8419ca499b9f602c50c3ca417cc1e186f5724c42": {
+    "01 固定底板:1": 1,
+    "02 外圈平压环:1": 2,
+    "04 螺钉垫高环:1": 4,
+    "B6907ZZ 米思米:1": 1,
+    "M3×0.5 小六角薄螺母 SW4 厚1.8（修薄）:1": 4,
+    "M4 六角螺母:1": 4,
+    "M4×20 内六角螺钉:1": 4,
+    "steering wheel:1": 1,
+    "四角间隔钢垫圈 WSSB8-4-5:1": 8,
+    "型材 M4×8 圆柱头螺钉 米思米 CB4-8:1": 4,
+    "柱脚钢垫圈 WSSB8-4-3:1": 4,
+    "舵盘六角支柱 C-PLSBWRK6（长度见 HornPostL）:1": 4,
+    "舵盘柱底 M3×10 内六角:1": 4,
+    "轴承座 M3 贯穿螺栓:1": 4
+  },
+  "b311cc274fbb6b663e3fd4a07458171cdb215f108eb2689662d498207aff4cc5": {
+    "J2_MT6701_PCB": 1,
+    "J2_MT6701_chip": 1
+  },
+  "b322df24256beb987012e22ba6b4f206234ae054eacbf3b5cb57f34434133189": {
+    "Link 1 第一节手臂平台:1": 1,
+    "固定板:1": 1
+  },
+  "c7a05eb14153022f5950e560adf862b843ab4d8ae8a295becf912a30436ee101": {
+    "E28_output_shaft": 1,
+    "F_collar_M3x8": 1,
+    "F_crown_M3x8_1": 1,
+    "F_crown_M3x8_2": 1,
+    "F_original_ear_1": 1,
+    "F_original_ear_2": 1
+  },
+  "c9bf64b4612dbd1fca06294edeb289afb793d8805a69533aa5aaa0ad2b1b0992": {
+    "法兰上垫片": 1,
+    "法兰下压片": 1,
+    "法兰薄定位片 2 mm": 1
+  },
+  "ca34fcb8f83b0a7a3136ddbaf45f24dd600c55c7132858151233252f6d35e1ed": {
+    "LBNR3 方板下方螺母 1": 4,
+    "LNTN6-20-4 T型螺母 1": 4
+  },
+  "ce2c73599ce55c55caca04e5fcf5d96ee9a5373ebfe5fbe523dfc4dbdb4c7b34": {
+    "J1_A02_output56": 1,
+    "J2_A03_pinion16": 1
+  },
+  "d0bdbffd7926b1261a6e3e50f3306b9122d8def07b44afd8a5765b176ceeeeb7": {
+    "J2 舵机": 1
+  },
+  "d959b95818db886af8a60f68d9a82e26897935ad2a8db4ad7d612da09b76bd91": {
+    "J1_MT6701_PCB": 1,
+    "J1_MT6701_chip": 1
+  },
+  "dc9419078dadc714e975fe57338b5caf77536893ecf0ab8225550f5c07045cd4": {
+    "6806ZZ 轴承内圈（简化）": 1
+  },
+  "e0cd63c76913264d794e2578f08a4fe0a9c83ac3de798a20c76855b662e7f94d": {
+    "B_A00_5mm_riser": 1
+  },
+  "edc49d8b2a5a31fe831da841d11dcce9c2906034a791911b81342a5cf641b113": {
+    "E90_C470uF_25V_envelope": 1,
+    "E90_SG90": 1,
+    "E90_original_horn": 1,
+    "F_original_horn_screw": 1
+  },
+  "ff31e79f0b695fe503fec80227e9b278b058dcdf93dbd8ba5b957cb025918e4f": {
+    "J1_17HS4401S": 1
+  }
+}

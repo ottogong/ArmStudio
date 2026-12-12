@@ -1,0 +1,115 @@
+{
+  "format_version": 1,
+  "name": "台架 · 双轴推块",
+  "units": {
+    "length": "m",
+    "angle": "rad",
+    "mass": "kg"
+  },
+  "coordinates": "右手系，Z 向上。场景姿态为局部 XYZ 欧拉角。",
+  "robot": "robot/robot.xml",
+  "tip": "tip",
+  "base": {
+    "pos": [
+      0,
+      0,
+      0
+    ],
+    "euler": [
+      0,
+      0,
+      0
+    ]
+  },
+  "scene": [
+    {
+      "name": "table",
+      "kind": "table",
+      "pos": [
+        0.04,
+        0.03,
+        -0.01
+      ],
+      "size": [
+        0.42,
+        0.32,
+        0.02
+      ],
+      "euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass": 0.07,
+      "friction": 0.55,
+      "rgba": [
+        0.31,
+        0.36,
+        0.4,
+        1
+      ]
+    },
+    {
+      "name": "cube",
+      "kind": "block",
+      "pos": [
+        0.17,
+        0.043,
+        0.025
+      ],
+      "size": [
+        0.05,
+        0.05,
+        0.05
+      ],
+      "euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass": 0.07,
+      "friction": 0.55,
+      "rgba": [
+        0.94,
+        0.39,
+        0.16,
+        1
+      ]
+    },
+    {
+      "name": "goal",
+      "kind": "target",
+      "pos": [
+        0.15,
+        0.105,
+        0.0004
+      ],
+      "size": [
+        0.07,
+        0.06,
+        0.0008
+      ],
+      "euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass": 0.07,
+      "friction": 0.55,
+      "rgba": [
+        0.24,
+        0.76,
+        0.57,
+        0.4
+      ]
+    }
+  ],
+  "timestep": 0.002,
+  "scripts": [
+    "scripts/01_joints.py",
+    "scripts/02_trajectory.py",
+    "scripts/03_push.py",
+    "scripts/04_vision_feedback.py"
+  ],
+  "physics_source": "场景质量、摩擦及驱动参数为仿真估计，待实物标定"
+}

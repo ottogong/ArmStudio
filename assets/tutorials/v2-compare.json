@@ -1,0 +1,62 @@
+{
+  "name": "v2-compare",
+  "fps": 15,
+  "frames": 286,
+  "seconds": 19.066666666666666,
+  "decoded": 286,
+  "content_minimum_frame_peak": 255,
+  "changing_frame_pairs": 85,
+  "size": [
+    1280,
+    720
+  ],
+  "codec": "H.264 / yuv420p / faststart",
+  "audio": false,
+  "chapters": [
+    {
+      "frame": 0,
+      "section": "V2   /   同起终点",
+      "caption": "观察同一副裸臂。两条路线从同一个姿态出发，到达同一个姿态。"
+    },
+    {
+      "frame": 42,
+      "section": "V2   /   关节角插值",
+      "caption": "蓝线保持 J2 为 80°。看右边的水平线，再看左边端面画出的圆弧。"
+    },
+    {
+      "frame": 83,
+      "section": "V2   /   半程读数",
+      "caption": "滑块到一半时，两个端面位置相距 123.76 mm。三角和方框对应同一进度。"
+    },
+    {
+      "frame": 134,
+      "section": "V2   /   端面直线",
+      "caption": "在「当前预览」中选「端面直线」，观察 J2 如何弯曲再伸开。"
+    },
+    {
+      "frame": 226,
+      "section": "V2   /   终点重合",
+      "caption": "两个游标在终点重合。立柱旁，关节直线有 4 个采样点接触，端面直线为 0 个。"
+    }
+  ],
+  "poster_frame": 83,
+  "sha256": "5a4ad459c60952c85b5a3a96811862f4506fdfc373cb1569f387b80389dcf5e0",
+  "project": "V2_J1_J2",
+  "platform": "offscreen",
+  "capture": "Qt widget grabs, real simulation, manual cursor annotation; short holds and cuts",
+  "operation": {
+    "samples_each": 81,
+    "pose_gap_at_50_percent_mm": 123.76158742707875,
+    "blocked_samples": [
+      4,
+      0
+    ],
+    "start_gap_m": 0.0,
+    "end_gap_m": 0.0,
+    "alternate_selected_with_keyboard": true,
+    "feedback_and_drive_unchanged": true,
+    "simulation_seconds": 0.0,
+    "payload_kg": 0.0,
+    "physical_devices": false
+  }
+}

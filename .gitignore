@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.py[cod]
+projects/
+*.egg-info/
+MUJOCO_LOG.TXT
+examples/**/runs/
+examples/**/firmware/builds/
+examples/**/firmware/logs/
