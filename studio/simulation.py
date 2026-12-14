@@ -236,6 +236,7 @@ class Engine:
         self._size = None
         self._trail = deque(maxlen=160)
         self.viewport_rects = {}
+        self.dead_zone = None
         self.rect_revision = 0
         self._tip = m.site(project.data["tip"]).id
         self._objects = {o["name"]: m.body("__scene_" + o["name"]).id for o in project.data["scene"]}
@@ -310,6 +311,7 @@ class Engine:
                 other._drive_meters[name].restore(meter)
             other._trail=deepcopy(self._trail)
             other.viewport_rects = self.viewport_rects.copy()
+            other.dead_zone = self.dead_zone
             other._sample_time=self._sample_time
             other._error=self._error
             if self._motion_archive is not None:
@@ -629,6 +631,27 @@ class Engine:
                 shade = (.38, .43, .48, 1.) if i % 2 == 0 else (.48, .53, .57, 1.)
                 line(p - span, p + span, shade, 1.)
 
+    def _draw_dead_zone(self, scene, line):
+        """只在轨道视口的末端平面标记禁入圆，不改变物理几何与相机图像。"""
+        zone = self.dead_zone
+        if zone is None or zone.radius <= 0 or scene.ngeom >= scene.maxgeom:
+            return
+        center = np.array((*zone.center, self.data.site_xpos[self._tip, 2]))
+        disc = scene.geoms[scene.ngeom]
+        mj.mjv_initGeom(disc, mj.mjtGeom.mjGEOM_CYLINDER,
+                        np.array([zone.radius, .00005, 0.]), center, np.eye(3).ravel(),
+                        np.array([1., .20, .045, .27], np.float32))
+        disc.category = mj.mjtCatBit.mjCAT_DECOR
+        disc.castshadow = 0
+        disc.emission, disc.specular = .38, 0.
+        scene.ngeom += 1
+        count = min(96, scene.maxgeom - scene.ngeom)
+        if count >= 12:
+            theta = np.arange(count) * (2 * np.pi / count)
+            ring = center + zone.radius * np.column_stack((np.cos(theta), np.sin(theta), np.zeros(count)))
+            for i, point in enumerate(ring):
+                line(ring[i-1], point, (1., .26, .06, 1.), 2.5)
+
     def render(self, width, height, azimuth, elevation, distance, lookat,
                collision=False, axes=True, trail=True):
         if not self.render_enabled:
@@ -704,6 +727,7 @@ class Engine:
                 line(start, end, (.14,.91,1,1), 2)
         for rect in self.viewport_rects.values():
             rect.draw(scene)
+        self._draw_dead_zone(scene, line)
         viewport_overlay = getattr(self, 'viewport_overlay', None)
         if viewport_overlay is not None:
             viewport_overlay(scene, opt)

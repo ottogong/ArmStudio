@@ -10,7 +10,8 @@ import mujoco as mj
 import numpy as np
 
 
-KIND_LABEL={"table":"桌面接触","obstacle":"障碍物接触","block":"自由物体接触","self":"机械臂自碰"}
+KIND_LABEL={"table":"桌面接触","obstacle":"障碍物接触","block":"自由物体接触","self":"机械臂自碰",
+            "dead_zone":"自定义死区限制"}
 ANGULAR_STEP=radians(1.5)
 LINEAR_STEP=.0015
 
@@ -72,6 +73,11 @@ class FrozenScene:
         self.data.eq_active[:]=live.eq_active
         self.tip=e._tip
         self.joints=dict(e._joints)
+        self.dead_zone = getattr(e, "dead_zone", None)
+        if self.dead_zone is not None:
+            from .planar_motion import PlanarArm
+            self.zone_arm = PlanarArm(e)
+            self.zone_addr = [self.joints[n].q for n in self.dead_zone.names]
         active=[k for k,j in self.joints.items() if j.actuator is not None]
         self.names=list(active if names is None else names)
         if not self.names or len(set(self.names))!=len(self.names) or set(self.names)-set(active):
@@ -151,6 +157,13 @@ class FrozenScene:
             pair=tuple(sorted(self.model.geom(g).name or f"geom{g}" for g in (a,b)))
             if pair not in hits or c.dist<hits[pair]["distance"]:
                 hits[pair]=dict(kind=kind,pair=pair,distance=float(c.dist),pos=c.pos.tolist())
+        # 规划约束和物理接触分开记录。死区既不生成碰撞体，也不改变 data.contact。
+        if self.dead_zone is not None:
+            tip = data.site_xpos[self.tip]
+            reason = self.dead_zone.hit(tip, data.qpos[self.zone_addr])
+            if reason:
+                pair = ("末端", reason)
+                hits[pair] = dict(kind="dead_zone", pair=pair, distance=0., pos=tip.tolist())
         return list(hits.values())
 
     def exceeded_follower(self):
@@ -159,6 +172,8 @@ class FrozenScene:
 
     def stale(self,session,*,check_identity=True,exact=False):
         e=session.engine
+        if self.dead_zone != getattr(e, "dead_zone", None):
+            return "自定义死区已变化，请重新试算"
         if (check_identity and self.source_model is not e.model) or self.fingerprint!=_fingerprint(e.model):
             return "仿真模型或场景几何已变化，请重新试算"
         live=e.data
@@ -216,7 +231,21 @@ def plan(scene,targets,*,search=True,max_checks=18000,timeout=5.,seed=19,cancell
 
     def edge(a,b,trace=None):
         n=count(a,b)
+        crossing = None
+        if scene.dead_zone and scene.dead_zone.radius:
+            # 规划变量可以只选一个关节或逆序选择。未选中的轴沿用冻结姿态。
+            arm = scene.zone_arm
+            pose = scene.start_pose.copy()
+            pose[scene.addr] = a
+            qa = pose[scene.zone_addr]
+            pose[scene.addr] = b
+            qb = pose[scene.zone_addr]
+            crossing = scene.dead_zone.crossing_fraction(arm, qa, qb, arm.point(qa), arm.point(qb))
         for i in range(1,n+1):
+            if crossing is not None and crossing < i/n:
+                if not check(a+(b-a)*crossing,trace):
+                    return False
+                crossing = None
             if not check(a+(b-a)*(i/n),trace):
                 return False
         return True
@@ -356,6 +385,9 @@ class CheckedExecution:
         if self.done:
             return
         s=self.session
+        if self.scene.dead_zone != s.engine.dead_zone:
+            self.stop("自定义死区已变化，请重新试算")
+            return
         if (s.status!="paused" or s.command_timestamp!=self.last_command
                 or abs(s.clock-self.expected_time)>s.dt*.1 or (s.clock<self.end-s.dt*.1 and not s.trajectory_active)):
             self.stop("仿真控制状态已变化，路径执行已结束")

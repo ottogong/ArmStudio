@@ -63,6 +63,7 @@ class PlanningPreview(W.QDialog):
         model=copy(self.scene.model)
         self.engine._initialize(deepcopy(owner.bound.project),(model,[],[],{}))
         self.engine.viewport_rects = owner.bound.engine.viewport_rects.copy()
+        self.engine.dead_zone = owner.bound.engine.dead_zone
         mj.mj_copyData(self.engine.data,model,owner.scene.data)
         self.scene.model,self.scene.data=model,self.engine.data
         self.path=PathSamples(self.scene,self.result.points)

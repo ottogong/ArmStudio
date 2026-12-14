@@ -142,6 +142,7 @@ class MainWindow(W.QMainWindow):
         add_object = self._action(scene_menu, "add_object", "添加物体…", self._add_object)
         self._action(scene_menu, "remove_object", "移除选中的场景物体", self._remove_object)
         self._action(scene_menu, "clear_rects", "清除脚本画框", lambda: self.session.clear_rects())
+        self._action(scene_menu, "clear_dead_zone", "清除自定义死区", lambda: self.session.clear_dead_zone())
         from .workbench_checkpoint import restore_dialog, save_dialog
         scene_menu.addSeparator()
         self._action(scene_menu,"save_checkpoint","保存动力学现场…",lambda:save_dialog(self))
@@ -581,6 +582,7 @@ class MainWindow(W.QMainWindow):
             if placement and previous == project.root:
                 # 同步实拍方块、撤销同步或移动物体会在当前桌面重建模型。
                 session.engine.viewport_rects = self.session.engine.viewport_rects.copy()
+                session.engine.dead_zone = self.session.engine.dead_zone
             self.session.close()
         self.session, self.project = session, project
         self._saved_project_data = deepcopy(project.data)
@@ -630,6 +632,10 @@ class MainWindow(W.QMainWindow):
         candidate.validate()
         new_session = Session(candidate)
         try:
+            if selection and selection[0] == "base" and self.session.engine.dead_zone is not None:
+                from .planar_motion import PlanarArm
+                new_session.engine.dead_zone = self.session.engine.dead_zone.rebind(PlanarArm(new_session.engine))
+                new_session.engine.viewport_rects = self.session.engine.viewport_rects.copy()
             candidate.save()
         except Exception:
             new_session.close()

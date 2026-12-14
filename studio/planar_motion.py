@@ -33,10 +33,14 @@ def _wrap_near(angle, low, high, reference):
 class PlanarArm:
     """大臂、有效小臂的长度和相位都从显示姿态反求，支持反向轴和非零 ref。"""
 
-    def __init__(self, engine):
+    def __init__(self, engine, *, constrained=True):
         joints = engine._joints
         chain = [n for n in engine.tip_chain if joints[n].actuator is not None]
         self._geometry(joints, chain, engine.data, engine._tip)
+        zone = getattr(engine, "dead_zone", None) if constrained else None
+        if zone is not None:
+            self.low = np.array(zone.low)
+            self.high = np.array(zone.high)
 
     @classmethod
     def from_frozen(cls, scene):
@@ -165,6 +169,8 @@ class DragScene:
         arm, scene = self.arm, self.scene
         candidates, reason = arm.solutions(point, scene.start)
         if not candidates:
+            if scene.dead_zone and reason == "关节限位内无解":
+                reason = "模型限位与自定义死区的有效角度范围内无解"
             return Preview(point, "invalid", reason, {}, [])
         blocked = None
         for q in candidates:
@@ -179,7 +185,7 @@ class DragScene:
                 if len(extra):
                     u = np.union1d(np.linspace(0.,1.,steps+1),extra)
                     samples = start + u[:,None]*(end-start)
-                for sample in samples:
+                for index, sample in enumerate(samples):
                     trace.append(scene.pose(sample))
                     if first_hit is None:
                         hits = scene.contacts(scene.data)
@@ -187,6 +193,12 @@ class DragScene:
                             first_hit = hits[0]
                         elif scene.exceeded_follower():
                             first_hit = dict(pair=(scene.exceeded_follower(), "从动轴限位"), pos=trace[-1])
+                        elif scene.dead_zone and index:
+                            prev = samples[index-1]
+                            t = scene.dead_zone.crossing_fraction(arm, prev, sample, trace[-2], trace[-1])
+                            if t is not None:
+                                cross = arm.point(prev + t * (sample - prev))
+                                first_hit = dict(pair=("末端", "圆形死区"), pos=cross.tolist())
             if np.linalg.norm(np.asarray(trace[-1])-point) > 1e-5:
                 continue
             if first_hit:

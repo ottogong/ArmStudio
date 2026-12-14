@@ -180,7 +180,7 @@ def trial(shadow, points, *, limits=None, cancelled=lambda: False, settle_s=.35,
                 if out.first_limit is None and abs(excess) > 1e-8:
                     out.first_limit = dict(step=out.steps, time=t, joint=name, excess=excess, tip=tip)
                     keep = True
-            if out.first_hit is None and d.ncon:
+            if out.first_hit is None and (d.ncon or scene.dead_zone is not None):
                 contacts = scene.contacts(d)
                 if contacts:
                     out.first_hit = dict(min(contacts, key=lambda c: c["distance"]),

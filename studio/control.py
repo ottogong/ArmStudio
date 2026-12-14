@@ -122,6 +122,7 @@ class Session:
                 raise ValueError("磁盘机器人资源已变更，请先重开工程")
             old = self.engine
             candidate.viewport_rects = old.viewport_rects.copy()
+            candidate.dead_zone = old.dead_zone
             self.engine = candidate
             old.close()
         self.reset()
@@ -165,6 +166,24 @@ class Session:
     def frames(self, names=None):
         """取同一仿真步的具名坐标系快照，点和方向可在快照上双向变换。"""
         return self.engine.frames(names)
+
+    def set_dead_zone(self, radius=0, *, center=None, j1=None, j2=None):
+        """替换本会话的平面末端禁入圆（mm）和两轴规划范围（度）。不改模型。"""
+        from .dead_zone import DeadZone
+        from .planar_motion import PlanarArm
+        arm = PlanarArm(self.engine, constrained=False)
+        zone = DeadZone.make(arm, radius, center=center, j1=j1, j2=j2)
+        self._replace_dead_zone(zone)
+        return zone.as_dict()
+
+    def clear_dead_zone(self):
+        """移除自定义死区，恢复模型的角度范围。"""
+        self._replace_dead_zone(None)
+
+    def _replace_dead_zone(self, zone):
+        if self.engine.dead_zone != zone:
+            self.engine.dead_zone = zone
+            self.engine.rect_revision += 1
 
     def draw_rect(self, name, center, size, color="white", *, angle=0, z=0, fill=0.0, width=2.0):
         """按世界 XY 中心和全尺寸（毫米）画框。正角度为俯视逆时针，单位为度。"""

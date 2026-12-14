@@ -16,11 +16,31 @@ def plan_position(engine, xyz, duration=1.5, tolerance=0.0005):
     seed = np.array([joints[n]["value"] for n in names])
     low = np.array([joints[n]["minimum"] for n in names])
     high = np.array([joints[n]["maximum"] for n in names])
+    zone = getattr(engine, "dead_zone", None)
+    if zone is not None:
+        from .planar_motion import PlanarArm
+        arm = PlanarArm(engine)
+        axes = [names.index(n) for n in zone.names]
+        low[axes], high[axes] = zone.low, zone.high
+        command = np.array([joints[n]["target"] for n in zone.names])
 
     def position(q):
         return np.asarray(engine.forward(dict(zip(names, q)))["pos"])
 
     def result(ok, reason, residual, q):
+        if ok and zone is not None:
+            # 和拖动预览一样，先查反馈到现有命令，再查命令到新目标。
+            poses = (seed[axes], command, q[axes])
+            for i, angles in enumerate(poses):
+                point = arm.point(angles)
+                issue = zone.hit(point, angles)
+                if not issue and i:
+                    prev = poses[i-1]
+                    if zone.crossing_fraction(arm, prev, angles, arm.point(prev), point) is not None:
+                        issue = "路径穿过圆形死区"
+                if issue:
+                    ok, reason = False, issue
+                    break
         targets = dict(zip(names, q.tolist())) if ok else {}
         return dict(ok=ok, reason=reason, error_m=float(residual), targets=targets,
                     points=[(duration, targets)] if targets else [])

@@ -1,4 +1,6 @@
-# ArmStudio V3.1.2 机械臂仿真工作台
+# ArmStudio V3.1.3 机械臂仿真工作台
+
+用 `arm.set_dead_zone(120)` 在肩轴周围留出 120 mm 的末端禁入区。运行后点 **拖动末端 → 全域** 查看和试拖。[死区和角度范围](docs/API.md#用-python-设置末端死区) · [版本更新日志](CHANGELOG.md)
 
 ArmStudio 是一个在 Windows 上运行的机械臂实验环境。你可以拖动关节、编写 Python 程序、录制手柄动作、查看相机图像，也可以用 MuJoCo 在后台计算关节反馈和末端位置。桌面界面使用 PySide6。
 

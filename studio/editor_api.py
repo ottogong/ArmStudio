@@ -28,6 +28,8 @@ HELP = {
     "mark": "在当前仿真时刻留下具名事件，可在运行分析的脚本测量中定位。",
     "draw_rect": "在三维视图的世界 XY 平面画矩形，同名更新。中心 (x, y)、尺寸 (全宽, 全长)、高度 z 和线宽 width 用 mm，angle 用度，俯视逆时针为正。color 用颜色名或 0 到 1 的 RGB 三元组。fill 为填充不透明度，0 只画边框。",
     "clear_rects": "按名称清除一个矩形，省略名称可清除全部矩形。重置仿真和同步方块会保留标注，也可用「场景 → 清除脚本画框」清空。",
+    "set_dead_zone": "替换本次会话的末端死区。radius 为半径（mm），默认圆心跟随肩轴，也可给世界 XY 的 center（mm）。j1、j2 是前两主动转轴的允许角度对（度），取与模型的交集。返回实际范围和裁剪轴。拖动末端、全域和构型试算共用，直接写关节命令不受此约束。",
+    "clear_dead_zone": "清除自定义禁入圆和角度范围，恢复模型原始限位。也可用「场景 → 清除自定义死区」。",
     "contacts": "读取当前接触对及几何距离（m），负值代表穿入。",
     "set_target": "发送一个主动关节的位置目标。转动轴用 rad，滑动轴用 m；wait 或 step 后读取实际反馈。",
     "trajectory": "路点为（相对秒数，关节目标字典）。可选 limits 按主动轴指定 speed 和 acceleration，单位为 rad/s、rad/s² 或 m/s、m/s²。会按实际驱动起点延长必要的段。",
@@ -221,6 +223,13 @@ def example(name,session):
         return 'arm.measure("末端高度", arm.pose()["pos"][2], "m")'
     if name=="mark":
         return 'arm.mark("开始观察")'
+    if name=="set_dead_zone":
+        return ('# 双轴平面臂。半径用毫米，角度范围用度。\n'
+                'zone = arm.set_dead_zone(radius=120, j1=(-45, 110), j2=(30, 160))\n'
+                'print("实际死区和角度范围", zone)\n'
+                '# 运行结束后点击「拖动末端」和「全域」')
+    if name=="clear_dead_zone":
+        return 'arm.clear_dead_zone()'
     if name=="draw_rect":
         return ('arm.draw_rect("目标区", center=(0, 150), size=(120, 70),\n'
                 '              color="cyan", angle=15, fill=0.2)')

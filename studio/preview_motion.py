@@ -124,7 +124,7 @@ class TrialPanel(W.QFrame):
 
     def _origin(self):
         scene = self.host.session
-        return (id(scene.engine),scene.command_timestamp,scene.clock)
+        return (id(scene.engine),scene.command_timestamp,scene.clock,scene.engine.dead_zone)
 
     def rejection(self, points, limits=None):
         """A collapsed timeline must not silently re-enable a known bad motion."""

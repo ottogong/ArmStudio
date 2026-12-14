@@ -46,7 +46,6 @@ class TipDrag(C.QObject):
         self.fit_button.setObjectName("fitReach")
         self.fit_button.setDefaultAction(self.fit_action)
         self.fit_button.setText("全域")
-        self.fit_button.setToolTip("俯视关节可达范围，虚线只表示几何边界，未扣除障碍物")
         self.fit_button.setStyleSheet(self.button.styleSheet())
         self.fit_button.adjustSize()
         self.action.changed.connect(self.position)
@@ -104,6 +103,7 @@ class TipDrag(C.QObject):
         self.fit_button.move(self.button.geometry().right()+6,9)
 
     def fit_reach(self):
+        self._sync_zone()
         if not self.curves or self.dragging:
             return
         self.frame_plane([],activate=True)
@@ -125,6 +125,11 @@ class TipDrag(C.QObject):
             points=np.vstack([self.arm.center,elbow,*route])
         else:
             points=np.vstack([self.arm.center,*self.curves])
+            zone = self.dead_zone
+            if zone and zone.radius:
+                center = np.array((*zone.center, self.arm.center[2]))
+                offsets = zone.radius * np.array([x, -x, y, -y])
+                points = np.vstack([points, center + offsets])
         offsets = points-self.arm.center
         u,v = offsets@x,offsets@y
         center = self.arm.center + .5*((u.min()+u.max())*x+(v.min()+v.max())*y)
@@ -142,16 +147,25 @@ class TipDrag(C.QObject):
 
     def rebind(self):
         self.grid_mm = 0.
-        self.plane = None
         self.trial.rejections.clear()
         self.engine = self.host.session.engine
         self.ghost = self.encoder = self.jog = None
         self.state = None
         self.pad_active = False
+        self._bind_arm()
+        self.fit_button.setText("全域")
+        self.fit_button.hide()
+        self.button.setVisible(self.arm is not None)
+        self.clear()
+        self.strip.refresh()
+
+    def _bind_arm(self):
+        self.dead_zone = self.engine.dead_zone
+        self.plane = None
         self.arm = None
         self.curves = []
         try:
-            self.arm = PlanarArm(self.host.session.engine)
+            self.arm = PlanarArm(self.engine)
             self.curves = self.arm.outline()
             self.plane = PlaneCoordinates(self.arm)
         except ValueError as exc:
@@ -161,11 +175,24 @@ class TipDrag(C.QObject):
         self.action.setEnabled(self.arm is not None)
         self.precision_action.setEnabled(self.arm is not None)
         self.fit_action.setEnabled(self.arm is not None)
-        self.fit_button.setText("全域")
-        self.fit_button.hide()
-        self.button.setVisible(self.arm is not None)
+        help_text = "俯视关节可达范围，虚线只表示几何边界，未扣除障碍物"
+        if self.dead_zone:
+            help_text = "虚线为脚本与模型共同允许的角度边界，未扣除障碍物"
+            if self.dead_zone.radius:
+                help_text += "。橙红圆内禁止末端进入"
+        self.fit_button.setToolTip(help_text)
+
+    def _sync_zone(self):
+        if self.dead_zone is self.engine.dead_zone:
+            return False
+        # 更新限制时撤掉旧轨迹，保留相机、网格和点选模式。
+        active = self.action.isChecked()
+        self._bind_arm()
         self.clear()
-        self.strip.refresh()
+        if active and self.arm and not self.busy():
+            self.action.setChecked(True)
+            self._feedback()
+        return True
 
     def busy(self):
         h = self.host
@@ -267,6 +294,8 @@ class TipDrag(C.QObject):
         if self.engine is not self.host.session.engine:
             # A Python script may replace the engine while retaining the same session.
             self.rebind()
+        else:
+            self._sync_zone()
         self.state = state
         if self.action.isChecked() and self.busy():
             self.clear()
@@ -340,6 +369,7 @@ class TipDrag(C.QObject):
         self._feedback()
 
     def _prepare(self):
+        self._sync_zone()
         self.trial.clear()
         self.view.tools.phase.stop()
         self.motion = DragScene(self.host.session, self.arm)
@@ -445,6 +475,9 @@ class TipDrag(C.QObject):
         return False
 
     def _checked(self):
+        if self.engine is not self.host.session.engine or self._sync_zone():
+            self.host.statusBar().showMessage("模型或死区已变更，请重新拖动", 4000)
+            return None
         if msg := self.busy():
             self.host.statusBar().showMessage(msg, 4500)
             return None
@@ -563,6 +596,13 @@ class TipDrag(C.QObject):
         if self.action.isChecked() or self.pad_active:
             for curve in self.curves:
                 o.curve(curve, "#aadde7f6", 1.25, dotted=True)
+            zone = self.dead_zone
+            if zone:
+                limits = (f"{n} {degrees(lo):.1f}°～{degrees(hi):.1f}°"
+                          for n, lo, hi in zip(zone.names, zone.low, zone.high))
+                o.label("角度范围  " + "    ".join(limits), BLUE)
+                if zone.radius:
+                    o.label(f"末端死区  R {zone.radius*1000:g} mm", "#ff7949")
         if self.jog:
             o.forecast(predict(self.jog,self.arm,self.state["joints"],known=self.known_contacts()))
         elif self.arm and self.action.isEnabled():
