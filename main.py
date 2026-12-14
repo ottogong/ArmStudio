@@ -12,8 +12,8 @@ def main():
     parser.add_argument("project", nargs="?", help="项目文件 project.json")
     parser.add_argument("--script", help="无界面执行项目内的 Python 脚本")
     parser.add_argument("--example-copy",type=Path,metavar="空目录",help="将所选内置模板复制为独立新工程，并在其中运行脚本")
-    parser.add_argument("--tool", choices=("editor", "gamepad", "gamepad-panel","cspace"),
-                        help="启动后打开 Python 编辑器、手柄窗口、停靠手柄面板或双轴构型图")
+    parser.add_argument("--tool", choices=("editor", "gamepad", "gamepad-panel", "cspace", "vision"),
+                        help="启动后打开 Python 编辑器、手柄窗口、停靠手柄面板、双轴构型图或视觉实验室")
     parser.add_argument("--record",action="store_true",help="使用桌面指令时钟，保存可分析与三维回放的脚本记录")
     parser.add_argument("--from-checkpoint",metavar="FILE",help="从保存的动力学现场开始运行脚本或构型计算，支持工程相对路径或绝对路径")
     parser.add_argument("--no-render",action="store_true",help="只计算，在脚本中禁用相机和三维渲染")

@@ -85,6 +85,10 @@ class VisionWindow(W.QDialog):
             button = W.QPushButton(title)
             button.clicked.connect(fn)
             files.addWidget(button)
+        self.guided_calibration = W.QPushButton("棋盘格自动标定…")
+        self.guided_calibration.setToolTip("用摄像头采集不同角度的棋盘格，计算内参并保存到当前工程")
+        self.guided_calibration.clicked.connect(self.open_guided_calibration)
+        files.addWidget(self.guided_calibration)
         self.source_label = W.QLabel()
         files.addWidget(self.source_label,1)
         main.addLayout(files)
@@ -228,6 +232,41 @@ class VisionWindow(W.QDialog):
         dialog.exec()
         dialog.deleteLater()
 
+    def open_guided_calibration(self):
+        from .live_calibration_ui import GuidedDialog
+        was_playing = self.playing
+        usb = self.source if self.kind == "usb" and self.proc is not None else None
+        if usb is not None:
+            # DirectShow 的同一台相机一次只交给一个采集进程。
+            self._stop()
+        else:
+            # 保留当前文件、解码器和播放位置。标定完成后继续播放原媒体。
+            self.playing = False
+            self._controls()
+        selected = None
+        dialog = None
+        try:
+            dialog = GuidedDialog(self, self.project.root / "images",
+                                  lambda path: self.install_calibration(path.read_bytes(), refresh=self.kind != "usb"),
+                                  preferred_index=usb)
+            if dialog.exec() == W.QDialog.DialogCode.Accepted:
+                selected = dialog.camera_index
+        except (OSError, RuntimeError, ValueError) as exc:
+            self.status.setText(f"棋盘格自动标定未完成：{exc}")
+        finally:
+            if dialog is not None:
+                dialog.deleteLater()
+            if self.isVisible():
+                if selected is not None and (self.source is None or self.kind == "usb") and selected != usb:
+                    self.open_source("usb", selected, "undistort")
+                    self.playing = True
+                elif usb is not None:
+                    self.open_source("usb", usb)
+                    self.playing = was_playing
+                elif self.proc is not None:
+                    self.playing = was_playing
+                self._controls()
+
     def open_plane(self):
         self.playing=False
         if self.proc and not self.pending and self.index>=0:
@@ -245,7 +284,7 @@ class VisionWindow(W.QDialog):
         dialog.finished.connect(lambda *_:setattr(self,"plane_window",None))
         dialog.open()
 
-    def install_calibration(self,raw):
+    def install_calibration(self,raw,*,refresh=True):
         from .calibration import calibration_arrays
         calibration_arrays(json.loads(raw.decode("utf-8-sig")))
         rel = "vision/calibration-" + sha256(raw).hexdigest()[:12] + ".json"
@@ -255,7 +294,7 @@ class VisionWindow(W.QDialog):
         atomic_write(self.project.root/rel,raw)
         atomic_write(self.settings,json.dumps(dict(settings,calibration=rel),ensure_ascii=False,indent=2).encode("utf8"))
         self.calibration = str(self.project.root/rel)
-        if self.source is not None and self.algorithm.currentData() in ("pocket","undistort"):
+        if refresh and self.source is not None and self.algorithm.currentData() in ("pocket","undistort"):
             self._algorithm_changed()
         self.status.setText(f"实拍标定已保存到项目 {rel}")
         return rel
