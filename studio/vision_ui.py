@@ -69,6 +69,9 @@ class VisionWindow(W.QDialog):
     def __init__(self, project, parent=None):
         super().__init__(parent)
         self.project = project
+        if isinstance(parent, W.QMainWindow) and getattr(parent, "project", None) is project and hasattr(parent, "viewport"):
+            from .block_link import enable_block_sync
+            enable_block_sync(parent)
         self.setWindowTitle("视觉实验室 · ArmStudio")
         self.resize(1040,650)
         self.proc = self.pipe = self.source = None

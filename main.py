@@ -102,6 +102,8 @@ def main():
         QMessageBox.critical(None, "ArmStudio · 启动失败", str(exc))
         raise
     window.show()
+    from studio.block_link import enable_block_sync
+    enable_block_sync(window)
     if args.tool:
         from PySide6.QtCore import QTimer
         def open_tool():

@@ -532,7 +532,7 @@ class Tracker:
         return [(key, track, contour, "ROUND" if key in due else label)
                 for key, track, contour, label in jobs]
 
-    def process(self, raw, annotated, detector, tcp, number, stamp, mouse_pixel=None):
+    def process(self, raw, annotated, detector, tcp, number, stamp, mouse_pixel=None, *, include_raw=False):
         candidates, gray, lab = detector.candidates(raw)
         draw_desk(annotated, detector, candidates)
         if mouse_pixel is not None and detector.plane is not None:
@@ -562,6 +562,9 @@ class Tracker:
             row = dict(id=key, color=track.color, schedule=label, stable=len(track.history) == 3,
                        measured_at_s=track.measured_at, measured_frame=track.measured_frame,
                        fresh=xy is not None and track.measured_frame == number)
+            if include_raw and label != "WAIT" and row["fresh"]:
+                # 只交付本帧拟合，避免把重叠的三帧中位数当成新的独立采样。
+                row["raw_xytheta"] = [float(face.center[0]), float(face.center[1]), float(face.angle)]
             if xy is None:
                 x, y, w, h = cv.boundingRect(contour)
                 cv.rectangle(annotated, (2*x, 2*y), (2*(x+w), 2*(y+h)), (150, 150, 150), 1)
