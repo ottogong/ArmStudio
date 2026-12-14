@@ -450,7 +450,7 @@ class RegionBoard(W.QScrollArea):
     def adapt(self, compact):
         # 窄屏只临时展开一个区域，用户主动还原或最大化时不再替他切换。
         if compact and self.enlarged is None and isinstance(self.root, Branch):
-            self.maximize(self.find("view") or self.leaves()[0])
+            self.maximize(self.find("desk_cv") or self.find("view") or self.leaves()[0])
             self.auto_focus = True
         elif not compact and self.auto_focus and self.enlarged:
             self.maximize(self.enlarged)

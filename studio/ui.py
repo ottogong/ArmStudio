@@ -436,6 +436,9 @@ class MainWindow(W.QMainWindow):
             elif key == "vision":
                 from .vision_ui import VisionWindow
                 window = VisionWindow(self.project,self)
+            elif key == "desk_cv":
+                from .desk_window import DeskWindow
+                window = DeskWindow(self)
             elif key == "runs":
                 from .workbench_runs import RunAnalysisWindow
                 window = RunAnalysisWindow(self.project,self)
@@ -585,7 +588,7 @@ class MainWindow(W.QMainWindow):
         if self.configuration_dock:
             self.configuration_dock.invalidate()
         self.description = robot.describe(project)
-        self.setWindowTitle(f"{project.data.get('name', project.root.name)}  ·  ArmStudio V3")
+        self.setWindowTitle(f"{project.data.get('name', project.root.name)}  ·  ArmStudio V3.1")
         self._rebuild_tree()
         self.joint_select.blockSignals(True)
         self.joint_select.clear()

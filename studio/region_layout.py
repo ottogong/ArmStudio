@@ -13,6 +13,7 @@ PRESETS = {
     "脚本调试": ["H", .2, "tree", ["V", .68, "view", "log"]],
     "场景与路径试算": ["H", .42, "view", "planning"],
     "场景与虚拟仪器": ["H", .45, "view", "instruments"],
+    "视觉清洗与场景": ["H", .64, "desk_cv", "view"],
 }
 DEFAULT = next(iter(PRESETS.values()))
 LIMIT = 16

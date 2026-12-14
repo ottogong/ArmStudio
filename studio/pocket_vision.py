@@ -356,7 +356,7 @@ def align_corners(reference, corners):
 
 
 def draw_desk(frame, detector, candidates=()):
-    """只写预览图。四角直接取自定位观测，坐标轴投影到桌面 Z=0。"""
+    """只写预览图。三码估位时缺失角单独标问号，坐标轴投影到桌面 Z=0。"""
     ink = (46, 38, 23)
     mint, amber = (178, 255, 42), (52, 196, 255)
     aa = cv.LINE_AA
@@ -411,8 +411,13 @@ def draw_desk(frame, detector, candidates=()):
         across = points[horizontal] - p
         outward = p - points[vertical]
         pos = p + 59 * across/max(1., np.linalg.norm(across)) + 39 * outward/max(1., np.linalg.norm(outward))
-        label(str(key), pos, color, 1.12)
-        if held:
+        triple = len(detector.reference_tags) == 3
+        inferred = triple and key not in detector.reference_tags
+        label(f"{key}?" if inferred else str(key), pos, color, 1.12)
+        if inferred:
+            cv.drawMarker(frame, pixel(p), ink, cv.MARKER_TILTED_CROSS, 28, 8, aa)
+            cv.drawMarker(frame, pixel(p), color, cv.MARKER_TILTED_CROSS, 28, 4, aa)
+        elif held and not triple:
             cv.circle(frame, pixel(p), 13, ink, 8, aa)
             cv.circle(frame, pixel(p), 13, color, 4, aa)
         else:

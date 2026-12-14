@@ -1,10 +1,12 @@
-# ArmStudio V3 机械臂仿真工作台
+# ArmStudio V3.1 机械臂仿真工作台
 
 ArmStudio 是一个在 Windows 上运行的机械臂实验环境。你可以拖动关节、编写 Python 程序、录制手柄动作、查看相机图像，也可以用 MuJoCo 在后台计算关节反馈和末端位置。桌面界面使用 PySide6。
 
 ![V2 双轴机械臂仿真](assets/examples/v2-j1-j2.jpg)
 
 ## 从源码启动
+
+V3.1 支持在同一个工作台识别和清洗三色方块。选择 **布局方案 → 视觉清洗与场景**，连接 Pocket 3 或打开本地照片，再将结果冻结到当前场景。[操作与标定](docs/V3.1视觉清洗.md)
 
 1. 安装 64 位 CPython 3.12，并将仓库下载到本地。
 2. 在仓库根目录运行 `setup.cmd`。首次安装需要联网下载 [锁定版本的依赖](requirements-win.lock)。

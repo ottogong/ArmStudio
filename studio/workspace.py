@@ -25,6 +25,7 @@ ALIASES = {
     "remove_object": "delete object 删除", "editor": "Python 代码脚本编程 code editor",
     "instruments": "RGB-D camera sensor encoder depth 相机 传感器 编码器 录像",
     "vision": "OpenCV 图像 棋盘 标定 calibration 视觉实验室", "arduino": "固件 串口 firmware serial 编译",
+    "desk_cv": "CV Pocket 3 USB 实拍 桌面 方块 数据清洗 相机 三色 棋盘标定 冻结同步",
     "runs": "曲线 数据分析 对比 analysis plot encoder RMS compare",
     "replay": "3D 三维回放 motion replay playback 动画 导出视频",
     "gamepad": "手柄 控制器 摇杆 XInput gamepad joystick USB",

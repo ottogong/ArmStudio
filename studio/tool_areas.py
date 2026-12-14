@@ -11,6 +11,7 @@ TITLES = {
     "runs": "运行分析", "replay": "三维回放", "gamepad": "手柄控制",
     "planning": "路径试算", "encoder_live": "编码器实时对照",
     "waypoints": "关节路点编排", "arduino": "Arduino 工作台",
+    "desk_cv": "计算机视觉数据清洗",
 }
 
 
