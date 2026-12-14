@@ -19,7 +19,11 @@ RANGES = dict(backlash_rad=(0., radians(10)), speed_rad_s=(radians(.01), radians
 
 
 def canonical_target(engine, axis, value):
-    """Map only the four exact design endpoints onto the 12-digit V2 XML values."""
+    """仅将已知模型的精确标称端点映射到 XML 舍入值，不放宽一般限位。"""
+    if axis == "J2" and abs(value) == radians(135) and engine.model.names.startswith(b"V1 B125"):
+        joint = engine._joints[axis]
+        if (joint.minimum, joint.maximum) == (-2.35619449, 2.35619449):
+            return copysign(joint.maximum, value)
     if axis in getattr(engine, "_pinions", ()):
         joint = engine._joints[axis]
         if value < joint.minimum or value > joint.maximum:

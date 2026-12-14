@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import json
 import os
 from math import isfinite
+from numbers import Real
 from pathlib import Path
 from typing import Protocol
 import xml.etree.ElementTree as ET
@@ -26,7 +27,8 @@ _SCALAR_JOINT_KINDS = {int(mj.mjtJoint.mjJNT_HINGE): "hinge", int(mj.mjtJoint.mj
 class Backend(Protocol):
     """时间戳和反馈从 state 取得，目标命令不会同步改写实际位置。"""
     def step(self): ...
-    def reset(self): ...
+    def prepare_reset(self, positions: dict) -> np.ndarray: ...
+    def reset(self, *, initial_qpos=None): ...
     def state(self) -> dict: ...
     def frames(self, names=None): ...
     def set_target(self, joint: str, value: float): ...
@@ -315,9 +317,32 @@ class Engine:
             raise
         return other
 
-    def reset(self):
+    def prepare_reset(self, positions):
+        """从工程初态生成独立的 qpos，所有校验通过前不改动仿真。"""
+        values = {}
+        for name, raw in positions.items():
+            if not isinstance(name, str) or not name:
+                raise ValueError("初始关节名必须是非空字符串")
+            if isinstance(raw, bool) or not isinstance(raw, Real):
+                raise ValueError(f"{name} 初始位置必须是有限实数（转轴 rad，滑轴 m）")
+            try:
+                _, values[name] = self._target(name, raw)
+            except OverflowError:
+                raise ValueError(f"{name} 初始位置超出数值范围") from None
+        self._add_followers(values)
+        qpos = self.model.qpos0.copy()
+        for name, value in values.items():
+            joint = self._joints[name]
+            if not joint.minimum <= value <= joint.maximum:
+                raise ValueError(f"从动关节 {name} 初始位置 {value} 超出限位")
+            qpos[joint.q] = value
+        return qpos
+
+    def reset(self, *, initial_qpos=None):
         m, d = self.model, self.data
         mj.mj_resetData(m, d)
+        if initial_qpos is not None:
+            d.qpos[:] = initial_qpos
         for j in self._joints.values():
             if j.actuator is not None:
                 a=j.actuator
@@ -365,7 +390,7 @@ class Engine:
             if np.linalg.norm(point-self._trail[-1]) > .0003:
                 self._trail.append(point)
 
-    def set_target(self, joint, value):
+    def _target(self, joint, value):
         if joint not in self._joints:
             raise ValueError(f"机器人没有关节 {joint}")
         j = self._joints[joint]
@@ -374,6 +399,10 @@ class Engine:
         value = transmission.canonical_target(self, joint, float(value))
         if not isfinite(value) or not j.minimum <= value <= j.maximum:
             raise ValueError(f"{joint} 目标 {value} 超出允许范围 [{j.minimum}, {j.maximum}]")
+        return j, value
+
+    def set_target(self, joint, value):
+        j, value = self._target(joint, value)
         if joint in self._profiles:
             profile = self._profiles[joint]
             # A gamepad release explicitly holds the measured angle. Discard queued
@@ -454,6 +483,13 @@ class Engine:
     def frames(self, names=None):
         return take_snapshot(self._frame_bindings, self.data, names)
 
+    def _add_followers(self, values):
+        reference = self.model.qpos0
+        for follower, (master, poly) in self._coupling.items():
+            if master in values and follower not in values:
+                x = values[master] - reference[self._joints[master].q]
+                values[follower] = reference[self._joints[follower].q] + np.polynomial.polynomial.polyval(x, poly)
+
     def forward(self, values=None):
         """按父链坐标、关节轴和零位独立计算位姿，缺省关节取实际反馈。"""
         m, d = self.model, self.data
@@ -464,10 +500,7 @@ class Engine:
         values = {k: float(v) for k, v in values.items()}
         if not all(isfinite(v) for v in values.values()):
             raise ValueError("运动学输入必须为有限数")
-        for follower, (master, poly) in self._coupling.items():
-            if master in values and follower not in values:
-                x = values[master] - m.qpos0[self._joints[master].q]
-                values[follower] = m.qpos0[self._joints[follower].q] + np.polynomial.polynomial.polyval(x, poly)
+        self._add_followers(values)
         # 只读求值；不调用 mj_forward，不写实时的 qpos。
         p, R = np.zeros(3), np.eye(3)
         def rotation(quat):

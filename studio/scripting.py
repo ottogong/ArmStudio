@@ -102,7 +102,8 @@ class _RemoteArm:
     def start(self): return self._call("start")
     def pause(self): return self._call("pause")
     def stop(self): return self._call("stop")
-    def reset(self): return self._call("reset")
+    def reset(self, positions=None):
+        return self._call("reset") if positions is None else self._call("reset", positions)
     def step(self): return self._call("step")
 
 
@@ -523,6 +524,8 @@ class ScriptRunner:
             if name == "reset":
                 self.next_sample = self.session.clock + self.session.dt
                 self._event("reset")
+                if args and args[0]:
+                    self._sample()  # 保留自定义起姿，即使下一条语句立即开始运动。
         else:
             raise ValueError(f"无此 API 方法 {name}")
         if self.command_clock:

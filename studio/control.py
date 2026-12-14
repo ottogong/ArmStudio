@@ -323,11 +323,19 @@ class Session:
         if self.status != "error":
             self.status = "stopped"
 
-    def reset(self):
+    def reset(self, positions=None):
+        """从第 0 秒开始。可用 {关节名: rad 或 m} 覆盖本次复位的独立关节位置。"""
+        if positions is not None and not isinstance(positions, dict):
+            raise ValueError("reset 的 positions 应为关节名到初始位置的字典")
+        # 校验失败时也要保留正在运行的轨迹、手柄、录像和示教。
+        initial = self.engine.prepare_reset(positions) if positions else None
         self.end_live_jog()
         self.teach.stop("仿真复位")
         self.stop_recording()
-        self.engine.reset()
+        if initial is None:
+            self.engine.reset()
+        else:
+            self.engine.reset(initial_qpos=initial)
         self.reset_generation += 1
         self._motion = None
         self._error = None

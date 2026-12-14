@@ -4,7 +4,7 @@
 
 工程脚本可用 `snap = arm.frames()` 在同一物理步读取连杆、末端、相机和方块的位姿，再用 `snap.transform_point()` 或 `snap.transform_direction()` 双向换算。[坐标名称、相机轴与 RGB-D 算例](工程坐标系.md)
 
-在编辑器输入 `arm.` 会列出可调用的方法。按 **Ctrl+空格** 可在光标处重新打开补全。输入 `arm.set_target("` 会列出本工程有驱动的关节和各自的 rad/m 范围；查询 `arm.joints()[` 的带引号键时还可以选择从动关节。相机名和传感器名也从当前模型读取。补全可以撤销。
+在编辑器输入 `arm.` 会列出可调用的方法。按 **Ctrl+空格** 可在光标处重新打开补全。输入 `arm.reset({"` 或 `arm.set_target("` 会列出本工程有驱动的关节和各自的 rad/m 范围。查询 `arm.joints()[` 的带引号键时还可以选择从动关节。相机名和传感器名也从当前模型读取。补全可以撤销。
 
 按 **F1** 打开可搜索的 API 参考，查看真实签名、单位和按当前工程生成的示例。点“插入到当前行下方”，再按 F5 可以运行。R2 实测从这里插入 J1 点动和 `capture` 代码，得到 480×640×3 的真实仿真相机数组。编辑器画面 · 运行结果
 
@@ -27,6 +27,25 @@ with Session.load("examples/bench/project.json") as arm:
     print(arm.pose(), arm.contacts())
 ```
 
+## 从指定角度开始实验
+
+在 V1 B125 或 V2 双轴裸臂工程中，把这段放在脚本开头。按 **F5** 后，机械臂在仿真第 0 秒直接处于 J1 = 30°、J2 = 60°，无需调用 `wait()`。
+
+```python
+from math import degrees, radians
+
+arm.reset({"J1": radians(30), "J2": radians(60)})
+joints = arm.joints()
+for name in ("J1", "J2"):
+    print(name, round(degrees(joints[name]["value"]), 2), "°")
+```
+
+重置时关节速度清零，主动关节的目标与起始位置一致，场景物体也恢复初态。只写 `arm.reset({"J1": radians(30)})` 时，J2 回到工程默认角度。指定的姿态仅在本次重置生效，之后调用 `arm.reset()`、`arm.reset({})` 或点击工具栏的 **重置** 都会恢复原工程初态。
+
+字典只接受独立驱动的关节名。转动轴用弧度，滑动轴用米。关节名无效、指定从动轴、数值非有限或超出限位时，调用会报错并保留当前仿真状态。
+
+## 方法速查
+
 | 方法 | 参数和结果 |
 |---|---|
 | `robot()`、`joints()` | 连杆父子关系、关节与末端定义；按名称索引各关节的反馈、目标、类型和范围。从动轴目标为 None |
@@ -48,7 +67,8 @@ with Session.load("examples/bench/project.json") as arm:
 | `capture_set(names=None, depth=False, frames=None)` | 一次冻结一个物理步。按名称从 `group["frames"]` 取各相机 BGR、Z 深度和内外参，关节与传感器反馈在顶层。可用 `frames=["site:tip"]` 附加同一步的坐标快照 `poses`。省略 `names` 采集全部已配置相机。[双相机实测与图像点对应](双相机同帧采集.md) |
 | `show_image(title, bgr)` | 在桌面的 Python 图像窗口显示 `uint8` 三通道 BGR 图。无界面模式将最近一次图像写入 `runs/images/last-preview.png` |
 | `start_recording(name="overhead", fps=15, depth=False)`、`stop_recording()` | 在仿真时钟上采集。开始返回录像目录，停止返回路径和帧数。桌面脚本完成、中止或重置时收尾；无界面会话关闭时也会收尾 |
-| `start()/pause()/step()/stop()/reset()` | 启动、暂停、推进一个固定步、清除后续轨迹并停在当前帧、恢复项目初态。无界面程序手动 step/wait/trajectory 推进时钟 |
+| `reset(positions=None)` | 重置整个仿真，可用字典指定主动关节的起始位置（rad 或 m）。[从指定角度开始实验](#从指定角度开始实验) |
+| `start()/pause()/step()/stop()` | 启动、暂停、推进一个固定步、清除后续轨迹并停在当前帧。无界面程序手动 step/wait/trajectory 推进时钟 |
 
 ## 教学程序
 

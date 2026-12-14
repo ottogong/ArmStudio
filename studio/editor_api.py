@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 import inspect
 from io import StringIO
+from math import radians
 import re
 import tokenize
 
@@ -33,7 +34,7 @@ HELP = {
     "plan_pose": "输入末端世界 XYZ（m）与世界四元数 wxyz。分别核对位置（m）、朝向（rad）并检查冻结场景的关节直线路径；通过后可提交 points。",
     "wait": "推进指定仿真时长，单位 s。",
     "step": "推进一个工程设定的固定物理步。",
-    "reset": "恢复工程初始姿态和仿真时钟。",
+    "reset": "将仿真重置到 0 秒，速度清零。用 positions 字典指定主动关节的初始位置和目标，转动轴用 rad，滑动轴用 m。未指定的主动关节和场景物体恢复工程初态。仅本次重置生效。",
     "pause": "暂停当前仿真。",
     "start": "启动当前仿真。",
     "stop": "停止仿真并取消后续轨迹。",
@@ -63,6 +64,7 @@ METHODS=methods()
 _HEAD=r"(?<![\w.])arm\s*\.\s*"
 _QUOTED=r"(?P<quote>['\"])(?P<stem>(?:\\[^\r\n]|(?!(?P=quote))[^\\\r\n])*)\Z"
 _CALL=re.compile(_HEAD+r"(?P<api>set_target|capture|start_recording|frames)\s*\(\s*(?:names?\s*=\s*)?"+_QUOTED)
+_RESET=re.compile(_HEAD+r"(?P<api>reset)\s*\(\s*(?:positions\s*=\s*)?\{(?P<entries>[^{}]*,)?\s*"+_QUOTED)
 _GET=re.compile(_HEAD+r"(?P<api>joints|sensors|cameras|transmission)\s*\(\s*\)\s*\[\s*"+_QUOTED)
 _GEAR=re.compile(_HEAD+r"""(?P<api>transmission)\s*\(\s*\)\s*\[\s*(?P<q>['"])(?P<axis>J[12])(?P=q)\s*\]\s*\[\s*"""+_QUOTED)
 _MEMBER=re.compile(_HEAD+r"(?P<stem>[a-zA-Z_]\w*)?\Z")
@@ -93,6 +95,7 @@ class Context:
     right: str
     prepend: str=""
     axis: str=""
+    used: tuple=()
 
     def replacement(self,name,after):
         if self.kind!="method":
@@ -106,7 +109,7 @@ class Context:
 
 
 def context(before,after="",explicit=False):
-    for pattern in (_CALL,_GET,_GEAR,_MEMBER):
+    for pattern in (_CALL,_RESET,_GET,_GEAR,_MEMBER):
         m=pattern.search(before)
         if m is None:
             continue
@@ -116,14 +119,21 @@ def context(before,after="",explicit=False):
         if pattern is _MEMBER:
             return Context("method",stem,stem,re.match(r"\w*",after).group())
         quote=m.group("quote")
+        used=()
         try:
             prefix=ast.literal_eval(quote+stem+quote)
+            if pattern is _RESET and m.group("entries"):
+                # 只在字典键处补全，排除位置表达式中函数参数之间的逗号。
+                entries=ast.parse("{"+m.group("entries")+"}",mode="eval").body
+                if not isinstance(entries,ast.Dict):
+                    return None
+                used=tuple(k.value for k in entries.keys if isinstance(k,ast.Constant))
         except (SyntaxError,ValueError):
             return None
         # A matching teammate or IDE may have already inserted the closing quote.
         end=re.match(r"(?:\\.|[^\\\r\n"+re.escape(quote)+r"])*"+re.escape(quote),after)
         return Context(m.group("api"),prefix,quote+stem,end.group() if end else "",
-                       axis=m.group("axis") if pattern is _GEAR else "")
+                       axis=m.group("axis") if pattern is _GEAR else "",used=used)
     if explicit and (not before or re.search(r"[\s=(,\[]\Z",before)):
         if _code_at(before):
             return Context("method","","","","arm.")
@@ -144,10 +154,10 @@ def candidates(ctx,session):
                "backlash_rad":"齿隙 rad", "speed_rad_s":"速度 rad/s",
                "acceleration_rad_s2":"加速度 rad/s²", "torque_nm":"力矩上限 N·m"}
         return [(k,k,hints.get(k,"")) for k in config if k.startswith(ctx.prefix)]
-    if ctx.kind in ("set_target","joints"):
+    if ctx.kind in ("set_target","reset","joints"):
         out=[]
         for name,j in session.joints().items():
-            if not name.startswith(ctx.prefix) or ctx.kind=="set_target" and j["target"] is None:
+            if not name.startswith(ctx.prefix) or name in ctx.used or (ctx.kind!="joints" and j["target"] is None):
                 continue
             unit="rad" if j["kind"]=="hinge" else "m"
             out.append((name,name,f"{j['minimum']:.5g} 至 {j['maximum']:.5g} {unit}"+(" · 从动" if j["target"] is None else "")))
@@ -252,6 +262,18 @@ def example(name,session):
         return example("start_recording",session)
     if name=="wait":
         return 'arm.wait(0.2)\nprint(arm.state()["time"])'
+    if name=="reset":
+        axes=((n,j) for n,j in session.joints().items() if j["target"] is not None)
+        fields=[]
+        setup=""
+        for angle,(n,j) in zip((30,60),axes):
+            value=repr(j["target"])
+            if j["kind"]=="hinge" and j["minimum"]<=radians(angle)<=j["maximum"]:
+                setup="from math import radians\n"
+                value=f"radians({angle})"
+            fields.append(f"{n!r}: {value}")
+        if fields:
+            return setup+"arm.reset({"+", ".join(fields)+"})\n"+'print(arm.state()["time"], arm.pose()["pos"])'
     if name in ("start","stop","pause","reset","step"):
         return f'arm.{name}()\nprint(arm.state()["time"])'
     return f"print(arm.{name}())"
