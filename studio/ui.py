@@ -145,12 +145,14 @@ class MainWindow(W.QMainWindow):
         self._action(scene_menu,"save_checkpoint","保存动力学现场…",lambda:save_dialog(self))
         self._action(scene_menu,"restore_checkpoint","恢复动力学现场…",lambda:restore_dialog(self))
         labs = self.menuBar().addMenu("工具(&T)")
-        for key, title in [("editor","Python 编辑器…"), ("instruments","虚拟仪器…"),
-                           ("vision","视觉实验室…"), ("runs","运行分析…"), ("replay","三维回放…"),
-                           ("gamepad","手柄控制…"), ("planning","路径试算…"),
-                           ("encoder_live","编码器实时对照…"),
-                           ("waypoints","关节路点编排…"), ("arduino","Arduino 工作台…")]:
-            self._action(labs, key, title, lambda k=key:self.show_tool(k))
+        from .tool_areas import TITLES
+        for key, title in TITLES.items():
+            self._action(labs, key, title+"…", lambda k=key:self.show_tool(k))
+        labs.addSeparator()
+        separate = labs.addMenu("在独立窗口打开")
+        for key, title in TITLES.items():
+            self._action(separate, "float_"+key, title, lambda k=key:self.show_tool(k, floating=True))
+        labs.addSeparator()
         self._action(labs, "export_teach", "示教转路点 / Python…", self._export_teach)
         from .workbench_health import WindowHealth
         self.window_health=WindowHealth(self)
@@ -411,19 +413,13 @@ class MainWindow(W.QMainWindow):
         if bar.request and bar.isVisible() and bar.window().isActiveWindow():
             bar.field.setFocus(C.Qt.FocusReason.OtherFocusReason)
 
-    def show_tool(self, key, *, dock=False, draft=False):
-        if key=="cspace":
-            from .workbench_cspace import open_dock
-            return open_dock(self)
+    def _tool_instance(self, key):
         window = self.workbenches.get(key)
-        embedded = key == "editor" and window is not None and self.workspace.embedded(window)
+        embedded = self.workspace.board.tools.owns(key,window)
         if key=="waypoints" and window is not None and window.retained:
             embedded = True
         if key == "gamepad" and self.gamepad_dock.contains(window):
-            self.gamepad_dock.show()
-            window.show()
-            self.gamepad_dock.raise_()
-            return window
+            embedded = True
         if window is not None and not window.isVisible() and not window.isMinimized() and not embedded:
             window.deleteLater()
             window = None
@@ -487,22 +483,50 @@ class MainWindow(W.QMainWindow):
                 if id(self.workbenches.get(key)) == instance:
                     self.workbenches.pop(key, None)
             window.destroyed.connect(forget)
+            self.workspace.board.tools.watch(key,window)
+            if key == "editor":
+                rel = self.scripts.currentData()
+                if rel:
+                    window.open_path(self.project.root / rel)
+                else:
+                    window.new()
+        return window
+
+    def show_tool(self, key, *, dock=False, draft=False, floating=False, drop_point=None):
+        from .tool_areas import TITLES
+        if key=="cspace":
+            from .workbench_cspace import open_dock
+            return open_dock(self)
+        tools = self.workspace.board.tools
+        window = self._tool_instance(key)
         if key=="waypoints" and draft:
             window.retain()
             return window
+        if key in TITLES and floating:
+            return tools.floating(key, window, drop_point)
+        if self.workspace.mode == "layout" and key in TITLES and not dock:
+            return tools.open(key, window)
+        if key == "gamepad" and dock:
+            self.gamepad_dock.attach(window)
+            tools.release_area(key)
+            return window
+        if key == "gamepad" and self.gamepad_dock.contains(window) and not self.gamepad_dock.in_region(window):
+            self.gamepad_dock.show()
+            window.show()
+            self.gamepad_dock.raise_()
+            return window
+        if key != "editor" and tools.owns(key, window):
+            self.workspace.select("layout")
+            return tools.open(key,window)
         if key == "editor":
-            if embedded:
+            if self.workspace.embedded(window):
                 self.workspace.reveal_code()
             rel = self.scripts.currentData()
             if rel:
                 source = self.project.root / rel
                 if window.path != source:
                     window.open_path(source)
-            elif window.path is None and not window.code.toPlainText():
-                window.new()
-        if key == "gamepad" and dock:
-            self.gamepad_dock.attach(window)
-        elif key == "editor" and self.workspace.mode == "program":
+        if key == "editor" and self.workspace.mode == "program":
             self.workspace.dock_editor(window)
         else:
             if window.isMinimized():
@@ -519,12 +543,13 @@ class MainWindow(W.QMainWindow):
         window.show_frame(title,bgr)
 
     def _close_tools(self):
+        tools = self.workspace.board.tools
         for key, window in list(self.workbenches.items()):
             retained = key=="waypoints" and window.retained
-            if (retained or window.isVisible() or self.workspace.embedded(window)) and not window.close():
+            owned = tools.owns(key,window) or (key=="gamepad" and self.gamepad_dock.contains(window))
+            if (retained or window.isVisible() or owned) and not window.close():
                 return False
-            self.workbenches.pop(key,None)
-            window.deleteLater()
+            tools.discard(key,window)
         return True
 
     def _switch(self, project, session, keep_view=False, placement=False):
@@ -569,6 +594,7 @@ class MainWindow(W.QMainWindow):
         self.joint_select.blockSignals(False)
         self._joint_selected(self.joint_select.currentText())
         self._populate_scripts(old_script)
+        self.workspace.board.tools.restore()
         if self.workspace.mode == "program" and "editor" not in self.workbenches:
             self.show_tool("editor")
         instruments = self.workbenches.get("instruments")

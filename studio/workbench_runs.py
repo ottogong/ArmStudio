@@ -565,6 +565,7 @@ class EventList(W.QListWidget):
 class RunAnalysisWindow(W.QMainWindow):
     def __init__(self,project,parent=None):
         super().__init__(parent)
+        self.host = parent
         self.project = project
         self.loader = None
         self.next_path = None
@@ -1027,7 +1028,7 @@ class RunAnalysisWindow(W.QMainWindow):
         self.replay_at(self.path,sample["motion_segment"],sample["time"])
 
     def replay_at(self, path, segment, stamp):
-        host=self.parent()
+        host=self.host
         if hasattr(host,"show_tool"):
             window=host.show_tool("replay")
         else:

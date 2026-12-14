@@ -219,7 +219,7 @@ class Workspace(C.QObject):
         self.layouts.setMenu(menu)
         row.addWidget(self.layouts)
         self.save_layout = host._action(modes, "save_layout", "保存当前布局…", self.board.save_as)
-        self.zoom_area = host._action(modes, "zoom_area", "最大化或还原当前区域", self.board.zoom_current, "Ctrl+Space")
+        self.zoom_area = host._action(modes, "zoom_area", "最大化或还原当前区域", self.board.zoom_current, "Ctrl+Alt+Space")
         self.save_button = W.QToolButton()
         self.save_button.setDefaultAction(self.save_layout)
         self.save_button.setText("保存布局…")
@@ -290,6 +290,9 @@ class Workspace(C.QObject):
             editor.sources.stack.currentWidget().setFocus()
 
     def reveal_code(self):
+        if self.mode == "layout":
+            self.host.show_tool("editor")
+            return
         if self.mode != "program":
             self.select("program")
         self.pages.setCurrentIndex(self.pages.findData("code"))
@@ -365,11 +368,14 @@ class Workspace(C.QObject):
         self.save_button.setVisible(layout and not single)
         self.zoom_area.setEnabled(layout)
         self.save_layout.setEnabled(layout)
+        if layout:
+            if self.code.parentWidget() is self.split:
+                self.code.hide()
+            self.board.tools.shortcuts()
+            return
         self.code.setVisible(program and (not single or page=="code"))
         for act,shortcut in self.project_shortcuts.items():
             act.setShortcut(G.QKeySequence() if not self.code.isHidden() else shortcut)
-        if layout:
-            return
         self.tree.setVisible(control and (not single or page=="tree"))
         self.right.setVisible(control and (not single or page=="right"))
         view = not single or page=="view"

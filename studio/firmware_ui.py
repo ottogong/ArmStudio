@@ -14,6 +14,7 @@ from .firmware import Sketchbook, UNO, find_cli, inside
 class ArduinoWindow(W.QMainWindow):
     def __init__(self, project, parent=None):
         super().__init__(parent)
+        self.host = parent
         self.setWindowFlag(C.Qt.WindowType.Window, True)
         self.setAttribute(C.Qt.WidgetAttribute.WA_DeleteOnClose)
         self.resize(920, 706)
@@ -137,7 +138,7 @@ class ArduinoWindow(W.QMainWindow):
     def show_monitor(self):
         from .firmware_serial import SerialMonitor
         if self.monitor is None:
-            self.monitor=SerialMonitor(self.book,self,lambda:getattr(self.parent(),"session",None))
+            self.monitor=SerialMonitor(self.book,self,lambda:getattr(self.host,"session",None))
         self.monitor.show()
         self.monitor.raise_()
         return self.monitor
@@ -145,7 +146,7 @@ class ArduinoWindow(W.QMainWindow):
     def show_encoder_pose(self):
         from .encoder_pose_ui import EncoderPoseWindow
         if self.encoder_pose is None:
-            session=getattr(self.parent(),"session",None)
+            session=getattr(self.host,"session",None)
             self.encoder_pose=EncoderPoseWindow(self.project,getattr(session,"engine",None),self)
             self.encoder_pose.destroyed.connect(lambda: setattr(self,"encoder_pose",None))
             if self.monitor is not None and self.monitor.last_log:

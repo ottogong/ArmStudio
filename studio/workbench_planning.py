@@ -334,7 +334,9 @@ class PlanningWindow(W.QMainWindow):
         self.table.verticalHeader().hide()
         self.table.horizontalHeader().setSectionResizeMode(W.QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setMinimumSectionSize(94)
-        self.table.horizontalHeader().setStretchLastSection(True)
+        # 嵌入窄区域时优先保留可编辑的目标列，避免用 ±1e9 的输入宽度分配空间。
+        self.table.horizontalHeader().setSectionResizeMode(2, W.QHeaderView.ResizeMode.Stretch)
+        self.table.setMinimumWidth(316)
         left.addWidget(self.table,1)
         self.table.itemChanged.connect(self._invalidate)
         budget=W.QHBoxLayout()

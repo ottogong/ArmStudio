@@ -1,6 +1,7 @@
-"""Use one GamepadWindow and one input owner across both window arrangements."""
+"""独立窗口、停靠栏和布局区域共用一个手柄窗口与输入状态。"""
 from math import degrees
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
+from shiboken6 import isValid
 
 
 class JointMeters(W.QWidget):
@@ -82,34 +83,64 @@ class GamepadDock(W.QDockWidget):
                          W.QDockWidget.DockWidgetFeature.DockWidgetClosable)
         self.setAllowedAreas(C.Qt.DockWidgetArea.RightDockWidgetArea |
                              C.Qt.DockWidgetArea.LeftDockWidgetArea)
-        self.scroll = W.QScrollArea()
-        self.scroll.setWidgetResizable(True)
-        self.scroll.setFrameShape(W.QFrame.Shape.NoFrame)
-        self.scroll.setMinimumSize(260, 158)
-        self.setWidget(self.scroll)
+        self._region = None
+        scroll = W.QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(W.QFrame.Shape.NoFrame)
+        scroll.setMinimumSize(260, 158)
+        self.setWidget(scroll)
         host.addDockWidget(C.Qt.DockWidgetArea.RightDockWidgetArea, self)
         self.hide()
+
+    @property
+    def scroll(self):
+        if self._region is not None and isValid(self._region):
+            return self._region
+        return self.widget()
 
     def contains(self, pad):
         return pad is not None and self.scroll.widget() is pad
 
-    def attach(self, pad):
-        if not self.contains(pad):
-            pad.release_control()
+    def in_region(self, pad):
+        return self.scroll is not self.widget() and self.contains(pad)
+
+    def _move(self, pad, target):
+        current = self.scroll
+        if current is target and self.contains(pad):
+            return
+        # QScrollArea.setWidget 会销毁旧子部件，迁移前必须先取出并核对目标容器。
+        if target.widget() is not None or (current.widget() is not None and not self.contains(pad)):
+            raise RuntimeError("手柄面板已被占用，请先关闭原面板")
+        pad.release_control()
+        if not pad.embedded:
             if pad.isMinimized():
                 pad.setWindowState(C.Qt.WindowState.WindowNoState)
             pad.floating_size = pad.size()
-            pad.hide()
-            pad.setParent(self.scroll.viewport(), C.Qt.WindowType.Widget)
+        pad.hide()
+        if self.contains(pad):
+            current.takeWidget()
+        self._region = None if target is self.widget() else target
+        pad.setParent(target.viewport(), C.Qt.WindowType.Widget)
+        if not pad.embedded:
             pad.embedded_mode(True)
-            self.scroll.setWidget(pad)
+        target.setWidget(pad)
+        target.verticalScrollBar().setValue(0)
+        target.horizontalScrollBar().setValue(0)
+        C.QTimer.singleShot(0, self, self.fit_panel)
+        self.host.viewport.dirty = True
+
+    def attach_region(self, pad, container):
+        """借用区域的滚动容器。工作区负责区域的显示、隐藏和回收。"""
+        container.setWidgetResizable(True)
+        self._move(pad, container)
+        self.hide()
+        pad.show()
+
+    def attach(self, pad):
+        self._move(pad, self.widget())
         self.show()
         pad.show()
         self.host.resizeDocks([self], [min(360, max(278,self.host.width()//4))], C.Qt.Orientation.Horizontal)
-        self.scroll.verticalScrollBar().setValue(0)
-        self.scroll.horizontalScrollBar().setValue(0)
-        C.QTimer.singleShot(0, self, self.fit_panel)
-        self.host.viewport.dirty = True
         self.host.activateWindow()
         self.raise_()
 
@@ -123,6 +154,7 @@ class GamepadDock(W.QDockWidget):
 
     def take(self):
         pad = self.scroll.takeWidget()
+        self._region = None
         self.hide()
         if pad is not None:
             pad.hide()
@@ -141,7 +173,8 @@ class GamepadDock(W.QDockWidget):
             self.host.viewport.dirty = True
 
     def closeEvent(self, event):
-        pad = self.scroll.widget()
+        # 原生停靠栏的关闭按钮只管理自己，不能关闭正在布局里使用的手柄。
+        pad = self.widget().widget()
         if pad is not None and not pad.close():
             event.ignore()
             return

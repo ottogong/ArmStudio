@@ -11,6 +11,8 @@ PRESETS = {
     "双视图与数据": ["H", .655, "view", ["V", .54, "camera", ["V", .44, "joints", "objects"]]],
     "数据观察": ["H", .66, "view", ["V", .52, "objects", "joints"]],
     "脚本调试": ["H", .2, "tree", ["V", .68, "view", "log"]],
+    "场景与路径试算": ["H", .42, "view", "planning"],
+    "场景与虚拟仪器": ["H", .45, "view", "instruments"],
 }
 DEFAULT = next(iter(PRESETS.values()))
 LIMIT = 16

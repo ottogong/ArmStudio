@@ -3,6 +3,8 @@ from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
 from .region_layout import LayoutStore, LIMIT, PRESETS, DEFAULT, validate
 from .region_panels import registry
+from .tool_areas import TITLES, ToolAreas
+from .tool_drag import ToolDrag
 
 
 def glyph(name):
@@ -13,7 +15,12 @@ def glyph(name):
     p = G.QPainter(pix)
     p.setRenderHint(G.QPainter.RenderHint.Antialiasing)
     p.setPen(G.QPen(G.QColor("#345269"), 1.35))
-    if name == "close":
+    if name == "float":
+        p.drawPolyline([C.QPoint(8,4), C.QPoint(2,4), C.QPoint(2,16), C.QPoint(14,16), C.QPoint(14,10)])
+        p.drawLine(7, 11, 16, 2)
+        p.drawLine(10, 2, 16, 2)
+        p.drawLine(16, 2, 16, 8)
+    elif name == "close":
         p.drawLine(4, 4, 14, 14)
         p.drawLine(14, 4, 4, 14)
     elif name == "restore":
@@ -58,6 +65,7 @@ class Header(W.QFrame):
     def __init__(self, area):
         super().__init__()
         self.area = area
+        self.drag_origin = None
         self.setObjectName("areaHeader")
         row = W.QHBoxLayout(self)
         row.setContentsMargins(3, 2, 3, 2)
@@ -76,10 +84,11 @@ class Header(W.QFrame):
         self.actions = {}
         self.buttons = {}
         for key, text, func in [
+                ("float", "移到独立窗口", self.float_tool),
                 ("H", "左右拆分", lambda: area.board.split(area, "H")),
                 ("V", "上下拆分", lambda: area.board.split(area, "V")),
                 ("maximize", "最大化区域", lambda: area.board.maximize(area)),
-                ("close", "关闭区域，合并到相邻区域", lambda: area.board.merge(area))]:
+                ("close", "关闭区域，合并到相邻区域", self.close_area)]:
             action = G.QAction(glyph(key), text, self)
             action.triggered.connect(area.board.host._guard(func))
             button = W.QToolButton()
@@ -89,7 +98,12 @@ class Header(W.QFrame):
             self.actions[key], self.buttons[key] = action, button
 
     def update_state(self, count, enlarged):
-        self.actions["close"].setEnabled(count > 1 and not enlarged)
+        tool = self.area.kind in TITLES
+        self.actions["float"].setVisible(tool)
+        self.buttons["float"].setVisible(tool)
+        self.setCursor(C.Qt.CursorShape.OpenHandCursor if tool else C.Qt.CursorShape.ArrowCursor)
+        self.actions["close"].setEnabled(tool or (count > 1 and not enlarged))
+        self.actions["close"].setText("关闭工具" if tool else "关闭区域，合并到相邻区域")
         for key in ("H", "V"):
             self.actions[key].setEnabled(not enlarged and count < LIMIT)
         zoom = self.actions["maximize"]
@@ -97,6 +111,33 @@ class Header(W.QFrame):
         zoom.setText("还原区域" if enlarged else "最大化区域")
         zoom.setIcon(glyph("restore" if enlarged else "maximize"))
         self.chooser.setText(self.area.board.panels[self.area.kind].title)
+        self.setToolTip("拖动空白处移出工具 · 双击最大化或还原" if tool else "双击空白处最大化或还原 · 右键管理分区")
+        self.fit_buttons(self.width())
+
+    def close_area(self):
+        if self.area.kind in TITLES:
+            self.area.board.tools.close_area(self.area)
+        else:
+            self.area.board.merge(self.area)
+
+    def float_tool(self, point=None):
+        self.area.board.host.show_tool(self.area.kind, floating=True, drop_point=point)
+
+    def mousePressEvent(self, event):
+        if self.area.kind in TITLES and event.button() == C.Qt.MouseButton.LeftButton:
+            self.drag_origin = event.globalPosition().toPoint()
+            self.setCursor(C.Qt.CursorShape.ClosedHandCursor)
+        else:
+            super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        origin, self.drag_origin = self.drag_origin, None
+        self.unsetCursor()
+        point = event.globalPosition().toPoint()
+        if origin is not None and (point-origin).manhattanLength() > W.QApplication.startDragDistance():
+            self.area.board.host._guard(lambda: self.float_tool(point))()
+        else:
+            super().mouseReleaseEvent(event)
 
     def populate(self):
         self.menu.clear()
@@ -109,6 +150,8 @@ class Header(W.QFrame):
                                      board.host._guard(lambda a=area: board.focus_area(a)))
             self.menu.addSeparator()
         for key, spec in board.panels.items():
+            if key == "editor":
+                self.menu.addSeparator()
             swap = spec.shared and key != self.area.kind and board.find(key)
             action = self.menu.addAction(spec.title + ("   ·   交换位置" if swap else ""))
             action.setData(key)
@@ -126,17 +169,20 @@ class Header(W.QFrame):
             self.actions["maximize"].trigger()
 
     def resizeEvent(self, event):
-        width = event.size().width()
-        for key in ("H", "V"):
-            self.buttons[key].setVisible(width >= 222)
-        self.buttons["close"].setVisible(width >= 158)
+        self.fit_buttons(event.size().width())
         super().resizeEvent(event)
+
+    def fit_buttons(self, width):
+        for key in ("H", "V"):
+            self.buttons[key].setVisible(width >= (285 if self.area.kind in TITLES else 222))
+        self.buttons["close"].setVisible(width >= (215 if self.area.kind in TITLES else 158))
 
 
 class Region(W.QFrame):
     def __init__(self, board, kind):
         super().__init__()
         self.board, self.kind = board, kind
+        self.previous_kind = None
         self.setObjectName("workspaceArea")
         self.setMinimumSize(148, 96)
         self.setSizePolicy(W.QSizePolicy.Policy.Ignored, W.QSizePolicy.Policy.Ignored)
@@ -160,8 +206,12 @@ class Region(W.QFrame):
         self.kind, self.failed = kind, False
         self.body.setWidget(widget)
         widget.show()
+        self.board.tools.ensure(self)
 
     def take(self):
+        current = self.body.widget()
+        if current is not None and current.focusWidget() is not None:
+            self.board.tools.release_focus(current)
         widget = self.body.takeWidget()
         if widget is not None:
             widget.hide()
@@ -187,6 +237,9 @@ class RegionBoard(W.QScrollArea):
         self.setWidgetResizable(True)
         self.parking = W.QWidget(self)
         self.parking.hide()
+        self.drag = ToolDrag(self)
+        self.tools = ToolAreas(self)
+        W.QApplication.instance().focusChanged.connect(self.tools.shortcuts)
         self.canvas = W.QWidget()
         self.row = W.QVBoxLayout(self.canvas)
         self.row.setContentsMargins(0, 0, 0, 0)
@@ -221,8 +274,8 @@ class RegionBoard(W.QScrollArea):
     def enter(self):
         ws = self.workspace
         ws.split.hide()
-        for spec in self.panels.values():
-            if spec.shared:
+        for key, spec in self.panels.items():
+            if spec.shared and key not in TITLES:
                 widget = spec.create(self.host)
                 widget.hide()
                 widget.setParent(self.parking)
@@ -239,14 +292,17 @@ class RegionBoard(W.QScrollArea):
                     area.mount(area.kind, self.panels[area.kind].create(self.host))
         self.show()
         self.adapt(ws.compact)
+        self.tools.shortcuts()
         self.host.viewport.dirty = True
 
     def leave(self):
+        self.drag.cancel()
         self.hide()
         ws = self.workspace
         for area in self.leaves():
             if self.panels[area.kind].shared:
                 area.take()
+        self.tools.leave()
         ws.middle.insertWidget(0, ws.view)
         ws.middle.insertWidget(1, ws.log)
         ws.split.insertWidget(1, ws.tree)
@@ -297,6 +353,7 @@ class RegionBoard(W.QScrollArea):
             area.header.update_state(len(areas), self.enlarged is not None)
         self.host.viewport.dirty = True
         self.canvas.updateGeometry()
+        self.tools.shortcuts()
 
     def _replace(self, old, new):
         parent = old.parentWidget()
@@ -305,23 +362,31 @@ class RegionBoard(W.QScrollArea):
             self.row.addWidget(new)
             self.root = new
         else:
-            parent.replaceWidget(parent.indexOf(old), new)
+            # 保持控件始终归属于同一个窗口，避免 Qt 把被替换的区域短暂升级为顶层窗口。
+            index = parent.indexOf(old)
+            old.setParent(self.parking)
+            parent.insertWidget(index, new)
+            parent.balance()
         new.show()
 
-    def split(self, area, axis):
+    def dock_tool(self, key, area, side):
+        self.host._guard(lambda: self.tools.dock(key, area, side))()
+
+    def split(self, area, axis, *, kind=None, before=False):
         if self.enlarged or len(self.leaves()) >= LIMIT or axis not in ("H", "V"):
             return
-        if area.kind in ("view", "camera"):
-            kind = "camera"
-        else:
-            kind = next((k for k in ("objects", "joints", "log", "tree", "right")
-                         if self.find(k) is None), "camera")
+        if kind is None:
+            if area.kind in ("view", "camera"):
+                kind = "camera"
+            else:
+                kind = next((k for k in ("objects", "joints", "log", "tree", "right")
+                             if self.find(k) is None), "camera")
         new = Region(self, kind)
-        new.mount(kind, self.panels[kind].create(self.host))
         branch = Branch(axis, .5)
         self._replace(area, branch)
-        branch.addWidget(area)
-        branch.addWidget(new)
+        for child in ((new, area) if before else (area, new)):
+            branch.addWidget(child)
+        new.mount(kind, self.panels[kind].create(self.host))
         area.show()
         new.show()
         branch.balance()
@@ -347,9 +412,14 @@ class RegionBoard(W.QScrollArea):
         other = self.find(kind) if spec.shared else None
         if other:
             # 交换而非重新创建，保留当前选择、表单编辑和视角。
+            area.previous_kind, other.previous_kind = other.previous_kind, area.previous_kind
             widget = other.take()
             other.mount(area.kind, area.take())
         else:
+            if kind in TITLES and area.kind not in TITLES:
+                area.previous_kind = area.kind
+            elif kind not in TITLES:
+                area.previous_kind = None
             widget = spec.create(self.host)
             area.release()
         area.mount(kind, widget)
