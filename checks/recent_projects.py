@@ -73,8 +73,12 @@ def child(tmp, case, project):
                     else:
                         next(b for b in box.buttons() if choice in b.text()).click()
                 C.QTimer.singleShot(5, respond)
+            if case in ("first", "moved", "disabled", "corrupt"):
+                assert host.project.root == host.recent.profile/"workplanes/工作平面"
+                assert [o["kind"] for o in host.project.data["scene"]] == ["table"]
+                assert not host.session.joints()
             if case == "first":
-                assert host.project.root == host.recent.profile/"example-projects/bench" and not files() and not info["restore"]
+                assert not files() and not info["restore"]
                 assert host.findChild(G.QAction, "action_examples").isEnabled()
                 with patch.object(W.QFileDialog, "getExistingDirectory", return_value=str(tmp/PERSONAL)):
                     host.findChild(G.QAction, "action_save_as").trigger()
@@ -129,7 +133,7 @@ def child(tmp, case, project):
                 pick(1)
                 assert host.project.root == tmp/PERSONAL
             elif case == "moved":
-                assert host.project.root == host.recent.profile/"example-projects/bench" and "未能恢复" in host.statusBar().currentMessage()
+                assert "未能恢复" in host.statusBar().currentMessage()
                 on_box("无法打开", "重新定位")
                 with patch.object(W.QFileDialog, "getOpenFileName", return_value=(str(tmp/MOVED/"project.json"), "")):
                     pick(1)
@@ -143,9 +147,9 @@ def child(tmp, case, project):
                 QTest.keyClick(menu, K.Key_L)
                 assert not host.recent.data["restore"]
             elif case == "disabled":
-                assert host.project.root == host.recent.profile/"example-projects/bench" and files() == [MOVED]
+                assert files() == [MOVED]
             elif case == "corrupt":
-                assert host.project.root == host.recent.profile/"example-projects/bench" and not files() and not info["restore"]
+                assert not files() and not info["restore"]
                 assert "无法读取" in host.statusBar().currentMessage()
             info["recent_after"] = files()
             assert host.close()

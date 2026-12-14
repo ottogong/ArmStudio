@@ -70,31 +70,34 @@ def main():
         except ExampleSelectionError as exc:
             parser.exit(2,f"未能运行示例 · {exc}\n")
 
-    from studio.project import Project
     from PySide6.QtGui import QIcon
     from PySide6.QtWidgets import QApplication, QMessageBox
     from studio.control import Session
-    from studio.example_workspace import ensure_example_workspace
-    from studio.recent_projects import DEFAULT, RecentProjects, settings_directory
+    from studio.start_plane import desktop_project
+    from studio.recent_projects import RecentProjects, settings_directory
     from studio.ui import MainWindow
     app = QApplication(sys.argv[:1])
     app.setApplicationName("ArmStudio")
     app.setWindowIcon(QIcon(str(ROOT/"assets/armstudio.ico")))
     recent = RecentProjects(settings_directory() / "startup.json")
     restore = recent.resolve(recent.data["last"]) if recent.data["restore"] and not args.project else None
+    # 工具快捷方式与命令行保留原来的示例。仅普通桌面入口以工作平面起步。
+    initial = source if args.project or args.tool else None
     warning = ""
     try:
         try:
-            project = Project.open(ensure_example_workspace(restore or source,recent.profile))
+            project = desktop_project(recent.profile, restore or initial)
             session = Session(project)
         except Exception as exc:
             if restore is None:
                 raise
-            warning = f"未能恢复 {restore.parent.name}，已打开教学工程。{exc}"
-            project = Project.open(ensure_example_workspace(DEFAULT,recent.profile))
+            project = desktop_project(recent.profile, initial)
+            warning = f"未能恢复 {restore.parent.name}，已打开{project.data.get('name', project.root.name)}。{exc}"
             session = Session(project)
         window = MainWindow(project, recent=recent, session=session,
                             remember_start=bool(args.project or restore) and not warning)
+        if not args.tool:
+            window.workspace.select("layout")
         if warning:
             window.log(warning)
             window.statusBar().showMessage(warning, 15000)

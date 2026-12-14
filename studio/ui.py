@@ -127,7 +127,7 @@ class MainWindow(W.QMainWindow):
         self._action(model_menu,"assembly","模型观察…",lambda:self.show_tool("assembly"))
         self._action(model_menu, "transmission", "V2 传动与负载…", self._transmission)
         self._action(model_menu, "v2_layout", "V2 臂长与底座试排…", self._v2_layout)
-        self._action(model_menu, "import_robot", "导入机器人描述（MJCF / URDF）…", self._choose_robot)
+        import_robot = self._action(model_menu, "import_robot", "导入机器人描述（MJCF / URDF）…", self._choose_robot)
         self._action(model_menu, "add_link", "添加连杆…", self._add_link)
         self._action(model_menu, "add_mesh", "添加外观网格（STL / OBJ）…", self._add_mesh)
         from .workbench_colliders import ColliderDialog
@@ -138,7 +138,7 @@ class MainWindow(W.QMainWindow):
         self._action(model_menu, "set_tip", "设置末端参考点…", self._set_tip)
         self._action(model_menu, "xml", "编辑机器人 XML…", self._edit_xml)
         scene_menu = self.menuBar().addMenu("场景(&S)")
-        self._action(scene_menu, "add_object", "添加物体…", self._add_object)
+        add_object = self._action(scene_menu, "add_object", "添加物体…", self._add_object)
         self._action(scene_menu, "remove_object", "移除选中的场景物体", self._remove_object)
         from .workbench_checkpoint import restore_dialog, save_dialog
         scene_menu.addSeparator()
@@ -283,11 +283,22 @@ class MainWindow(W.QMainWindow):
         split.addWidget(middle)
 
         right, box = panel()
-        box.addWidget(heading("关节控制"))
+        self.plane_tools = W.QWidget()
+        actions = W.QVBoxLayout(self.plane_tools)
+        actions.setContentsMargins(0, 0, 0, 0)
+        actions.addWidget(heading("工作平面"))
+        actions.addWidget(self._button("导入机器人…", "planeImport", import_robot))
+        actions.addWidget(self._button("添加场景物体…", "planeAdd", add_object))
+        box.addWidget(self.plane_tools)
+        self.joint_panel = W.QWidget()
+        controls = W.QVBoxLayout(self.joint_panel)
+        controls.setContentsMargins(0, 0, 0, 0)
+        controls.addWidget(heading("关节控制"))
+        box.addWidget(self.joint_panel)
         self.joint_select = W.QComboBox()
         self.joint_select.setObjectName("jointSelect")
         self.joint_select.currentTextChanged.connect(self._joint_selected)
-        box.addWidget(self.joint_select)
+        controls.addWidget(self.joint_select)
         row = W.QHBoxLayout()
         row.addWidget(W.QLabel("设定"))
         self.goal = W.QDoubleSpinBox()
@@ -297,11 +308,11 @@ class MainWindow(W.QMainWindow):
         row.addWidget(self.goal, 1)
         self.send_btn = self._button("发送目标", "sendGoal", send_goal)
         row.addWidget(self.send_btn)
-        box.addLayout(row)
+        controls.addLayout(row)
         self.feedback = W.QLabel()
         self.feedback.setObjectName("jointFeedback")
         self.feedback.setWordWrap(True)
-        box.addWidget(self.feedback)
+        controls.addWidget(self.feedback)
         line = W.QFrame()
         line.setFrameShape(W.QFrame.Shape.HLine)
         box.addWidget(line)
@@ -549,7 +560,7 @@ class MainWindow(W.QMainWindow):
         if self.configuration_dock:
             self.configuration_dock.invalidate()
         self.description = robot.describe(project)
-        self.setWindowTitle(f"{project.data.get('name', project.root.name)}  ·  ArmStudio")
+        self.setWindowTitle(f"{project.data.get('name', project.root.name)}  ·  ArmStudio V3")
         self._rebuild_tree()
         self.joint_select.blockSignals(True)
         self.joint_select.clear()
@@ -923,6 +934,8 @@ class MainWindow(W.QMainWindow):
         self.tip_drag.sync(state, pad)
         if self.configuration_dock:
             self.configuration_dock.sync(state)
+        if self.workspace.mode == "layout":
+            self.workspace.board.refresh(state)
         pad_view = pad.scene_view if pad is not None and not pad.isMinimized() and pad.scene_view.isVisible() else None
         if (self.viewport.isVisible() or pad_view) and not self._render_failed and (self._last_clock != state["time"] or self.viewport.dirty):
             try:
@@ -1034,6 +1047,11 @@ class MainWindow(W.QMainWindow):
         self.tree.blockSignals(True)
         self.tree.clear()
         self.nodes = {}
+        sheet = next((o for o in self.project.data["scene"]
+                      if o["kind"] == "table" and o.get("workplane_grid") is True), None)
+        empty = sheet is not None and not self.description["joints"]
+        self.plane_tools.setVisible(empty)
+        self.joint_panel.setVisible(not empty)
         self._node(self.tree, "机器人底座", "base", "base")
         links = self._node(self.tree, "连杆")
         bodies = {}
@@ -1041,16 +1059,22 @@ class MainWindow(W.QMainWindow):
             name = body["name"]
             bodies[name] = self._node(bodies.get(body["parent"], links), name, "link", name)
         joints = self._node(self.tree, "关节")
+        joints.setHidden(empty)
         for joint in self.description["joints"]:
             self._node(joints, joint["name"], "joint", joint["name"])
         objects = self._node(self.tree, "场景物体")
         for obj in self.project.data["scene"]:
-            self._node(objects, f"{obj['name']} · {KINDS[obj['kind']]}", "scene", obj["name"])
+            label = "工作平面" if obj is sheet else KINDS[obj["kind"]]
+            self._node(objects, f"{obj['name']} · {label}", "scene", obj["name"])
         self.tree.expandAll()
+        if empty:
+            links.setExpanded(False)
         self.tree.blockSignals(False)
         first = self.description["joints"]
         if first:
             self.select_node("joint", first[0]["name"])
+        elif empty:
+            self.select_node("scene", sheet["name"])
         else:
             self.select_node("base", "base")
 

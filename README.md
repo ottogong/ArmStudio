@@ -1,4 +1,4 @@
-# ArmStudio 机械臂仿真工作台
+# ArmStudio V3 机械臂仿真工作台
 
 ArmStudio 是一个在 Windows 上运行的机械臂实验环境。你可以拖动关节、编写 Python 程序、录制手柄动作、查看相机图像，也可以用 MuJoCo 在后台计算关节反馈和末端位置。桌面界面使用 PySide6。
 
@@ -8,7 +8,8 @@ ArmStudio 是一个在 Windows 上运行的机械臂实验环境。你可以拖�
 
 1. 安装 64 位 CPython 3.12，并将仓库下载到本地。
 2. 在仓库根目录运行 `setup.cmd`。首次安装需要联网下载 [锁定版本的依赖](requirements-win.lock)。
-3. 双击 [start.cmd](start.cmd) 打开教学双轴臂，或双击 [打开 V2 双轴机械臂](tools/打开V2双轴机械臂.cmd)。在 V2 工程中，进入 Python 编辑器，打开 `01_two_axes.py` 并按 **F5**，观察肩、肘角度及末端坐标。
+3. 双击 [start.cmd](start.cmd) 从个人工作平面开始。在 **布局方案** 里选择并排视图，或在任意区域右上角拆分。[V3 区域管理](docs/V3区域管理.md)
+4. 用 **新建实验** 体验教学双轴臂，或双击 [打开 V2 双轴机械臂](tools/打开V2双轴机械臂.cmd)。在 V2 工程中，进入 Python 编辑器，打开 `01_two_axes.py` 并按 **F5**，观察肩、肘角度及末端坐标。
 
 在项目目录的 PowerShell 中执行以下命令，可以独立推进 100 个物理步并打印仿真反馈。
 

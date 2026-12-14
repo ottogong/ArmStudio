@@ -1,0 +1,442 @@
+"""主工作台中的自由布局。Qt 分隔条组成二叉树，区域只借用现场。"""
+from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
+
+from .region_layout import LayoutStore, LIMIT, PRESETS, DEFAULT, validate
+from .region_panels import registry
+
+
+def glyph(name):
+    """与系统缩放一起绘制的分区和还原图标。"""
+    pix = G.QPixmap(36, 36)
+    pix.fill(C.Qt.GlobalColor.transparent)
+    pix.setDevicePixelRatio(2.)
+    p = G.QPainter(pix)
+    p.setRenderHint(G.QPainter.RenderHint.Antialiasing)
+    p.setPen(G.QPen(G.QColor("#345269"), 1.35))
+    if name == "close":
+        p.drawLine(4, 4, 14, 14)
+        p.drawLine(14, 4, 4, 14)
+    elif name == "restore":
+        p.drawRect(5, 2, 10, 10)
+        p.setBrush(G.QColor("#f2f6fa"))
+        p.drawRect(2, 5, 10, 10)
+    else:
+        p.drawRoundedRect(2, 3, 14, 12, 1., 1.)
+        if name == "H":
+            p.drawLine(9, 3, 9, 15)
+        elif name == "V":
+            p.drawLine(2, 9, 16, 9)
+        else:
+            p.drawLine(3, 6, 15, 6)
+    p.end()
+    return G.QIcon(pix)
+
+
+class Branch(W.QSplitter):
+    def __init__(self, axis, ratio):
+        super().__init__(C.Qt.Orientation.Horizontal if axis == "H" else C.Qt.Orientation.Vertical)
+        self.axis, self.ratio = axis, ratio
+        self.setObjectName("areaSplitter")
+        self.setHandleWidth(6)
+        self.setChildrenCollapsible(False)
+        self.setOpaqueResize(False)
+        self.splitterMoved.connect(self.remember)
+
+    def remember(self):
+        a, b = self.sizes()
+        if a and b:
+            self.ratio = a / (a + b)
+
+    def balance(self):
+        self.setSizes([round(10000*self.ratio), round(10000*(1-self.ratio))])
+
+    def dump(self):
+        return [self.axis, self.ratio, self.widget(0).dump(), self.widget(1).dump()]
+
+
+class Header(W.QFrame):
+    def __init__(self, area):
+        super().__init__()
+        self.area = area
+        self.setObjectName("areaHeader")
+        row = W.QHBoxLayout(self)
+        row.setContentsMargins(3, 2, 3, 2)
+        row.setSpacing(1)
+        self.chooser = W.QToolButton()
+        self.chooser.setObjectName("areaKind")
+        self.chooser.setPopupMode(W.QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.chooser.setToolTip("切换区域内容 · 已打开的独占面板会交换位置")
+        self.menu = W.QMenu(self.chooser)
+        self.menu.aboutToShow.connect(self.populate)
+        self.chooser.setMenu(self.menu)
+        self.chooser.setSizePolicy(W.QSizePolicy.Policy.Preferred, W.QSizePolicy.Policy.Fixed)
+        row.addWidget(self.chooser)
+        row.addStretch()
+        self.setToolTip("双击空白处最大化或还原 · 右键管理分区")
+        self.actions = {}
+        self.buttons = {}
+        for key, text, func in [
+                ("H", "左右拆分", lambda: area.board.split(area, "H")),
+                ("V", "上下拆分", lambda: area.board.split(area, "V")),
+                ("maximize", "最大化区域", lambda: area.board.maximize(area)),
+                ("close", "关闭区域，合并到相邻区域", lambda: area.board.merge(area))]:
+            action = G.QAction(glyph(key), text, self)
+            action.triggered.connect(area.board.host._guard(func))
+            button = W.QToolButton()
+            button.setObjectName("area_" + key)
+            button.setDefaultAction(action)
+            row.addWidget(button)
+            self.actions[key], self.buttons[key] = action, button
+
+    def update_state(self, count, enlarged):
+        self.actions["close"].setEnabled(count > 1 and not enlarged)
+        for key in ("H", "V"):
+            self.actions[key].setEnabled(not enlarged and count < LIMIT)
+        zoom = self.actions["maximize"]
+        zoom.setEnabled(count > 1)
+        zoom.setText("还原区域" if enlarged else "最大化区域")
+        zoom.setIcon(glyph("restore" if enlarged else "maximize"))
+        self.chooser.setText(self.area.board.panels[self.area.kind].title)
+
+    def populate(self):
+        self.menu.clear()
+        board = self.area.board
+        if board.enlarged:
+            switch = self.menu.addMenu("转到其他区域")
+            for i, area in enumerate(board.leaves(), 1):
+                if area is not self.area:
+                    switch.addAction(f"{i}   {board.panels[area.kind].title}",
+                                     board.host._guard(lambda a=area: board.focus_area(a)))
+            self.menu.addSeparator()
+        for key, spec in board.panels.items():
+            swap = spec.shared and key != self.area.kind and board.find(key)
+            action = self.menu.addAction(spec.title + ("   ·   交换位置" if swap else ""))
+            action.setData(key)
+            action.setCheckable(True)
+            action.setChecked(key == self.area.kind)
+            action.triggered.connect(board.host._guard(lambda k=key: board.change(self.area, k)))
+        self.menu.addSeparator()
+        self.menu.addActions(list(self.actions.values()))
+
+    def contextMenuEvent(self, event):
+        self.menu.popup(event.globalPos())
+
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == C.Qt.MouseButton.LeftButton:
+            self.actions["maximize"].trigger()
+
+    def resizeEvent(self, event):
+        width = event.size().width()
+        for key in ("H", "V"):
+            self.buttons[key].setVisible(width >= 222)
+        self.buttons["close"].setVisible(width >= 158)
+        super().resizeEvent(event)
+
+
+class Region(W.QFrame):
+    def __init__(self, board, kind):
+        super().__init__()
+        self.board, self.kind = board, kind
+        self.setObjectName("workspaceArea")
+        self.setMinimumSize(148, 96)
+        self.setSizePolicy(W.QSizePolicy.Policy.Ignored, W.QSizePolicy.Policy.Ignored)
+        col = W.QVBoxLayout(self)
+        col.setContentsMargins(1, 1, 1, 1)
+        col.setSpacing(0)
+        self.header = Header(self)
+        col.addWidget(self.header)
+        self.body = W.QScrollArea()
+        self.body.setWidgetResizable(True)
+        self.body.setFrameShape(W.QFrame.Shape.NoFrame)
+        self.body.setMinimumSize(0, 0)
+        self.body.setSizePolicy(W.QSizePolicy.Policy.Ignored, W.QSizePolicy.Policy.Ignored)
+        col.addWidget(self.body, 1)
+        self.failed = False
+
+    def dump(self):
+        return self.kind
+
+    def mount(self, kind, widget):
+        self.kind, self.failed = kind, False
+        self.body.setWidget(widget)
+        widget.show()
+
+    def take(self):
+        widget = self.body.takeWidget()
+        if widget is not None:
+            widget.hide()
+            widget.setParent(self.board.parking)
+        return widget
+
+    def release(self):
+        widget = self.take()
+        if widget is not None and not self.board.panels[self.kind].shared:
+            widget.deleteLater()
+
+
+class RegionBoard(W.QScrollArea):
+    def __init__(self, workspace):
+        super().__init__()
+        self.workspace, self.host = workspace, workspace.host
+        self.panels = registry(workspace)
+        self.store = LayoutStore(self.host.recent.profile)
+        self.root = self.enlarged = None
+        self.auto_focus = False
+        self.setObjectName("regionBoard")
+        self.setFrameShape(W.QFrame.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.parking = W.QWidget(self)
+        self.parking.hide()
+        self.canvas = W.QWidget()
+        self.row = W.QVBoxLayout(self.canvas)
+        self.row.setContentsMargins(0, 0, 0, 0)
+        self.row.setSizeConstraint(W.QLayout.SizeConstraint.SetMinimumSize)
+        self.setWidget(self.canvas)
+        self.setStyleSheet("""
+            QFrame#workspaceArea { border: 1px solid #bbc8d4; background: white; }
+            QFrame#areaHeader { background: #eaf0f5; border-bottom: 1px solid #ccd7e0; }
+            QFrame#areaHeader QToolButton { padding: 3px; border-radius: 3px; }
+            QFrame#areaHeader QToolButton:hover { background: #d6e7f6; border-color: #97b7d6; }
+            QFrame#areaHeader QToolButton#areaKind { color: #1b435e; font-weight: 600; padding: 3px 14px 3px 6px; }
+            QFrame#areaHeader QToolButton#area_close:hover { background: #f9d9d9; border-color: #dda5a5; }
+            QSplitter#areaSplitter::handle { background: #d9e1e7; }
+            QSplitter#areaSplitter::handle:hover { background: #3781b0; }
+            QFrame#panel { border: none; }
+            QTableWidget { background: white; alternate-background-color: #f1f6fa; gridline-color: #e5ecf1; }
+        """)
+        self.hide()
+
+    def leaves(self):
+        def walk(node):
+            if isinstance(node, Region):
+                yield node
+            elif isinstance(node, Branch):
+                yield from walk(node.widget(0))
+                yield from walk(node.widget(1))
+        return list(walk(self.root))
+
+    def find(self, kind):
+        return next((a for a in self.leaves() if a.kind == kind), None)
+
+    def enter(self):
+        ws = self.workspace
+        ws.split.hide()
+        for spec in self.panels.values():
+            if spec.shared:
+                widget = spec.create(self.host)
+                widget.hide()
+                widget.setParent(self.parking)
+        ws.live.hide()
+        for widget in (ws.view, ws.tree):
+            widget.findChild(W.QLabel, "heading").hide()
+        if self.root is None:
+            self.load(self.store.initial(self.panels))
+            if self.store.warning:
+                self.host.statusBar().showMessage(self.store.warning, 9000)
+        else:
+            for area in self.leaves():
+                if self.panels[area.kind].shared:
+                    area.mount(area.kind, self.panels[area.kind].create(self.host))
+        self.show()
+        self.adapt(ws.compact)
+        self.host.viewport.dirty = True
+
+    def leave(self):
+        self.hide()
+        ws = self.workspace
+        for area in self.leaves():
+            if self.panels[area.kind].shared:
+                area.take()
+        ws.middle.insertWidget(0, ws.view)
+        ws.middle.insertWidget(1, ws.log)
+        ws.split.insertWidget(1, ws.tree)
+        ws.split.insertWidget(3, ws.right)
+        for widget in (ws.view, ws.tree):
+            widget.findChild(W.QLabel, "heading").show()
+        ws.split.show()
+        self.host.viewport.dirty = True
+
+    def load(self, tree):
+        validate(tree, self.panels)
+
+        def build(node):
+            if isinstance(node, str):
+                leaf = Region(self, node)
+                spec = self.panels[node]
+                if not spec.shared:
+                    leaf.mount(node, spec.create(self.host))
+                return leaf
+            branch = Branch(node[0], node[1])
+            branch.addWidget(build(node[2]))
+            branch.addWidget(build(node[3]))
+            branch.balance()
+            return branch
+
+        replacement = build(tree)
+        self.enlarged = None
+        self.auto_focus = False
+        if self.root is not None:
+            for area in self.leaves():
+                area.release()
+            self.row.removeWidget(self.root)
+            self.root.hide()
+            self.root.deleteLater()
+        self.root = replacement
+        self.row.addWidget(replacement)
+        for area in self.leaves():
+            spec = self.panels[area.kind]
+            if spec.shared:
+                area.mount(area.kind, spec.create(self.host))
+        replacement.show()
+        self.changed()
+        self.adapt(self.workspace.compact)
+
+    def changed(self):
+        areas = self.leaves()
+        for area in areas:
+            area.header.update_state(len(areas), self.enlarged is not None)
+        self.host.viewport.dirty = True
+        self.canvas.updateGeometry()
+
+    def _replace(self, old, new):
+        parent = old.parentWidget()
+        if old is self.root:
+            self.row.removeWidget(old)
+            self.row.addWidget(new)
+            self.root = new
+        else:
+            parent.replaceWidget(parent.indexOf(old), new)
+        new.show()
+
+    def split(self, area, axis):
+        if self.enlarged or len(self.leaves()) >= LIMIT or axis not in ("H", "V"):
+            return
+        if area.kind in ("view", "camera"):
+            kind = "camera"
+        else:
+            kind = next((k for k in ("objects", "joints", "log", "tree", "right")
+                         if self.find(k) is None), "camera")
+        new = Region(self, kind)
+        new.mount(kind, self.panels[kind].create(self.host))
+        branch = Branch(axis, .5)
+        self._replace(area, branch)
+        branch.addWidget(area)
+        branch.addWidget(new)
+        area.show()
+        new.show()
+        branch.balance()
+        self.changed()
+        return new
+
+    def merge(self, area):
+        if self.enlarged or area is self.root:
+            return
+        parent = area.parentWidget()
+        sibling = parent.widget(1 - parent.indexOf(area))
+        area.release()
+        sibling.setParent(self.parking)
+        self._replace(parent, sibling)
+        parent.hide()
+        parent.deleteLater()
+        self.changed()
+
+    def change(self, area, kind):
+        if kind == area.kind:
+            return
+        spec = self.panels[kind]
+        other = self.find(kind) if spec.shared else None
+        if other:
+            # 交换而非重新创建，保留当前选择、表单编辑和视角。
+            widget = other.take()
+            other.mount(area.kind, area.take())
+        else:
+            widget = spec.create(self.host)
+            area.release()
+        area.mount(kind, widget)
+        self.changed()
+
+    def maximize(self, area):
+        if self.root is area:
+            return
+        self.auto_focus = False
+        restore = self.enlarged is not None
+        node = self.enlarged if restore else area
+        self.enlarged = None if restore else node
+        while node is not self.root:
+            branch = node.parentWidget()
+            branch.widget(1 - branch.indexOf(node)).setVisible(restore)
+            if restore:
+                branch.balance()
+            node = branch
+        self.changed()
+
+    def focus_area(self, area):
+        auto = self.auto_focus
+        if self.enlarged:
+            self.maximize(self.enlarged)
+        self.maximize(area)
+        self.auto_focus = auto
+
+    def adapt(self, compact):
+        # 窄屏只临时展开一个区域，用户主动还原或最大化时不再替他切换。
+        if compact and self.enlarged is None and isinstance(self.root, Branch):
+            self.maximize(self.find("view") or self.leaves()[0])
+            self.auto_focus = True
+        elif not compact and self.auto_focus and self.enlarged:
+            self.maximize(self.enlarged)
+
+    def zoom_current(self):
+        hovered = W.QApplication.widgetAt(G.QCursor.pos())
+        areas = self.leaves()
+        focus = W.QApplication.focusWidget()
+        current = self.enlarged or next((a for w in (hovered, focus) if w is not None for a in areas
+                                         if w is a or a.isAncestorOf(w)), None)
+        self.maximize(current or self.find("view") or areas[0])
+
+    def refresh(self, state):
+        if not self.isVisible():
+            return
+        for area in self.leaves():
+            if not area.isVisible() or area.failed:
+                continue
+            callback = getattr(area.body.widget(), "refresh_region", None)
+            if callback:
+                try:
+                    callback(self.host, state)
+                except Exception as exc:
+                    area.failed = True
+                    self.host.log(f"{self.panels[area.kind].title} 暂停刷新 · {exc}")
+
+    def save_as(self):
+        name, ok = W.QInputDialog.getText(self.host, "保存区域布局", "布局名称　·　保存后下次启动时使用",
+                                          text=self.store.active or "我的布局")
+        name = name.strip()
+        if not ok:
+            return
+        if name in self.store.saved:
+            if W.QMessageBox.question(self.host, "保存区域布局", f"覆盖布局「{name}」？") != W.QMessageBox.Yes:
+                return
+        self.store.save(name, self.root.dump(), self.panels)
+        self.host.statusBar().showMessage(f"已保存布局「{name}」 · 下次启动时使用", 6500)
+
+    def remove(self, name):
+        if W.QMessageBox.question(self.host, "移除布局", f"移除保存的布局「{name}」？当前画面保持不变。") == W.QMessageBox.Yes:
+            self.store.remove(name)
+
+    def layouts_menu(self, menu):
+        menu.clear()
+        for name, tree in PRESETS.items():
+            menu.addAction(name, self.host._guard(lambda t=tree: self.load(t)))
+        if self.store.saved:
+            menu.addSeparator()
+            for name, tree in self.store.saved.items():
+                action = menu.addAction(name.replace("&", "&&"), self.host._guard(lambda t=tree: self.load(t)))
+                if name == self.store.active:
+                    action.setText(action.text() + "    ·    启动")
+            menu.addSeparator()
+            remove = menu.addMenu("移除已存布局")
+            for name in self.store.saved:
+                remove.addAction(name.replace("&", "&&"), self.host._guard(lambda n=name: self.remove(n)))
+        menu.addSeparator()
+        menu.addAction("保存当前布局…", self.host._guard(self.save_as))
+        menu.addAction("恢复标准布局", self.host._guard(lambda: self.load(DEFAULT)))

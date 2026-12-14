@@ -217,8 +217,14 @@ def run(root, work):
     expected=(root/"runtime/pythonw.exe").resolve()
     with readonly_install(root,template=root/"examples/bench/project.json"), PrivateDesktop() as desktop:
         desktop.start(exe,[],cwd,env)
-        default=desktop.wait(lambda ws:next((w for w in ws if "台架" in w[1] and "ArmStudio" in w[1]),None))
+        # 兼容用同一验收工具复验存档的旧版便携包。
+        start_plane = (root/"studio/start_plane.py").is_file()
+        title = "工作平面" if start_plane else "台架"
+        default=desktop.wait(lambda ws:next((w for w in ws if title in w[1] and "ArmStudio" in w[1]),None))
         assert exe_of(default[3])==expected
+        if start_plane:
+            doc = json.loads((work/"设置/workplanes/工作平面/project.json").read_bytes())
+            assert [obj["kind"] for obj in doc["scene"]] == ["table"]
         desktop.finish(default[0])
         desktop.start(exe,["中文 工程/project.json","--tool","editor"],cwd,env)
         main=desktop.wait(lambda ws:next((w for w in ws if "显式工程" in w[1] and "ArmStudio" in w[1]),None))

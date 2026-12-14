@@ -5,13 +5,15 @@ from unicodedata import normalize
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
 
-MODES = {"control": "操控", "program": "编程", "observe": "观察"}
+MODES = {"layout": "布局", "control": "操控", "program": "编程", "observe": "观察"}
 PAGES = {
+    "layout": (("view", "自由布局"),),
     "control": (("view", "三维视图"), ("right", "关节与属性"), ("tree", "项目结构"), ("log", "脚本与日志")),
     "program": (("code", "源代码"), ("view", "三维视图")),
     "observe": (("view", "三维视图"),),
 }
 ALIASES = {
+    "workspace_layout": "自由布局 分区 拆分 工作区 workspace layout areas",
     "new_experiment": "新建自己的实验 写自己的 Python 第一次写程序 手柄试车 桌面视觉 starter new experiment create personal project",
     "new": "新工程 project new", "open": "载入 工程 project open", "save": "保存项目 project save",
     "save_as": "复制工程 project copy save as", "examples": "样例 示例库 sample demo example gallery",
@@ -205,6 +207,23 @@ class Workspace(C.QObject):
         self.pages.setAccessibleName("当前工作区面板")
         self.pages.currentIndexChanged.connect(lambda _:self._page_changed())
         row.addWidget(self.pages)
+        from .regions import RegionBoard
+        self.board = RegionBoard(self)
+        outer.addWidget(self.board, 1)
+        self.layouts = W.QToolButton()
+        self.layouts.setText("布局方案")
+        self.layouts.setObjectName("areaLayouts")
+        self.layouts.setPopupMode(W.QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = W.QMenu(self.layouts)
+        menu.aboutToShow.connect(lambda: self.board.layouts_menu(menu))
+        self.layouts.setMenu(menu)
+        row.addWidget(self.layouts)
+        self.save_layout = host._action(modes, "save_layout", "保存当前布局…", self.board.save_as)
+        self.zoom_area = host._action(modes, "zoom_area", "最大化或还原当前区域", self.board.zoom_current, "Ctrl+Space")
+        self.save_button = W.QToolButton()
+        self.save_button.setDefaultAction(self.save_layout)
+        self.save_button.setText("保存布局…")
+        row.addWidget(self.save_button)
         self.pad_action = host._action(modes, "gamepad_dock", "手柄面板", lambda:host.show_tool("gamepad", dock=True))
         self.pad_action.setToolTip("在三维视图或代码旁操作手柄，可调宽度或切回独立窗口")
         self.pad_button = W.QToolButton()
@@ -303,7 +322,11 @@ class Workspace(C.QObject):
                 self.reveal_code()
             return
         self._remember_size()
+        if self.mode == "layout":
+            self.board.leave()
         self.mode = mode
+        if mode == "layout":
+            self.board.enter()
         self.mode_actions[mode].setChecked(True)
         self._set_pages()
         self._arrange()
@@ -337,7 +360,16 @@ class Workspace(C.QObject):
         program = self.mode=="program"
         control = self.mode=="control"
         self.pages.setVisible(single and len(PAGES[self.mode])>1)
+        layout = self.mode == "layout"
+        self.layouts.setVisible(layout)
+        self.save_button.setVisible(layout and not single)
+        self.zoom_area.setEnabled(layout)
+        self.save_layout.setEnabled(layout)
         self.code.setVisible(program and (not single or page=="code"))
+        for act,shortcut in self.project_shortcuts.items():
+            act.setShortcut(G.QKeySequence() if not self.code.isHidden() else shortcut)
+        if layout:
+            return
         self.tree.setVisible(control and (not single or page=="tree"))
         self.right.setVisible(control and (not single or page=="right"))
         view = not single or page=="view"
@@ -350,19 +382,19 @@ class Workspace(C.QObject):
             self.split.setSizes(self.widths[self.mode])
             if control:
                 self.middle.setSizes(self.heights)
-        for act,shortcut in self.project_shortcuts.items():
-            act.setShortcut(G.QKeySequence() if not self.code.isHidden() else shortcut)
 
     def eventFilter(self, obj, event):
         if obj is self.central and event.type()==C.QEvent.Type.Resize:
             compact = event.size().width()<900
-            small = event.size().width()<565
+            small = event.size().width()<680
             self.search.setText("搜索" if small else "搜索命令   Ctrl+K")
             self.pad_button.setVisible(not small)
             if compact != self.compact:
                 self._remember_size()
                 self.compact = compact
                 self._arrange()
+                if self.mode == "layout":
+                    self.board.adapt(compact)
         return super().eventFilter(obj,event)
 
     def find(self):

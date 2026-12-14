@@ -237,6 +237,8 @@ class Engine:
         self._objects = {o["name"]: m.body("__scene_" + o["name"]).id for o in project.data["scene"]}
         kinds = {self._objects[o["name"]]: o["kind"] for o in project.data["scene"]}
         self._scene_geoms = {g: kinds[b] for g, b in enumerate(m.geom_bodyid) if b in kinds}
+        self._workplane = next((m.geom(o["name"]).id for o in project.data["scene"]
+                                if o["kind"] == "table" and o.get("workplane_grid") is True), None)
         self._frame_bindings = frame_bindings(m, self._objects)
         actuators = _position_actuators(m)
         self._joints = {}
@@ -563,7 +565,7 @@ class Engine:
         m, d = self.model, self.data
         skip = {self._objects[o["name"]] for o in self.project.data["scene"]
                 if o["kind"] in ("target", "table")}
-        indices = [i for i in range(m.ngeom) if m.geom_bodyid[i] not in skip]
+        indices = [i for i in range(m.ngeom) if i == self._workplane or m.geom_bodyid[i] not in skip]
         if not indices:
             return list(self.project.data["base"]["pos"]), [.1, .1, .1]
         rot = d.geom_xmat[indices].reshape(-1, 3, 3)
@@ -573,6 +575,23 @@ class Engine:
         lower = (centers - halfsize).min(axis=0)
         upper = (centers + halfsize).max(axis=0)
         return ((lower + upper)*.5).tolist(), (upper - lower).tolist()
+
+    def _draw_workplane(self, line):
+        """绘制随桌面移动的辅助线，不向物理模型、相机或点选结果添加物体。"""
+        idx = self._workplane
+        x, y, z = self.model.geom_size[idx]
+        rotate = self.data.geom_xmat[idx].reshape(3, 3)
+        center = self.data.geom_xpos[idx] + rotate[:, 2] * (z + .0001)
+        # 每小格 50 mm。放大桌面后限制网格密度，以免挤占场景几何配额。
+        spacing = .05 * max(1, np.ceil(max(x, y) / 2.5))
+        for axis, (width, height) in enumerate(((x, y), (y, x))):
+            stride = rotate[:, axis] * spacing
+            span = rotate[:, 1 - axis] * height
+            count = int(width / spacing + 1e-8)
+            for i in range(-count, count + 1):
+                p = center + i * stride
+                shade = (.38, .43, .48, 1.) if i % 2 == 0 else (.48, .53, .57, 1.)
+                line(p - span, p + span, shade, 1.)
 
     def render(self, width, height, azimuth, elevation, distance, lookat,
                collision=False, axes=True, trail=True):
@@ -621,6 +640,8 @@ class Engine:
             mj.mjv_initGeom(geom, typ, np.zeros(3), np.zeros(3), np.eye(3).ravel(), np.array(color, np.float32))
             mj.mjv_connector(geom, typ, radius, np.asarray(start), np.asarray(end))
             scene.ngeom += 1
+        if self._workplane is not None and not collision:
+            self._draw_workplane(line)
         if collision:
             # A target has no contact surface. Only outline its top face in this view.
             for index, kind in self._scene_geoms.items():
