@@ -251,6 +251,8 @@ class Detector:
     def reset_pose(self):
         self.plane = None
         self.reference_tags = {}
+        self.observed_tags = {}
+        self.pose_pixels = None
         self.tag_boxes = []
         self.frames_until_check = 0
         self.pose_status = "等待四张桌码定位"
@@ -262,6 +264,7 @@ class Detector:
         self.frames_until_check = self.pose_interval - 1
         corners, ids, _ = self.markers.detectMarkers(gray)
         tags = {} if ids is None else dict(zip(ids.ravel(), (c[0] for c in corners)))
+        self.observed_tags = {k: tags[k] for k, _ in MARKERS if k in tags}
         missing = [str(k) for k, _ in MARKERS if k not in tags]
         if missing:
             # 与上次四码齐全时的基准比，避免缓慢移动被误当作静止。
@@ -282,6 +285,8 @@ class Detector:
             self.pose_status = "等待有效机位"
             return
         self.plane = plane
+        # 与 solvePnP 共用同一组原图内角。ArUco 的第 0 角不一定是工作区内角。
+        self.pose_pixels = pixels
         self.reference_tags = {k: tags[k] for k, _ in MARKERS}
         self.tag_boxes = [cv.boundingRect(tag) for tag in self.reference_tags.values()]
         self.pose_status = f"基准已定位，每 {self.pose_interval} 个识别帧复核"
@@ -333,6 +338,84 @@ class Detector:
 def align_corners(reference, corners):
     candidates = [np.roll(corners, shift, axis=0) for shift in range(4)]
     return min(candidates, key=lambda c: np.sum((c-reference)**2))
+
+
+def draw_desk(frame, detector, candidates=()):
+    """只写预览图。四角直接取自定位观测，坐标轴投影到桌面 Z=0。"""
+    ink = (46, 38, 23)
+    mint, amber = (178, 255, 42), (52, 196, 255)
+    aa = cv.LINE_AA
+    h, w = frame.shape[:2]
+
+    def pixel(p):
+        return tuple(np.rint(p).astype(np.int32))
+
+    def label(text, center, color, scale=1.):
+        font = cv.FONT_HERSHEY_DUPLEX
+        (tw, th), _ = cv.getTextSize(text, font, scale, 2)
+        x = int(np.clip(center[0] - tw/2, 14, w-tw-14))
+        y = int(np.clip(center[1] + th/2, th+12, h-12))
+        # 深色底衬使浅色尺带、白纸和深色桌垫上的字都能读清。
+        cv.rectangle(frame, (x-10, y-th-8), (x+tw+10, y+8), ink, -1, aa)
+        cv.putText(frame, text, (x, y), font, scale, color, 2, aa)
+
+    points = detector.pose_pixels
+    # 尚未建立基准时，只标出已解码的框，不虚构缺失的工作区。
+    if points is None:
+        for key, tag in detector.observed_tags.items():
+            box = tag * 2 + .5
+            cv.polylines(frame, [np.rint(box).astype(np.int32)], True, (232, 232, 232), 3, aa)
+            label(str(key), box.mean(0), (255, 255, 255))
+        return
+
+    held = len(detector.observed_tags) < len(MARKERS)
+    color = amber if held else mint
+    center = points.mean(0)
+    if held:
+        segments = []
+        for a, b in zip(points, np.roll(points, -1, axis=0)):
+            length = max(1., np.linalg.norm(b-a))
+            start = np.arange(0., length, 32.)
+            ends = np.stack((start, np.minimum(start+19., length)), axis=1)
+            segments.extend(a + ends[:, :, None] * ((b-a)/length))
+        paths = np.rint(segments).astype(np.int32)
+    else:
+        paths = [np.rint(points).astype(np.int32)]
+    cv.polylines(frame, paths, not held, ink, 6, aa)
+    cv.polylines(frame, paths, not held, color, 3, aa)
+
+    # 标签沿工作区外侧排布，尺寸以桌面坐标为准，随视角一起转动。
+    for i, j in ((0, 3), (0, 1)):
+        mid = (points[i]+points[j])/2
+        outward = (mid-center)/max(1., np.linalg.norm(mid-center))
+        span = np.linalg.norm(DESK[i]-DESK[j])
+        label(f"{span:.0f} mm", mid + outward * (40 + 57*abs(outward[0])), color)
+    # 7、8、9、10 号依次位于左上、左下、右下、右上，用相邻两点确定标签方向。
+    for (i, horizontal, vertical), (key, _) in zip(((0,3,1), (1,2,0), (2,1,3), (3,0,2)), MARKERS):
+        p = points[i]
+        across = points[horizontal] - p
+        outward = p - points[vertical]
+        pos = p + 59 * across/max(1., np.linalg.norm(across)) + 39 * outward/max(1., np.linalg.norm(outward))
+        label(str(key), pos, color, 1.12)
+        if held:
+            cv.circle(frame, pixel(p), 13, ink, 8, aa)
+            cv.circle(frame, pixel(p), 13, color, 4, aa)
+        else:
+            cv.circle(frame, pixel(p), 16, ink, -1, aa)
+            cv.circle(frame, pixel(p), 12, color, -1, aa)
+            cv.circle(frame, pixel(p), 5, ink, -1, aa)
+            cv.circle(frame, pixel(p), 2, (255,255,255), -1, aa)
+
+    origin, x, y = detector.plane.pixels([[0, 0], [50, 0], [0, 50]], height_mm=0.)
+    for tip, text, tint in ((x, "+X", (106, 129, 255)), (y, "+Y", (255, 220, 81))):
+        for stroke, thickness in ((ink, 10), (tint, 5)):
+            cv.arrowedLine(frame, pixel(origin), pixel(tip), stroke, thickness, aa, tipLength=.22)
+        label(text, tip + (tip-origin)*.49, tint)
+    cv.circle(frame, pixel(origin), 12, ink, -1, aa)
+    cv.circle(frame, pixel(origin), 8, (255, 255, 255), -1, aa)
+    # 方块经过原点时给方块的坐标让位，白色原点和两条轴始终保留。
+    if not any(abs(c.center[0]) < 52 and abs(c.center[1]+22) < 32 for c in candidates):
+        label("(0, 0)", origin + (origin-y)*.44, (255, 255, 255), .93)
 
 
 def draw_block(frame, plane, xy, top_color, name):
@@ -436,6 +519,7 @@ class Tracker:
 
     def process(self, raw, annotated, detector, tcp, number, stamp, mouse_pixel=None):
         candidates, gray, lab = detector.candidates(raw)
+        draw_desk(annotated, detector, candidates)
         if mouse_pixel is not None and detector.plane is not None:
             # 和顶面粗定位在同一高度取 XY，鼠标移到方块顶面即可指中它。
             tcp = detector.plane.xy([mouse_pixel])[0]

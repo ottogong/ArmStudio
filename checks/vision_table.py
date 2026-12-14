@@ -12,7 +12,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from studio.control import Session
-from studio.pocket_vision import DESK, MARKERS
+from studio.pocket_vision import DESK, MARKERS, draw_desk
 from studio.project import Project
 from studio.vision import save_image
 from studio.vision_source import Processor
@@ -36,6 +36,17 @@ def verify(project, save=False):
         assert sorted(tags["ids"]) == [7,8,9,10], tags
         corners = dict(zip(tags["ids"], tags["corners_px"]))
         selected = np.float64([corners[tag][corner] for tag,corner in MARKERS])
+        # 单独检查 1080p 标注层，与实际求解的四个内角逐像素比对。
+        detector = pocket.detector
+        expected = np.float64([detector.reference_tags[k][j] for k,j in EXPECTED_MARKERS])*2+.5
+        np.testing.assert_array_equal(detector.pose_pixels, expected)
+        layer = np.zeros((1080,1920,3),np.uint8)
+        draw_desk(layer, detector)
+        for x,y in np.rint(expected).astype(int):
+            assert layer[y,x].min() == 255 and layer[y,x+9,1] > 230
+        for key in (8,9):
+            x,y = np.rint(detector.reference_tags[key][0]*2+.5).astype(int)
+            assert not layer[y-4:y+5,x-4:x+5].any()
         K = np.array(visual["K"])
         ok,r,t = cv.solvePnP(DESK, selected, K, None)
         assert ok
