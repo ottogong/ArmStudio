@@ -6,6 +6,8 @@ import sys
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+# 编程工作区会聚焦编辑器。默认隔离桌面输入，原生验证在独立桌面指定 windows。
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6 import QtCore as C, QtWidgets as W
 from PySide6.QtTest import QTest
 
@@ -126,7 +128,8 @@ def exercise(folder, images):
         else:
             raise AssertionError(bad)
     assert (project.root / "project.json").read_bytes() == data
-    w.close()
+    assert not w.workbenches["editor"].code.document().isModified()
+    assert w.close()
     QTest.qWait(70)
     w = window(project, folder)
     board = w.workspace.board
