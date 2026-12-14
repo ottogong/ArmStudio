@@ -246,7 +246,7 @@ class ScriptEditor(W.QMainWindow):
         self._last_pause = None
         self._last_debugging = False
         self._seen_failure = None
-        self.resize(780, 600)
+        self.resize(min(990, self.screen().availableGeometry().width() - 40), 650)
         group = self.addToolBar("脚本")
         group.setMovable(False)
         from .runtime_info import show_dialog
@@ -344,9 +344,44 @@ class ScriptEditor(W.QMainWindow):
         from .editor_drafts import EditorDrafts
         self.drafts=EditorDrafts(self,group)
         self.layout_tools = EditorLayout(self, group, runtime_action, split, bottom)
+        from .editor_tree import SourceTree
+        from .editor_tabs import EditorTabs
+        self.file_tree = SourceTree(self)
+        self.tabs = EditorTabs(self)
+        self.tree_toggle = W.QToolButton()
+        self.tree_toggle.setObjectName("toggleSourceTree")
+        self.tree_toggle.setText("文件树")
+        self.tree_toggle.setToolTip("显示或隐藏工程文件树（Ctrl+B）")
+        self.tree_toggle.setCheckable(True)
+        self.tree_toggle.setChecked(True)
+        self.tree_toggle.setShortcut("Ctrl+B")
+        self.tree_toggle.toggled.connect(self.file_tree.setVisible)
+        self.tree_toggle.clicked.connect(self._tree_chosen)
+        self._auto_tree = True
+        self.layout_tools.layout().insertWidget(0, self.tree_toggle)
+        save_all = G.QAction("全部保存", self)
+        save_all.setObjectName("editor_save_all")
+        save_all.setShortcut("Ctrl+Alt+S")
+        save_all.setShortcutContext(C.Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        save_all.triggered.connect(host._guard(self.tabs.save_all))
+        self.actions["save_all"] = save_all
+        self.addAction(save_all)
+        self.layout_tools.menu.insertAction(self.actions["reference"], save_all)
         layout.addWidget(self.layout_tools)
-        layout.addWidget(self.search)
-        layout.addWidget(split,1)
+        workspace = W.QSplitter(C.Qt.Orientation.Horizontal)
+        workspace.setChildrenCollapsible(False)
+        workspace.addWidget(self.file_tree)
+        documents = W.QWidget()
+        column = W.QVBoxLayout(documents)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        column.addWidget(self.tabs)
+        column.addWidget(self.search)
+        column.addWidget(split, 1)
+        workspace.addWidget(documents)
+        workspace.setStretchFactor(1, 1)
+        workspace.setSizes([200, 770])
+        layout.addWidget(workspace, 1)
         self.setCentralWidget(body)
         self.location = W.QLabel()
         self.statusBar().addPermanentWidget(self.location)
@@ -393,6 +428,9 @@ class ScriptEditor(W.QMainWindow):
         root=self.host.project.root
         marks={path:list(lines) for path,lines in self._saved_marks.items()
                if lines and path.is_relative_to(root) and path.is_file()}
+        for page in self.tabs.pages():
+            if page.path and page.document.isModified():
+                marks[page.path] = list(page.marks)
         if self.path:
             marks[self.path]=self.breakpoints()
         return {path:lines for path,lines in marks.items() if lines}
@@ -442,9 +480,11 @@ class ScriptEditor(W.QMainWindow):
             return
         self._last_debugging, self._last_pause = debugging,pause
         self.code.setReadOnly(debugging)
+        self.tabs.setEnabled(not debugging)
+        self.file_tree.setEnabled(not debugging)
         self.project_sources.setEnabled(not debugging)
         self.actions["project_sources"].setEnabled(not debugging)
-        for key in ("new","open","save"):
+        for key in ("new","open","save","save_all"):
             self.actions[key].setEnabled(not debugging)
         self.actions["run"].setText("继续" if pause is not None else "保存并运行")
         self.actions["run"].setEnabled(not debugging or pause is not None)
@@ -467,6 +507,9 @@ class ScriptEditor(W.QMainWindow):
             ref=self.sources.helper_path.relative_to(self.host.project.root).as_posix()
             title=f"{ref}（只读） · {title}"
         self.setWindowTitle(title)
+        if hasattr(self,"tabs"):
+            self.tabs.refresh()
+            self.file_tree.sync()
         if hasattr(self,"project_sources"):
             self.project_sources.refresh()
 
@@ -476,25 +519,32 @@ class ScriptEditor(W.QMainWindow):
         label="只读  " if view.isReadOnly() else ""
         self.location.setText(f"{label}第 {cursor.blockNumber()+1} 行，第 {cursor.positionInBlock()+1} 列    ")
 
-    def may_leave(self):
-        if not self.code.document().isModified():
+    def has_changes(self):
+        return any(p.document.isModified() for p in self.tabs.pages())
+
+    def may_leave(self, *, all_files=False):
+        dirty = [p for p in self.tabs.pages() if p.document.isModified()] if all_files else (
+            [self.tabs.active] if self.code.document().isModified() else [])
+        if not dirty:
             return True
         buttons = W.QMessageBox.StandardButton
-        choice = W.QMessageBox.question(self, "未保存的脚本", "保存当前脚本的更改？",
+        names = [self.tabs.tabToolTip(self.tabs.pages().index(p)) for p in dirty]
+        choice = W.QMessageBox.question(self, "未保存的脚本", "保存以下脚本的更改？\n" + "\n".join(names),
                                         buttons.Save | buttons.Discard | buttons.Cancel, buttons.Save)
         if W.QApplication.activeModalWidget() is None:
             self.window().activateWindow()
         if choice == buttons.Save:
-            return bool(self.host._guard(self.save)())
+            return bool(self.host._guard(self.tabs.save_all if all_files else self.save)())
         if choice == buttons.Discard:
-            self.drafts.clear()
+            if not all_files:
+                self.drafts.clear()
             return True
         return False
 
     def new(self):
-        if self._debugging() or not self.may_leave():
+        if self._debugging():
             return
-        self._remember_marks()
+        self.tabs.blank()
         self.errors.dismiss()
         self.path = self.on_disk = None
         self.register_on_save=True
@@ -520,23 +570,34 @@ class ScriptEditor(W.QMainWindow):
         source = Path(path).resolve(strict=True)
         if source.suffix.lower()!=".py":
             raise ValueError("请选择 .py 源文件。")
-        if self.path == source and self.code.document().isModified():
-            return
+        index = self.tabs.find(source)
+        if index >= 0:
+            self.tabs.setCurrentIndex(index)
+            self.errors.clear_mark()
+            self.errors.located = False
+            self.sources.stack.setCurrentWidget(self.code)
+            self.code.setFocus()
+            if self.code.document().isModified():
+                return
         raw = source.read_bytes()
-        content = decode(raw)
-        if not self.may_leave():
+        if index >= 0 and raw == self.on_disk:
             return
-        self.load_source(source,raw,content,module=module)
+        self.load_source(source,raw,decode(raw),module=module)
 
     def load_source(self, source, raw, content, *, module=False):
-        self._remember_marks()
         root=self.host.project.root
-        self.register_on_save=False
-        self.register_on_run=False
         if not source.is_relative_to(root) or source.relative_to(root).as_posix() in self.host.project.data["scripts"]:
             source=self.host.add_script(source)
-        elif not module:
-            self.register_on_run=True
+        index = self.tabs.find(source)
+        if index < 0:
+            self.tabs.blank()
+        else:
+            self.tabs.setCurrentIndex(index)
+            if self.code.document().isModified():
+                return
+            self._remember_marks()
+        self.register_on_save=False
+        self.register_on_run=not module and source.relative_to(root).as_posix() not in self.host.project.data["scripts"]
         self.path=source
         self.errors.clear_mark()
         self.errors.located=False
@@ -564,6 +625,8 @@ class ScriptEditor(W.QMainWindow):
                 path = path.with_suffix(".py")
         if not path.is_relative_to(root) or path.suffix.lower() != ".py":
             raise ValueError("脚本须保存到当前项目目录，扩展名为 .py")
+        if self.path is None and self.tabs.find(path) >= 0:
+            raise ValueError("同名文件已在另一个标签中打开，请选择其他文件名。")
         disk=read_optional(path)
         text=self.code.toPlainText()
         prior=decode(self.on_disk) if self.on_disk is not None else None
@@ -592,6 +655,7 @@ class ScriptEditor(W.QMainWindow):
             write_source(path,disk,raw)
             from .editor_project_sources import invalidate_timestamp_cache
             invalidate_timestamp_cache(path,root)
+        created = self.path is None or disk is None
         self.path = self.host.add_script(path) if self.register_on_save else path
         self.register_on_save=False
         self.on_disk = raw
@@ -599,6 +663,8 @@ class ScriptEditor(W.QMainWindow):
         self.drafts.clear()
         self._remember_marks()
         self._title()
+        if created:
+            self.file_tree.refresh()
         self.statusBar().showMessage(f"已保存 {self.path.relative_to(root).as_posix()}", 3000)
         return True
 
@@ -609,7 +675,7 @@ class ScriptEditor(W.QMainWindow):
         if self.host.runner.active:
             raise RuntimeError("请先中止或等待当前脚本完成")
         target=entry if entry is not None else self.project_sources.target()
-        if not self.save():
+        if not self.tabs.save_all(current=target is None or self.path is not None):
             return
         if target is None and self.register_on_run:
             self.host.add_script(self.path)
@@ -634,10 +700,17 @@ class ScriptEditor(W.QMainWindow):
         elif self.errors.failure and failure is None:
             self.errors.dismiss()
 
+    def _tree_chosen(self):
+        self._auto_tree = False
+
     def resizeEvent(self,event):
         super().resizeEvent(event)
         if hasattr(self, "layout_tools"):
             self.layout_tools.update_layout()
+        if getattr(self, "_auto_tree", False):
+            self.tree_toggle.setChecked(self.width() >= 600)
+        if hasattr(self, "tabs"):
+            self.tabs.setAutoHide(self.height() < 430)
 
     def showEvent(self,event):
         super().showEvent(event)
@@ -657,9 +730,12 @@ class ScriptEditor(W.QMainWindow):
                 return
             self.host._transport("stop")
             self.sync_debug()
-        if self.may_leave():
-            self.drafts.clear()
+        if self.may_leave(all_files=True):
+            self.tabs.clear_recovery()
             self._remember_marks()
+            # 独立窗口关闭后立即解绑，避免主窗口运行或打包时重新保存已经丢弃的内容。
+            if self.isWindow():
+                self.host.workspace.board.tools.discard("editor", self)
             event.accept()
         else:
             event.ignore()

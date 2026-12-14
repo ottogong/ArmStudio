@@ -215,7 +215,8 @@ def example(name,session):
                 '    if config["payload_kg"] != 0:\n'
                 '        raise ValueError("此限速示例用于 0 g 裸臂，已保留当前传动设置。")\n'
                 '    arm.transmission({"enabled": True, "J1": {"speed_rad_s": radians(18)}})\n'
-                '    # 在这里加入试车动作。完成后用 arm.transmission(config) 恢复参数并复位。')
+                '    # 在这里加入试车动作。\n'
+                '# 试车结束后可用 arm.transmission(config) 恢复参数并复位。')
     if name=="measure":
         return 'arm.measure("末端高度", arm.pose()["pos"][2], "m")'
     if name=="mark":

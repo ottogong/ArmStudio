@@ -808,9 +808,9 @@ class MainWindow(W.QMainWindow):
         if rel:
             path = self.project.root / rel
             editor = self.workbenches.get("editor")
-            if (editor is not None and (editor.isVisible() or self.workspace.embedded(editor))
-                    and (editor.path == path or editor.project_sources.fixed == rel)
-                    and (editor.code.document().isModified() or editor.project_breakpoints())):
+            if (editor is not None and (editor.isVisible() or self.workspace.embedded(editor)) and
+                    (editor.has_changes() or ((editor.tabs.find(path) >= 0 or editor.project_sources.fixed == rel)
+                                              and editor.project_breakpoints()))):
                 editor.run(entry=path)
             else:
                 self.run_script(path)

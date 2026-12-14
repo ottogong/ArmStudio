@@ -89,8 +89,8 @@ def _dirty(host):
     result = []
     controls = host.workbenches
     editor = controls.get("editor")
-    if editor and editor.code.document().isModified():
-        result.append(("Python 脚本",editor.save))
+    if editor and editor.has_changes():
+        result.append(("Python 脚本",editor.tabs.save_all))
     firmware = controls.get("arduino")
     if firmware and firmware.editor.document().isModified():
         result.append(("Arduino 草图",firmware.save))

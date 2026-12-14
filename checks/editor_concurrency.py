@@ -84,6 +84,9 @@ def worker(root, label):
             if op=="open":
                 editor.open_path(project.root/task["rel"])
             if op=="new":
+                # 多标签下新建会保留旧稿。这里需要明确丢弃上一轮冲突留下的草稿。
+                if task.get("answer")=="Discard" and hasattr(editor,"tabs") and editor.code.document().isModified():
+                    editor.tabs.close_page(editor.tabs.currentIndex())
                 editor.new()
             if "text" in task:
                 editor.code.selectAll()
@@ -142,9 +145,15 @@ def scenario(folder, baseline):
     src.write_text(program("original"),encoding="utf8")
     project.data["scripts"].append("scripts/并行.py")
     project.save()
+    # 公开模板不附带开发机的仿真快照，在临时工程内生成同类测试文件。
+    if not any(project.root.rglob("*.armstate")):
+        from studio import checkpoint
+        from studio.control import Session
+        with Session(project, render=False) as session:
+            checkpoint.save(session, project.root/"checkpoints"/"保存前.armstate")
     protected={p:sha256(p.read_bytes()).hexdigest() for p in project.root.rglob("*")
                if p.suffix==".armstate" or p.name.endswith(".waypoints.json")}
-    assert len(protected)>=2
+    assert any(p.suffix==".armstate" for p in protected) and any(p.name.endswith(".waypoints.json") for p in protected)
     refs=list(project.data["scripts"])
     processes=[]
     with PrivateDesktop() as desk:

@@ -142,15 +142,11 @@ def check(tmp):
     assert readonly.toPlainText() == entry_src and editor.sources.stack.currentWidget() is readonly
     assert "# 手写草稿" not in readonly.toPlainText() and editor.code.toPlainText().endswith("# 手写草稿")
     key(readonly, K.Key_F4)
-    # Edit disk source explicitly. A cancelled unsaved prompt must keep both the snapshot and unsaved entry.
-    def cancel():
-        box = W.QApplication.activeModalWidget()
-        if not isinstance(box, W.QMessageBox):
-            C.QTimer.singleShot(10, cancel)
-            return
-        key(box, K.Key_Escape)
-    C.QTimer.singleShot(10, cancel)
+    # Open the disk version in a separate tab. The entry's unsaved edit and undo history survive.
+    original = editor.tabs.currentIndex()
     key(editor.errors.edit_btn, K.Key_Space)
+    assert editor.path == helper and editor.code.toPlainText() == helper.read_text("utf8")
+    editor.tabs.setCurrentIndex(original)
     assert editor.path == entry and editor.code.document().isModified() and readonly.toPlainText() == helper_src
     editor.errors.dismiss()
     key(editor.code, K.Key_Z, M.ControlModifier)

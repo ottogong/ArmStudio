@@ -143,16 +143,20 @@ class EditorDrafts:
             raise ValueError("该草稿正在另一个窗口使用")
         try:
             data=self.store.read(file)
-            if not e.may_leave():
-                return False
-            e._remember_marks()
             e.errors.dismiss()
             rel=data["path"]
             original=(self.store.project/rel).resolve() if rel else None
-            e.register_on_save=not rel or rel in e.host.project.data["scripts"]
-            e.register_on_run=False
             disk=original.read_bytes() if original and original.is_file() else None
             same=disk is not None and sha256(disk).hexdigest()==data.get("original_sha256")
+            index=e.tabs.find(original) if same else -1
+            if index >= 0 and not e.tabs.tabData(index).document.isModified():
+                e.tabs.setCurrentIndex(index)
+            else:
+                if index >= 0:
+                    same=False  # 已打开的修改与恢复稿分开保存。
+                e.tabs.blank()
+            e.register_on_save=not rel or rel in e.host.project.data["scripts"]
+            e.register_on_run=False
             if same:
                 e.path=original
                 e.on_disk=disk

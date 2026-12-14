@@ -140,11 +140,10 @@ class SourcePicker(W.QDialog):
                 raise ValueError("请选择工程内的新 .py 文件。")
             if path.exists():
                 raise ValueError("这个文件已存在，可在源码列表中打开。")
-            if not self.controls.editor.may_leave():
-                return
             with path.open("xb"):
                 pass
             self.controls.editor.load_source(path,b"","",module=True)
+            self.controls.editor.file_tree.refresh()
             self.accept()
         except (ValueError,OSError) as exc:
             W.QMessageBox.warning(self,"无法新建辅助模块",str(exc))
@@ -241,6 +240,7 @@ class EditorProjectSources(W.QWidget):
             atomic_write(self.preference,json.dumps(ref,ensure_ascii=False).encode("utf8"))
         self.fixed=ref
         self.refresh()
+        self.editor.file_tree.sync()
         self.editor.code.setFocus()
 
     def pin_current(self):
@@ -264,7 +264,7 @@ class EditorProjectSources(W.QWidget):
         self.entry.setText(self.entry.fontMetrics().elidedText(label,C.Qt.TextElideMode.ElideMiddle,
                            max(100,self.entry.width()-30)))
         self.entry.setToolTip(label)
-        self.editor.actions["run"].setToolTip("保存当前修改并运行 "+title+"（F5）")
+        self.editor.actions["run"].setToolTip("保存所有已修改的标签并运行 "+title+"（F5）")
 
     def resizeEvent(self,event):
         super().resizeEvent(event)
