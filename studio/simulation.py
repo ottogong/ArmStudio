@@ -235,6 +235,8 @@ class Engine:
         self._renderer = None
         self._size = None
         self._trail = deque(maxlen=160)
+        self.viewport_rects = {}
+        self.rect_revision = 0
         self._tip = m.site(project.data["tip"]).id
         self._objects = {o["name"]: m.body("__scene_" + o["name"]).id for o in project.data["scene"]}
         kinds = {self._objects[o["name"]]: o["kind"] for o in project.data["scene"]}
@@ -307,6 +309,7 @@ class Engine:
             for name,meter in self._drive_meters.items():
                 other._drive_meters[name].restore(meter)
             other._trail=deepcopy(self._trail)
+            other.viewport_rects = self.viewport_rects.copy()
             other._sample_time=self._sample_time
             other._error=self._error
             if self._motion_archive is not None:
@@ -699,6 +702,8 @@ class Engine:
             points = list(self._trail)
             for start, end in zip(points, points[1:]):
                 line(start, end, (.14,.91,1,1), 2)
+        for rect in self.viewport_rects.values():
+            rect.draw(scene)
         viewport_overlay = getattr(self, 'viewport_overlay', None)
         if viewport_overlay is not None:
             viewport_overlay(scene, opt)

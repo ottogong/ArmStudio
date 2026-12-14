@@ -121,6 +121,7 @@ class Session:
                 candidate.close()
                 raise ValueError("磁盘机器人资源已变更，请先重开工程")
             old = self.engine
+            candidate.viewport_rects = old.viewport_rects.copy()
             self.engine = candidate
             old.close()
         self.reset()
@@ -164,6 +165,29 @@ class Session:
     def frames(self, names=None):
         """取同一仿真步的具名坐标系快照，点和方向可在快照上双向变换。"""
         return self.engine.frames(names)
+
+    def draw_rect(self, name, center, size, color="white", *, angle=0, z=0, fill=0.0, width=2.0):
+        """按世界 XY 中心和全尺寸（毫米）画框。正角度为俯视逆时针，单位为度。"""
+        from .viewport_rects import Rect, rect_name
+        name = rect_name(name)
+        rect = Rect.make(center, size, color, angle, z, fill, width)
+        engine = self.engine
+        if engine.viewport_rects.get(name) != rect:
+            engine.viewport_rects[name] = rect
+            engine.rect_revision += 1
+
+    def clear_rects(self, name=None):
+        """移除一个具名矩形，无参数时清空本次会话的所有矩形。"""
+        from .viewport_rects import rect_name
+        engine = self.engine
+        rects = engine.viewport_rects
+        if name is None:
+            if not rects:
+                return
+            rects.clear()
+        elif rects.pop(rect_name(name), None) is None:
+            return
+        engine.rect_revision += 1
 
     def contacts(self):
         return self.state()["contacts"]

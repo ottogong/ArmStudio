@@ -26,6 +26,8 @@ HELP = {
     "frames": "取同一步的坐标系快照。用 .names 枚举、.pose() 读取相对位姿、.transform_point() 和 .transform_direction() 换算点和方向。相机采用 OpenCV 轴。",
     "measure": "在当前仿真时刻记录自定义数值。给出名称、数值、单位，缺测用 None；运行分析可看原始测量与导出 CSV。",
     "mark": "在当前仿真时刻留下具名事件，可在运行分析的脚本测量中定位。",
+    "draw_rect": "在三维视图的世界 XY 平面画矩形，同名更新。中心 (x, y)、尺寸 (全宽, 全长)、高度 z 和线宽 width 用 mm，angle 用度，俯视逆时针为正。color 用颜色名或 0 到 1 的 RGB 三元组。fill 为填充不透明度，0 只画边框。",
+    "clear_rects": "按名称清除一个矩形，省略名称可清除全部矩形。重置仿真和同步方块会保留标注，也可用「场景 → 清除脚本画框」清空。",
     "contacts": "读取当前接触对及几何距离（m），负值代表穿入。",
     "set_target": "发送一个主动关节的位置目标。转动轴用 rad，滑动轴用 m；wait 或 step 后读取实际反馈。",
     "trajectory": "路点为（相对秒数，关节目标字典）。可选 limits 按主动轴指定 speed 和 acceleration，单位为 rad/s、rad/s² 或 m/s、m/s²。会按实际驱动起点延长必要的段。",
@@ -218,6 +220,11 @@ def example(name,session):
         return 'arm.measure("末端高度", arm.pose()["pos"][2], "m")'
     if name=="mark":
         return 'arm.mark("开始观察")'
+    if name=="draw_rect":
+        return ('arm.draw_rect("目标区", center=(0, 150), size=(120, 70),\n'
+                '              color="cyan", angle=15, fill=0.2)')
+    if name=="clear_rects":
+        return 'arm.clear_rects("目标区")\n# arm.clear_rects()  # 清除全部矩形'
     if name=="read_input":
         return ('from pathlib import Path\nrelative = "data/肩轴试验.csv"\n'
                 'if (Path(arm.project_dir()) / relative).is_file():\n'

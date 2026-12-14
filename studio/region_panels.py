@@ -40,7 +40,7 @@ class CameraView(Viewport):
             self._engine = ref(engine)
             self.dirty = True
         flags = tuple(c.isChecked() for c in host.overlays)
-        key = state["time"], flags
+        key = state["time"], flags, host.session.reset_generation, engine.rect_revision
         now = monotonic()
         if self.dirty or (self._last != key and now >= self._next):
             self.draw_scene(engine, *flags)

@@ -145,13 +145,19 @@ def legacy(folder):
 def v2(folder):
     p = Project.open(ROOT / "examples/V2_J1_J2").save_as(folder / "v2")
     with desk(p, folder) as w:
+        w.session.draw_rect("绿区", (0, 240), (100, 80), "green", fill=.2)
+        overlays = w.session.engine.viewport_rects.copy()
         w.session.set_target("J1", .12)
         for _ in range(20):
             w.session.step()
         before = w.session.joints()
         assert apply_blocks(w, [GREEN]) == 1 and w.session.joints() == before
+        assert w.session.engine.viewport_rects == overlays
         undo_blocks(w)
         assert w.session.joints() == before
+        assert w.session.engine.viewport_rects == overlays
+        w.findChild(G.QAction, "action_clear_rects").trigger()
+        assert not w.session.engine.viewport_rects
         w.session.step()
 
 

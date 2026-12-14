@@ -90,6 +90,9 @@ class _RemoteArm:
     def show_image(self, title, bgr): return self._call("show_image", title, bgr)
     def pose(self): return self._call("pose")
     def frames(self, names=None): return self._call("frames", names)
+    def draw_rect(self, name, center, size, color="white", *, angle=0, z=0, fill=0.0, width=2.0):
+        return self._call("draw_rect", name, center, size, color, angle, z, fill, width)
+    def clear_rects(self, name=None): return self._call("clear_rects", name)
     def set_target(self, name, value): return self._call("set_target", name, value)
     def begin_live_jog(self, path, rates, model, lead):
         self._call("begin_live_jog", path, rates, model, lead)
@@ -465,6 +468,11 @@ class ScriptRunner:
                 self._last_board_observation = mark
             self.pipe.send((True,result))
             return
+        if name == "draw_rect":
+            key, center, size, color, angle, z, fill, width = args
+            self.session.draw_rect(key, center, size, color, angle=angle, z=z, fill=fill, width=width)
+            self.pipe.send((True, None))
+            return
         change_profile = name == "transmission" and args[0] is not None
         reset=name in {"reset","teach_reset"} or change_profile
         pending_measurement=(self._last_measurement_time is not None and
@@ -515,7 +523,7 @@ class ScriptRunner:
             self.until = self._wait_start + seconds
             self.session.start()
         elif name in {"state","robot","waypoint_model","plan_position","plan_pose","joints","contacts","pose","frames","set_target","begin_live_jog","update_live_jog","end_live_jog","reset","pause","stop","start","step",
-                      "capture","capture_set","cameras","sensors","show_image","project_dir","start_recording","stop_recording"}:
+                      "capture","capture_set","cameras","sensors","show_image","project_dir","start_recording","stop_recording","clear_rects"}:
             result = getattr(self.session, name)(*args)
             if name == "start_recording":
                 self._sample()

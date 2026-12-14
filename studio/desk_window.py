@@ -10,6 +10,7 @@ import time
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 from PySide6.QtNetwork import QNetworkInterface as Net
 
+from . import __version__
 from .block_sync import apply_blocks
 from .desk_calibration import CalibrationMixin
 from .desk_cv.tcp_input import encode_tcp
@@ -36,7 +37,7 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
     def __init__(self, host):
         super().__init__(host, C.Qt.Window)
         self.host = host
-        self.setWindowTitle("计算机视觉数据清洗 · ArmStudio V3.1")
+        self.setWindowTitle(f"计算机视觉数据清洗 · ArmStudio V{__version__}")
         bounds = self.screen().availableGeometry()
         self.resize(min(1160, bounds.width()-48), min(790, bounds.height()-70))
         self.setObjectName("deskCV")

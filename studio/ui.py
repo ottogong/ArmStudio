@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
-from . import robot, scene
+from . import __version__, robot, scene
 from .control import Session
 from .project import Project
 from .recent_projects import RecentMenu, RecentProjects
@@ -51,6 +51,7 @@ class MainWindow(W.QMainWindow):
         self.selected = None
         self._field_initial = {}
         self._last_clock = None
+        self._last_view_revision = None
         self._render_failed = False
         self._acc = 0.
         self.live_speed = 1.
@@ -140,6 +141,7 @@ class MainWindow(W.QMainWindow):
         scene_menu = self.menuBar().addMenu("场景(&S)")
         add_object = self._action(scene_menu, "add_object", "添加物体…", self._add_object)
         self._action(scene_menu, "remove_object", "移除选中的场景物体", self._remove_object)
+        self._action(scene_menu, "clear_rects", "清除脚本画框", lambda: self.session.clear_rects())
         from .workbench_checkpoint import restore_dialog, save_dialog
         scene_menu.addSeparator()
         self._action(scene_menu,"save_checkpoint","保存动力学现场…",lambda:save_dialog(self))
@@ -576,6 +578,9 @@ class MainWindow(W.QMainWindow):
         if self.runner is not None:
             self.runner.stop()
         if self.session is not None:
+            if placement and previous == project.root:
+                # 同步实拍方块、撤销同步或移动物体会在当前桌面重建模型。
+                session.engine.viewport_rects = self.session.engine.viewport_rects.copy()
             self.session.close()
         self.session, self.project = session, project
         self._saved_project_data = deepcopy(project.data)
@@ -588,7 +593,7 @@ class MainWindow(W.QMainWindow):
         if self.configuration_dock:
             self.configuration_dock.invalidate()
         self.description = robot.describe(project)
-        self.setWindowTitle(f"{project.data.get('name', project.root.name)}  ·  ArmStudio V3.1")
+        self.setWindowTitle(f"{project.data.get('name', project.root.name)}  ·  ArmStudio V{__version__}")
         self._rebuild_tree()
         self.joint_select.blockSignals(True)
         self.joint_select.clear()
@@ -966,7 +971,9 @@ class MainWindow(W.QMainWindow):
         if self.workspace.mode == "layout":
             self.workspace.board.refresh(state)
         pad_view = pad.scene_view if pad is not None and not pad.isMinimized() and pad.scene_view.isVisible() else None
-        if (self.viewport.isVisible() or pad_view) and not self._render_failed and (self._last_clock != state["time"] or self.viewport.dirty):
+        revision = self.session.reset_generation, self.session.engine.rect_revision
+        needs_frame = self._last_clock != state["time"] or self.viewport.dirty or revision != self._last_view_revision
+        if (self.viewport.isVisible() or pad_view) and not self._render_failed and needs_frame:
             try:
                 if pad_view is not None:
                     pad_view.aim(state)
@@ -976,6 +983,7 @@ class MainWindow(W.QMainWindow):
                 if self.placement.active:
                     self.placement.outline.update()
                 self._last_clock = state["time"]
+                self._last_view_revision = revision
             except Exception as exc:
                 self._render_failed = True
                 if pad_view is not None:
