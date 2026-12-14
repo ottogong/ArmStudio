@@ -29,6 +29,7 @@ def load_calibration(path):
     matrix[:2,2] += (scale-1)/2
     return matrix, distortion
 TOP_HEIGHT_MM = 50.0
+DEFAULT_HUES = {"R": ((0, 9), (158, 179)), "G": ((51, 98),), "B": ((99, 137),)}
 DEFAULT_POSE_INTERVAL = 5  # 按处理过的识别帧计数，1 表示逐帧复核桌码。
 TAG_MOTION_THRESHOLD_PX = 3.0  # 半分辨率画面中，桌码角点相对上次有效定位的位移。
 MARKERS = ((7, 0), (8, 3), (9, 1), (10, 0))
@@ -236,11 +237,28 @@ class Detector:
         cv.ocl.setUseOpenCL(True)
         self.gpu = cv.ocl.useOpenCL() and bool(cv.ocl.Device_getDefault().type() & cv.ocl.DEVICE_TYPE_GPU)
         self.matrix, self.distortion = load_calibration(calibration_file)
+        self.hue_limits = DEFAULT_HUES
         params = cv.aruco.DetectorParameters()
         params.cornerRefinementMethod = cv.aruco.CORNER_REFINE_SUBPIX
         self.markers = cv.aruco.ArucoDetector(cv.aruco.getPredefinedDictionary(cv.aruco.DICT_4X4_50), params)
         self.lines = cv.createLineSegmentDetector()
         self.reset_pose()
+
+    def set_hue_profile(self, profile):
+        """只切换 HSV 色相范围。默认沿用原始阈值，内外参均不变。"""
+        if profile is None:
+            self.hue_limits = DEFAULT_HUES
+        else:
+            from .hue_calibration import hue_ranges
+            self.hue_limits = hue_ranges(profile)
+
+    def color_masks(self, hsv):
+        masks = []
+        for color in ("R", "G", "B"):
+            parts = [cv.inRange(hsv, (int(low), 93, 33), (int(high), 255, 255))
+                     for low, high in self.hue_limits[color]]
+            masks.append((color, parts[0] if len(parts) == 1 else cv.bitwise_or(*parts)))
+        return masks
 
     def set_pinhole(self, matrix):
         """模拟镜头的内参已在调用方换算到算法使用的 1920×1080 像素系。"""
@@ -298,10 +316,7 @@ class Detector:
         gray = cv.cvtColor(small, cv.COLOR_BGR2GRAY)
         hsv = cv.cvtColor(small, cv.COLOR_BGR2HSV)
         lab = cv.cvtColor(small, cv.COLOR_BGR2LAB)
-        masks = (("R", cv.bitwise_or(cv.inRange(hsv, (0, 93, 33), (9, 255, 255)),
-                                    cv.inRange(hsv, (158, 93, 33), (179, 255, 255)))),
-                 ("G", cv.inRange(hsv, (51, 93, 33), (98, 255, 255))),
-                 ("B", cv.inRange(hsv, (99, 93, 33), (137, 255, 255))))
+        masks = self.color_masks(hsv)
         if self.gpu:
             gray, lab = gray.get(), lab.get()
         self.update_pose(gray)
