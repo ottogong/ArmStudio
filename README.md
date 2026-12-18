@@ -1,10 +1,12 @@
-# ArmStudio V3.1.3 机械臂仿真工作台
+# ArmStudio V3.1.4 机械臂仿真工作台
 
-用 `arm.set_dead_zone(120)` 在肩轴周围留出 120 mm 的末端禁入区。运行后点 **拖动末端 → 全域** 查看和试拖。[死区和角度范围](docs/API.md#用-python-设置末端死区) · [版本更新日志](CHANGELOG.md)
+在双轴工程的 Python 编辑器按 **F1** 搜索 `draw_cspace`，插入示例并按 **F5**。打开 **场景 → 双轴构型空间**，点选格点即可在三维视图预览对应姿态。你还可以读取目标区内的格点，叠加搜索点和路径。[自定义构型空间示例](docs/API.md#自定义构型空间与三维预览) · [版本更新日志](CHANGELOG.md)
 
 ArmStudio 是一个在 Windows 上运行的机械臂实验环境。你可以拖动关节、编写 Python 程序、录制手柄动作、查看相机图像，也可以用 MuJoCo 在后台计算关节反馈和末端位置。桌面界面使用 PySide6。
 
 ![V2 双轴机械臂仿真](assets/examples/v2-j1-j2.jpg)
+
+用 `arm.set_dead_zone(120)` 在肩轴周围留出 120 mm 的末端禁入区。运行后点 **拖动末端 → 全域** 查看和试拖。[死区和角度范围](docs/API.md#用-python-设置末端死区)
 
 V3.1.2 的 Python 编辑器支持文件树和多标签。右键 `main.py`，选 **固定为 F5 入口**。在另一个标签编辑 `zones.py`，按 **F5** 就能保存所有修改并运行 `main.py`。[用两个文件画放置区](docs/多文件Python与运行入口.md)
 

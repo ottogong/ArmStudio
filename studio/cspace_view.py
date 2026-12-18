@@ -1,9 +1,12 @@
 """双轴构型图。调用方以 rad 传入关节量，控件只发出用户选点信号。"""
 from collections import deque
+from html import escape
 from math import ceil, degrees, floor, isfinite, log10, radians
 
 import numpy as np
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
+
+from .cspace_overlay_view import BLOCK_RGB, OVERLAP_RGB, grid_hits, grid_text, render_layers
 
 
 INK="#26313e"
@@ -66,6 +69,7 @@ class ConfigSpaceView(W.QWidget):
         self.trace=deque(maxlen=360)
         self.last_time=None
         self.grid=None
+        self.custom_layers=()
         self.has_follower_limit=False
         self.setObjectName("configSpaceView")
         layout=W.QVBoxLayout(self)
@@ -104,6 +108,7 @@ class ConfigSpaceView(W.QWidget):
         self.set_alternate(None)
         self.set_blocked_samples(())
         self.clear_grid()
+        self.set_custom_layers(())
         self.clear_trace()
         with C.QSignalBlocker(self.constraint):
             self.constraint.clear()
@@ -196,6 +201,7 @@ class ConfigSpaceView(W.QWidget):
 
     def set_recorded(self,points):
         self.record_mode=True
+        self.set_custom_layers(())
         self.set_alternate(None)
         self.constraint.hide()
         self.history.hide()
@@ -207,6 +213,19 @@ class ConfigSpaceView(W.QWidget):
         self.blocked_samples=tuple(pair(p) for p in points) if points is not None else ()
         self.canvas.blocked_rect=None
         self.canvas.update()
+
+    def set_custom_layers(self,layers):
+        """可见的脚本快照按绘制顺序传入。与物理采样的生命周期彼此独立。"""
+        layers=() if self.record_mode else tuple(layers)
+        if len(layers)==len(self.custom_layers) and all(a is b for a,b in zip(layers,self.custom_layers)):
+            return
+        self.custom_layers=layers
+        self.canvas.custom_image=None
+        self.canvas.fit_legend()
+        self.canvas.update()
+
+    def custom_text(self,q):
+        return grid_text(self.custom_layers,q,self.names) if self.names and q is not None else ""
 
     def set_grid(self,j1_axis,j2_axis,values):
         axes=[np.asarray(a,dtype=float) for a in (j1_axis,j2_axis)]
@@ -220,12 +239,14 @@ class ConfigSpaceView(W.QWidget):
         self.grid=(*edges,z.astype(np.int8,copy=True))
         self.has_follower_limit=bool(np.any(z==2))
         self.canvas.map_image=None
+        self.canvas.custom_image=None
         self.canvas.update()
 
     def clear_grid(self):
         self.grid=None
         self.has_follower_limit=False
         self.canvas.map_image=None
+        self.canvas.custom_image=None
         self.canvas.update()
 
 
@@ -235,9 +256,11 @@ class _Canvas(W.QWidget):
         self.view=view
         self.anchor=None
         self.dragging=False
+        self.drag_rect=None
         self.last_pick=None
         self.key_point=None
         self.map_image=None
+        self.custom_image=None
         self.plan_source=self.plan_rect=self.plan_path=None
         self.alternate_path=self.alternate_rect=self.alternate_points=None
         self.blocked_rect=None
@@ -254,11 +277,26 @@ class _Canvas(W.QWidget):
     def cancel_drag(self):
         self.anchor=self.last_pick=self.key_point=None
         self.dragging=False
+        self.drag_rect=None
         self.update()
 
     def hideEvent(self,event):
         self.cancel_drag()
         super().hideEvent(event)
+
+    def resizeEvent(self,event):
+        super().resizeEvent(event)
+        if self.view.custom_layers and event.oldSize().width()!=self.width():
+            self.fit_legend()
+
+    def fit_legend(self):
+        minimum=176
+        if self.view.custom_layers:
+            # 在窄停靠栏里给换行后的图例留足高度，避免图例把有效选点区挤成一条线。
+            _,labels=self.legend(reserve=True)
+            minimum=max(minimum,labels+3*self.fontMetrics().height()+96)
+        if self.minimumHeight()!=minimum:
+            self.setMinimumHeight(minimum)
 
     def legend_items(self):
         v=self.view
@@ -303,6 +341,12 @@ class _Canvas(W.QWidget):
                 entries.insert(4,("alternate",self.view.alternate_label))
             if self.view.encoder_layer:
                 entries.insert(2,("encoder","编码器"))
+        if self.view.custom_layers:
+            grid=any(layer.kind=="grid" for layer in self.view.custom_layers)
+            if grid:
+                entries.append(("custom_grid","脚本投影"))
+            if any(layer.kind!="grid" for layer in self.view.custom_layers):
+                entries.append(("custom_marks","脚本点线"))
         for code,label in entries:
             if code=="alternate":
                 label=fm.elidedText(label,C.Qt.ElideRight,max(20,self.width()-42))
@@ -340,10 +384,19 @@ class _Canvas(W.QWidget):
         return self.anchor or self.view.preview or self.view.feedback or self.view.target
 
     def choose(self,pos):
-        q=list(self.angles(pos,self.plot_rect()))
+        if self.drag_rect is None:
+            q=list(self.angles(pos,self.plot_rect()))
+        else:
+            q=list(self.angles(self.mapToGlobal(pos),self.drag_rect))
         axis=self.view.constraint.currentData()
         if axis in (0,1):
             q[axis]=self.anchor[axis]
+        hit=next(grid_hits(self.view.custom_layers,q),None)
+        if hit is not None:
+            layer,index=hit
+            for k,value in enumerate(layer.point(*index)):
+                if k!=axis:
+                    q[k]=value
         self.pick(tuple(q))
 
     def pick(self,selected):
@@ -398,6 +451,10 @@ class _Canvas(W.QWidget):
         if event.button()==C.Qt.LeftButton and self.view.limits:
             r=self.plot_rect()
             if r.contains(event.position()):
+                # 方块及区域读数可能在按下和松开之间换行，导致视图高度和位置改变。
+                # 以按下时的屏幕坐标换算，避免静止的鼠标在松开时选到相邻构型。
+                if self.view.custom_layers:
+                    self.drag_rect=r.translated(self.mapToGlobal(C.QPointF()))
                 self.anchor=self.fixed_source() or self.angles(event.position(),r)
                 self.last_pick=None
                 self.dragging=True
@@ -428,20 +485,23 @@ class _Canvas(W.QWidget):
                 q=self.angles(event.pos(),r)
                 name=self.view.names
                 detail=f"{name[0]} {degrees(q[0]):.2f}°   {name[1]} {degrees(q[1]):.2f}°"
+                custom=self.view.custom_text(q)
+                if custom:
+                    detail=custom
+                    layer,index=next(grid_hits(self.view.custom_layers,q))
+                    q=layer.point(*index)
                 state=-1
                 if self.view.grid is not None:
                     x,y,z=self.view.grid
                     col,row=np.searchsorted(x,q[0],side="right")-1,np.searchsorted(y,q[1],side="right")-1
                     if 0<=row<z.shape[0] and 0<=col<z.shape[1]:
                         state=int(z[row,col])
-                W.QToolTip.showText(event.globalPos(),detail+"\n最近格点 · "+CELL_NAMES[state+1],self)
+                text=detail+"\n最近碰撞图采样 · "+CELL_NAMES[state+1]
+                W.QToolTip.showText(event.globalPos(),"<qt>"+escape(text).replace("\n","<br>")+"</qt>",self)
                 return True
         return super().event(event)
 
-    def grid_image(self,r):
-        w,h=max(1,round(r.width())),max(1,round(r.height()))
-        if self.map_image is not None and self.map_image.size()==C.QSize(w,h):
-            return self.map_image
+    def grid_samples(self,w,h):
         x,y,z=self.view.grid
         (xmin,xmax),(ymin,ymax)=self.view.limits
         cols=np.searchsorted(x,xmin+(np.arange(w)+.5)*(xmax-xmin)/w,side="right")-1
@@ -449,6 +509,13 @@ class _Canvas(W.QWidget):
         image=z[rows.clip(0,len(y)-2)[:,None],cols.clip(0,len(x)-2)]
         image[(rows<0)|(rows>=len(y)-1),:]=-1
         image[:,(cols<0)|(cols>=len(x)-1)]=-1
+        return image
+
+    def grid_image(self,r):
+        w,h=max(1,round(r.width())),max(1,round(r.height()))
+        if self.map_image is not None and self.map_image.size()==C.QSize(w,h):
+            return self.map_image
+        image=self.grid_samples(w,h)
         palette=np.array([G.QColor(c).getRgb()[:3] for c in CELL_COLORS],dtype=np.uint8)
         rgb=palette[image+1]
         rgb[(image==-1)&((np.arange(w)[None,:]+np.arange(h)[:,None])%9==0)]=[197,204,211]
@@ -464,6 +531,14 @@ class _Canvas(W.QWidget):
             p.drawRect(C.QRectF(x-6,y-4,12,8))
             if code==-1:
                 p.drawLine(C.QPointF(x-3,y+3),C.QPointF(x+3,y-3))
+        elif code=="custom_grid":
+            for i,rgb in enumerate((*BLOCK_RGB.values(),OVERLAP_RGB)):
+                p.fillRect(C.QRectF(x-8+i*4,y-4,4,8),G.QColor(*rgb))
+        elif code=="custom_marks":
+            layer=next(layer for layer in reversed(self.view.custom_layers) if layer.kind!="grid")
+            for color,width in ((G.QColor(INK),4.),(G.QColor.fromRgbF(*layer.rgb),2.)):
+                p.setPen(G.QPen(color,width))
+                p.drawLine(C.QPointF(x-6,y+2),C.QPointF(x+6,y-2))
         elif code in ("plan","trace"):
             p.setPen(pen(PLAN if code=="plan" else TRACE,2,C.Qt.SolidLine if code=="plan" else C.Qt.DashLine))
             p.drawLine(C.QPointF(x-7,y),C.QPointF(x+7,y))
@@ -555,6 +630,12 @@ class _Canvas(W.QWidget):
             p.drawImage(r,self.grid_image(r))
         else:
             p.fillRect(r,G.QColor("#ffffff" if v.record_mode else CELL_COLORS[0]))
+        if v.custom_layers:
+            w,h=max(1,round(r.width())),max(1,round(r.height()))
+            if self.custom_image is None or self.custom_image.size()!=C.QSize(w,h):
+                blocked=self.grid_samples(w,h)>0 if v.grid is not None else None
+                self.custom_image=render_layers(v.custom_layers,v.limits,w,h,blocked)
+            p.drawImage(r,self.custom_image)
         h=fm.height()
         xname,yname=v.names
         p.setPen(pen(INK))

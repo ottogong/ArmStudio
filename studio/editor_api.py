@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 import inspect
 from io import StringIO
-from math import radians
+from math import degrees, radians
 import re
 import tokenize
 
@@ -28,6 +28,10 @@ HELP = {
     "mark": "在当前仿真时刻留下具名事件，可在运行分析的脚本测量中定位。",
     "draw_rect": "在三维视图的世界 XY 平面画矩形，同名更新。中心 (x, y)、尺寸 (全宽, 全长)、高度 z 和线宽 width 用 mm，angle 用度，俯视逆时针为正。color 用颜色名或 0 到 1 的 RGB 三元组。fill 为填充不透明度，0 只画边框。",
     "clear_rects": "按名称清除一个矩形，省略名称可清除全部矩形。重置仿真和同步方块会保留标注，也可用「场景 → 清除脚本画框」清空。",
+    "draw_cspace": "在「场景 → 双轴构型空间」显示 grid[i][j]。origin 和 step 用度，x、y 用世界毫米。返回各矩形内符合限位和死区约束的格点列表。blocks 可提供方块角度。zone_fill 默认沿用各矩形的 fill，0 只画轮廓，1 不透明。",
+    "draw_cspace_points": "在双轴构型空间标出一组点。传入两轴角度对（度），或带 i、j 的格点。格点默认沿用最近一次绘制网格的 origin 和 step。可用颜色名或 0 到 1 的 RGB 三元组。",
+    "draw_cspace_path": "按顺序连接两轴角度对（度）或带 i、j 的格点，格点默认沿用最近网格的 origin 和 step。在双轴构型空间选「图层 → 预览路径」查看三维姿态。画线不会执行运动或检查碰撞。",
+    "clear_cspace": "清除指定名称的自定义构型图层。省略名称会清除全部自定义构型图层，保留三维矩形和原生碰撞图。",
     "set_dead_zone": "替换本次会话的末端死区。radius 为半径（mm），默认圆心跟随肩轴，也可给世界 XY 的 center（mm）。j1、j2 是前两主动转轴的允许角度对（度），取与模型的交集。返回实际范围和裁剪轴。拖动末端、全域和构型试算共用，直接写关节命令不受此约束。",
     "clear_dead_zone": "清除自定义禁入圆和角度范围，恢复模型原始限位。也可用「场景 → 清除自定义死区」。",
     "contacts": "读取当前接触对及几何距离（m），负值代表穿入。",
@@ -173,6 +177,48 @@ def candidates(ctx,session):
     return [(n,n,f"{c['width']} × {c['height']}") for n,c in session.cameras().items() if n.startswith(ctx.prefix)]
 
 
+def _cspace_example(name, session):
+    from .configuration_space import default_axes
+    axes = default_axes(session.engine)
+    if len(axes) != 2:
+        return ""
+    zone = session.engine.dead_zone
+    if zone and zone.names == axes:
+        bounds = zip(zone.low, zone.high)
+    else:
+        joints = session.engine._joints
+        bounds = [(joints[n].minimum, joints[n].maximum) for n in axes]
+    # 在可用角度范围内取样，避开角度和弧度互转时的端点舍入。
+    spans = [(degrees(lo), degrees(hi - lo)) for lo, hi in bounds]
+    origin = tuple(round(lo + span / 8, 9) for lo, span in spans)
+    step = tuple(round(span / 16, 9) for _, span in spans)
+    if name == "draw_cspace":
+        return ('from math import radians\n'
+                'from types import SimpleNamespace\n'
+                f'origin, step = {origin!r}, {step!r}  # 度\n'
+                'grid = []\n'
+                'for i in range(13):\n'
+                '    a = radians(origin[0] + i * step[0])\n'
+                '    b = radians(origin[1])\n'
+                '    end = radians(origin[1] + 12 * step[1])\n'
+                '    line = arm.configuration_segment((a, b), (a, end), samples=13)\n'
+                '    row = []\n'
+                '    for j, sample in enumerate(line["samples"]):\n'
+                '        x, y, _ = sample["xyz"]\n'
+                '        row.append(SimpleNamespace(i=i, j=j, x=x*1000, y=y*1000, ids=[]))\n'
+                '    grid.append(row)\n'
+                'center = grid[6][6]\n'
+                'center.ids.append("R1")  # 示意标记\n'
+                'arm.draw_rect("示例区", (center.x, center.y), (120, 80), "cyan", angle=15, fill=0.2)\n'
+                'zones = arm.draw_cspace("示例网格", grid, origin=origin, step=step, zone_fill=0.35)\n'
+                'print("示例区内的格点数", len(zones["示例区"]))')
+    points = [(round(origin[0] + i * step[0], 9), round(origin[1] + j * step[1], 9))
+              for i, j in ((2, 3), (6, 9), (10, 6))]
+    title, color = ("示例点", "orange") if name == "draw_cspace_points" else ("示例路径", "green")
+    return (f'points = {points!r}  # 两轴角度，单位为度\n'
+            f'arm.{name}("{title}", points, color="{color}")')
+
+
 def example(name,session):
     if name in ("begin_live_jog","update_live_jog","end_live_jog"):
         from .configuration_space import default_axes
@@ -235,6 +281,10 @@ def example(name,session):
                 '              color="cyan", angle=15, fill=0.2)')
     if name=="clear_rects":
         return 'arm.clear_rects("目标区")\n# arm.clear_rects()  # 清除全部矩形'
+    if name in ("draw_cspace", "draw_cspace_points", "draw_cspace_path"):
+        return _cspace_example(name, session)
+    if name == "clear_cspace":
+        return 'arm.clear_cspace("示例网格")\n# arm.clear_cspace()  # 清除全部自定义构型图层'
     if name=="read_input":
         return ('from pathlib import Path\nrelative = "data/肩轴试验.csv"\n'
                 'if (Path(arm.project_dir()) / relative).is_file():\n'

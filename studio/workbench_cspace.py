@@ -1,10 +1,11 @@
 """Compare an immutable J1/J2 geometric slice with the running desktop simulation."""
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from math import degrees,dist,radians
 from threading import Event
 from time import monotonic
 
-from PySide6 import QtCore as C, QtWidgets as W
+from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
 
 from .segment_samples import ContactSamples
@@ -43,7 +44,7 @@ class ConfigurationDock(W.QDockWidget):
         self.layers=W.QToolButton()
         self.layers.setObjectName("configurationLayers")
         self.layers.setText("图层")
-        self.layers.setToolTip("选择近期轨迹、编码器观测或端面局部切向")
+        self.layers.setToolTip("选择脚本投影、区域、点与路径，或切换近期轨迹、编码器和端面局部切向")
         self.layers.setPopupMode(W.QToolButton.InstantPopup)
         layers=W.QMenu(self.layers)
         history=layers.addAction("近期轨迹")
@@ -132,9 +133,18 @@ class ConfigurationDock(W.QDockWidget):
         sampling.addWidget(self.store_btn)
         fixed.addLayout(sampling)
         self.message=W.QLabel()
+        self.message.setTextFormat(C.Qt.PlainText)
         self.message.setWordWrap(True)
         self.message.setTextInteractionFlags(C.Qt.TextSelectableByMouse)
         layout.addWidget(self.message)
+        self.script_info=W.QLabel()
+        self.script_info.setObjectName("configurationScriptReadout")
+        self.script_info.setTextFormat(C.Qt.PlainText)
+        self.script_info.setWordWrap(True)
+        self.script_info.setTextInteractionFlags(C.Qt.TextSelectableByMouse)
+        self.script_info.setSizePolicy(W.QSizePolicy.Ignored,W.QSizePolicy.Preferred)
+        self.script_info.hide()
+        layout.addWidget(self.script_info)
         self.map_status=W.QLabel()
         self.map_status.setWordWrap(True)
         layout.addWidget(self.map_status)
@@ -144,6 +154,25 @@ class ConfigurationDock(W.QDockWidget):
         from .cspace_tangent_view import TangentPanel
         self.tangents=TangentPanel(self,layers)
         layout.insertWidget(1,self.tangents)
+        self.script_layers=()
+        self.script_route=None
+        self.hidden_layers=set()
+        self.hidden_zones=set()
+        self.script_actions=[]
+        self.zone_fill=None
+        self.fill_menu=layers.addMenu("区域填充")
+        self.fill_menu.menuAction().setVisible(False)
+        self.fill_group=G.QActionGroup(self.fill_menu)
+        for label,alpha in (("跟随脚本",None),("仅轮廓",0.),("10%",.1),("25%",.25),
+                            ("50%",.5),("75%",.75),("100%",1.)):
+            action=self.fill_menu.addAction(label)
+            action.setCheckable(True)
+            action.setData(alpha)
+            self.fill_group.addAction(action)
+            action.setChecked(alpha is None)
+        self.fill_group.triggered.connect(self.set_zone_fill)
+        self.view.picked.connect(self.script_readout)
+        layers.aboutToShow.connect(self.script_menu)
         self.scroll.verticalScrollBar().rangeChanged.connect(lambda lo,hi:self.readout_button.setVisible(hi>lo))
         self.scroll.verticalScrollBar().valueChanged.connect(self.readout_position)
         self.space=self.key=self.frame=self.line=self.target=self.grid=None
@@ -158,6 +187,82 @@ class ConfigurationDock(W.QDockWidget):
         self.timer.timeout.connect(self.tick)
         self.visibilityChanged.connect(self.visibility)
         self.clear_line()
+
+    def script_menu(self):
+        """打开菜单时再读图层名和各区数量，重复 F5 不积累 QAction。"""
+        menu=self.layers.menu()
+        for action in self.script_actions:
+            menu.removeAction(action)
+            action.deleteLater()
+        self.script_actions.clear()
+        if not self.script_layers:
+            return
+        def add(action):
+            self.script_actions.append(action)
+            return action
+        def toggle(text,hidden,key):
+            action=add(menu.addAction(text.replace("&","&&")))
+            action.setCheckable(True)
+            action.setChecked(key not in hidden)
+            def changed(checked):
+                (hidden.discard if checked else hidden.add)(key)
+                self.apply_layers()
+            action.toggled.connect(changed)
+        add(menu.addSeparator())
+        for layer in self.script_layers:
+            title={"grid":"投影","path":"路径","points":"点集"}[layer.kind]
+            toggle(title+" · "+layer.name,self.hidden_layers,layer.name)
+            if layer.kind=="grid":
+                for name,zone in layer.zones.items():
+                    toggle(f"　区域 · {name}　{zone.mask.sum()} 格",self.hidden_zones,(layer.name,name))
+            if layer.kind=="path" and len(layer.points)>=2:
+                action=add(menu.addAction("预览路径 · "+layer.name.replace("&","&&")))
+                action.triggered.connect(lambda _,name=layer.name:self.preview_script_path(name))
+
+    def preview_script_path(self,name):
+        layer=self.host.session.cspace_layers.get(name)
+        if layer is None or layer.kind!="path":
+            return
+        try:
+            self.show_segments(self.snapshot(),layer.points,"脚本路径 · "+name)
+            self.script_route=layer
+        except (ValueError,RuntimeError) as exc:
+            self.message.setText(str(exc))
+
+    def set_zone_fill(self,action):
+        self.zone_fill=action.data()
+        self.apply_layers()
+
+    def apply_layers(self):
+        shown=[]
+        for layer in self.script_layers:
+            if layer.name in self.hidden_layers:
+                continue
+            if layer.kind=="grid" and (self.hidden_zones or self.zone_fill is not None):
+                zones={k:v if self.zone_fill is None else replace(v,fill=self.zone_fill)
+                       for k,v in layer.zones.items() if (layer.name,k) not in self.hidden_zones}
+                layer=replace(layer,zones=zones)
+            shown.append(layer)
+        self.view.set_custom_layers(shown)
+        self.script_readout()
+
+    def script_readout(self,*picked):
+        q=picked or self.view.cursor or self.view.preview or self.view.feedback
+        text=self.view.custom_text(q) if q is not None else ""
+        self.script_info.setText(text)
+        self.script_info.setVisible(bool(text))
+
+    def sync_layers(self):
+        layers=tuple(self.host.session.cspace_layers.values())
+        if layers==self.script_layers:
+            return
+        if self.script_route is not None and self.script_route not in layers:
+            self.clear_line()
+        self.script_layers=layers
+        self.fill_menu.menuAction().setVisible(any(v.kind=="grid" and v.zones for v in layers))
+        self.hidden_layers.intersection_update(v.name for v in layers)
+        self.hidden_zones.intersection_update((v.name,k) for v in layers if v.kind=="grid" for k in v.zones)
+        self.apply_layers()
 
     def toggle_readout(self):
         bar=self.scroll.verticalScrollBar()
@@ -188,6 +293,14 @@ class ConfigurationDock(W.QDockWidget):
         self.key=self.space=None
         self.names=[]
         self.view.clear_grid()
+        self.script_layers=()
+        self.hidden_layers.clear()
+        self.hidden_zones.clear()
+        self.fill_menu.menuAction().setVisible(False)
+        self.zone_fill=None
+        self.fill_group.actions()[0].setChecked(True)
+        self.view.set_custom_layers(())
+        self.script_info.hide()
         self.grid=None
         self.view.clear_trace()
         self.view.set_encoder(None,False)
@@ -230,6 +343,7 @@ class ConfigurationDock(W.QDockWidget):
             self.view.setVisible(bool(self.space))
             self.encoder_action.setEnabled(set(self.names)=={"J1","J2"})
         if self.space:
+            self.sync_layers()
             joints=state["joints"]
             actual=[joints[n]["value"] for n in self.names]
             target=[joints[n]["target"] for n in self.names]
@@ -243,6 +357,8 @@ class ConfigurationDock(W.QDockWidget):
                     self.view.set_cursor([tip.trial.sample.feedback[n] for n in self.names])
                 else:
                     self.view.set_cursor(None)
+                if self.script_layers:
+                    self.script_readout()
         self.tangents.refresh()
 
     def _encoder_toggled(self,checked):
@@ -296,6 +412,7 @@ class ConfigurationDock(W.QDockWidget):
         return ConfigurationSpace.from_session(self.host.session)
 
     def clear_line(self):
+        self.script_route=None
         self.pause()
         self.comparison.clear()
         self.throttle.stop()
@@ -306,6 +423,7 @@ class ConfigurationDock(W.QDockWidget):
         self.view.set_plan([])
         self.view.set_preview(None)
         self.view.set_cursor(None)
+        self.script_readout()
         self.slider.setRange(0,0)
         self.slider.setEnabled(False)
         self.replay.setEnabled(False)
@@ -389,6 +507,7 @@ class ConfigurationDock(W.QDockWidget):
         self.use_frames(space,rows,title,count,list(points),self.host.session.clock,self.host.session.command_timestamp)
 
     def use_frames(self,space,rows,title,count,frames,clock,command,*,other_samples=()):
+        self.script_route=None
         self.pause()
         self.throttle.stop()
         self.store_btn.setEnabled(False)
@@ -642,6 +761,7 @@ class ConfigurationDock(W.QDockWidget):
         i=self.slider.value()
         self.frame=p=self.line[i]
         self.view.set_cursor(p["q"])
+        self.script_readout()
         self.comparison.seek(i)
         text="　".join(f"{n} {degrees(v):.1f}°" for n,v in zip(self.names,p["q"]))
         xyz=" / ".join(f"{v*1000:.1f}" for v in p["xyz"])

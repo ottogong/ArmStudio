@@ -104,9 +104,75 @@ arm.draw_rect("末端投影", (x * 1000, y * 1000), (30, 30), "cyan")
 | `angle`、`z` | 绕矩形中心旋转的角度和世界 Z 高度（mm），均默认为 0。从 +Z 俯视，逆时针为正。 |
 | `fill`、`width` | 填充不透明度从 0 到 1，默认值 0 只画边框。边框沿矩形内侧绘制，线宽须大于 0，默认 2 mm。 |
 
-矩形只显示在主视图和布局中的副视图，不参与物理计算或点选，也不会出现在仿真相机图像里。无渲染运行时仅记录矩形定义。
+矩形显示在主视图和布局中的副视图，不参与物理计算或点选，也不会出现在仿真相机图像里。脚本可用 [`arm.draw_cspace`](#自定义构型空间与三维预览) 读取落在各个矩形内的构型格点。
 
 脚本结束、仿真重置、同步或撤销视觉方块后，矩形都会保留。重新打开或切换工程会清空矩形。用 `arm.clear_rects("红区")` 单独清除红区，或用 `arm.clear_rects()`、**场景 → 清除脚本画框** 清除全部矩形。
+
+## 自定义构型空间与三维预览
+
+在双轴工程里，打开 **场景 → 双轴构型空间**。在 Python 编辑器按 **F1** 搜索 `draw_cspace` 并插入示例，或把下面的代码粘贴到 V2 双轴裸臂的空白脚本，按 **F5**。用 **图层** 切换显示，悬停查看格点信息，点击格点在三维视图预览对应姿态。预览不会向关节发送运动指令。
+
+### 用仿真采样生成一个小网格
+
+下面的示例用 `configuration_segment` 读取 25 个姿态的末端坐标，在中心格点标记一个示例方块 R1。整个过程不会移动机械臂，也不会在场景中创建实体。
+
+```python
+from math import radians
+from types import SimpleNamespace
+
+grid = []
+for i in range(5):
+    a = radians(10 + i * 5)
+    line = arm.configuration_segment((a, radians(80)), (a, radians(100)), samples=5)
+    row = []
+    for j, sample in enumerate(line["samples"]):
+        x, y, _ = sample["xyz"]  # 世界坐标，单位为米
+        row.append(SimpleNamespace(i=i, j=j, x=x*1000, y=y*1000, ids=[]))
+    grid.append(row)
+
+center = grid[2][2]  # J1 = 20°，J2 = 90°
+center.ids.append("R1")
+arm.draw_rect("目标区", (center.x, center.y), (120, 80), "cyan", angle=15, fill=0.2)
+zones = arm.draw_cspace("示例网格", grid, origin=(10, 80), step=5, zone_fill=0.35)
+print("目标区内的格点数", len(zones["目标区"]))
+arm.draw_cspace_points("搜索点", [grid[1][2], grid[2][3]], color="orange")
+arm.draw_cspace_path("示例路径", [(10, 80), (20, 90), (30, 85)], color="green")
+```
+
+在 **图层** 菜单里查看每个区域命中的格点数，勾选或取消勾选可单独显示或隐藏这个区域。点击中心格点，核对 `grid[2][2]`、R1 和两轴角度。选择 **图层 → 预览路径 · 示例路径**，再点 **播放** 或拖动进度条，三维视图会沿这条折线预览姿态。
+
+**调节区域填充。** 例子中的三维目标区填充不透明度为 20%，构型图中为 35%。打开 **图层 → 区域填充**，选 **仅轮廓** 或某个不透明度可临时覆盖脚本的显示效果，选 **跟随脚本** 恢复。填充不影响区域内的格点数。
+
+### 接入已有的网格
+
+如果已有 `cspace.py`，可以保留原来的建图和方块更新逻辑。先在同一会话中用 `arm.draw_rect` 画出目标区域，再在网格更新之后调用 `arm.draw_cspace`。示例中的常量和函数由自己的模块提供。
+
+```python
+from cspace import build_space, refresh_blocks, J1_MIN, J2_MIN, STEP
+
+grid = build_space()
+blocks = refresh_blocks(grid, arm)
+zones = arm.draw_cspace("方块分布", grid, origin=(J1_MIN, J2_MIN), step=STEP, blocks=blocks)
+for name, cells in zones.items():
+    print(name, len(cells))
+```
+
+| 输入 | 约定 |
+|---|---|
+| `grid[i][j]` | 非空的矩形网格，单个图层最多 1,000,000 个格点。第一个下标沿横轴 J1 增长，第二个沿纵轴 J2 增长。每格的 `x`、`y` 是末端在世界坐标系中的毫米值。 |
+| `cell.ids` | 可选的方块编号列表。单个编号以 R、G、B 开头时分别显示红、绿、蓝，多个编号如 `["R1", "G2"]` 显示紫色。 |
+| `origin`、`step` | `origin` 是 `grid[0][0]` 的两轴角度。步长可传正数或两轴各自的正步长。例如 `origin=(10, 80), step=(5, 2)` 时，`grid[2][3]` 对应 (20°, 86°)。图层接口统一用度。 |
+| `blocks` | 可选的方块字典，按编号读取对象的 `angle` 属性（度），供查看格点信息时使用。 |
+| `zones` | 默认映射当前会话中的矩形，包括旋转矩形。传 `zones=False` 时该图层仍显示网格和方块投影，跳过区域映射，返回空字典 `{}`。 |
+| `zone_fill` | 默认为 `None`，各区域沿用对应 `arm.draw_rect` 的 `fill`。传 0 到 1 的数可统一设置该构型图层内的区域填充不透明度。0 只画轮廓，1 完全不透明。三维矩形的填充保持不变。 |
+
+**每个矩形单独取交集。** 返回字典的键为矩形名，值为落在该矩形内、符合模型角度限位和当前自定义死区约束的原始格点对象列表。无需给格点增加区域字段。若两个区域重叠，同一格点可同时出现在两份列表中。区域只有一部分可达时只收录相交的格点。完全没有命中时保留区域名并返回空列表。采样较稀也可能漏掉窄区域，空列表只说明当前网格中没有匹配点。
+
+**更新区域和方块。** 改动三维矩形或自定义死区后，图中的区域自动按现有网格重新计算。脚本已经拿到的 `zones` 字典中，各列表仍保留当时的成员。要读取最新列表，请再次调用 `draw_cspace`。方块移动后，先更新网格中的方块编号和 `blocks`，再用同名图层重画。
+
+**对照三维预览。** 区域计算读取脚本提供的 `x`、`y`。三维预览根据关节角度和当前模型计算末端位置。若读数不同，请核对底座位置、臂长、单位和网格角度。原生 **碰撞图** 独立检查机械臂接触等约束。区域内有格点并不保证方块能完整放入或机械臂能沿某条路径无碰撞地到达。
+
+**点和路径**可传两轴角度对（度），也可传带 `i`、`j` 的格点对象。格点默认沿用最近一次绘制网格时的 `origin` 和 `step`，也可以在调用时同时指定这两个参数。画路径只按给定顺序连线，至少两个点时可从 **图层** 菜单预览。用 `arm.clear_cspace("示例路径")` 清除指定图层，或用 `arm.clear_cspace()` 清除所有自定义构型图层。三维矩形可另用 `arm.clear_rects("目标区")` 清除。
 
 ## 方法速查
 
@@ -119,6 +185,10 @@ arm.draw_rect("末端投影", (x * 1000, y * 1000), (30, 30), "cyan")
 | `clear_dead_zone()` | 清除本次会话的自定义死区，恢复原模型规划范围。 |
 | `draw_rect(name, center, size, color="white", *, angle=0, z=0, fill=0.0, width=2.0)` | 在三维视图添加或更新矩形，长度用 mm，旋转用度。[工作区与三色放置区示例](#在桌面画矩形) |
 | `clear_rects(name=None)` | 清除指定名称的矩形，省略名称时清除全部矩形。 |
+| `draw_cspace(name, grid, *, origin, step, blocks=None, zones=True, zone_fill=None)` | 在双轴构型图上绘制网格和方块投影，返回各矩形内的格点列表组成的字典。[示例和单位](#自定义构型空间与三维预览) |
+| `draw_cspace_points(name, points, color="yellow", *, origin=None, step=None)` | 标出一组两轴角度对（度）或格点。 |
+| `draw_cspace_path(name, path, color="green", *, origin=None, step=None)` | 按顺序连接两轴角度对（度）或格点，不执行运动。 |
+| `clear_cspace(name=None)` | 清除一个或全部自定义构型图层。 |
 | `set_target(name,value)` | 位置目标。旋转关节用 rad，移动关节用 m。执行器力或力矩受模型限制；设目标后调用 wait 或推进仿真才能观察反馈 |
 | `wait(seconds)` | 从当前时刻继续推进指定仿真时长。在桌面等待期间仍可暂停、中止 |
 | `trajectory(points)` | 接受一组 (相对起点的秒数, {关节名: 目标})。时间严格递增，全部路点先校验。各段由当前命令目标作三次平滑插值，各路点速度为零，未提交的关节保持目标。结束表示指令时间到达，机械反馈可能仍有误差 |

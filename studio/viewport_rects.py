@@ -38,6 +38,18 @@ def _vector(value, n, field):
     return tuple(_number(x, field) for x in value)
 
 
+def parse_color(color):
+    if isinstance(color, str):
+        rgb = COLORS.get(color.strip().lower())
+        if rgb is None:
+            raise ValueError("可用颜色为 " + ", ".join(COLORS) + "，也可传入 RGB 三元组")
+        return rgb
+    rgb = _vector(color, 3, "color")
+    if not all(0 <= c <= 1 for c in rgb):
+        raise ValueError("RGB 分量必须在 0 到 1 之间")
+    return rgb
+
+
 @dataclass(frozen=True)
 class Rect:
     center: tuple
@@ -55,15 +67,10 @@ class Rect:
         width = _number(width, "width")
         if min(size) <= 0 or width <= 0:
             raise ValueError("矩形宽高和线宽必须大于 0 毫米")
-        if isinstance(color, str):
-            rgb = COLORS.get(color.strip().lower())
-            if rgb is None:
-                raise ValueError("可用颜色为 " + ", ".join(COLORS) + "，也可传入 RGB 三元组")
-        else:
-            rgb = _vector(color, 3, "color")
+        rgb = parse_color(color)
         fill = _number(fill, "fill")
-        if not all(0 <= c <= 1 for c in (*rgb, fill)):
-            raise ValueError("RGB 分量和填充不透明度 fill 必须在 0 到 1 之间")
+        if not 0 <= fill <= 1:
+            raise ValueError("填充不透明度 fill 必须在 0 到 1 之间")
         return cls(center, size, rgb, _number(angle, "angle") % 360,
                    _number(z, "z"), fill, width)
 

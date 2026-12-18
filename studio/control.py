@@ -12,9 +12,10 @@ from .planning import plan_position
 from .simulation import Engine
 from .motion_timing import fixed_steps, timed_segments, validate_limits
 from .transmission import canonical_target
+from .cspace_layers import CspaceAPI
 
 
-class Session:
+class Session(CspaceAPI):
     def __init__(self, project, backend_factory=Engine, *, render=None):
         from .teach import TeachRecorder
         if render is not None and type(render) is not bool:
@@ -25,6 +26,7 @@ class Session:
             self.engine.render_enabled=False
         self.status = "paused"
         self.reset_generation = 0  # UI discontinuity marker, deliberately local to this session.
+        self.cspace_layers = {}
         self.dt = float(project.data["timestep"])
         self.clock = self.engine.state()["time"]
         self._motion = None
@@ -167,6 +169,16 @@ class Session:
         """取同一仿真步的具名坐标系快照，点和方向可在快照上双向变换。"""
         return self.engine.frames(names)
 
+    def _cspace(self, kind, name, *args):
+        from .cspace_layers import update
+        return update(self, kind, name, *args)
+
+    def _project_cspace(self):
+        # 保留脚本输入的格点，重投影已改动的矩形或限位。上次脚本拿到的名单仍是快照。
+        for name, layer in self.cspace_layers.items():
+            if layer.kind == "grid":
+                self.cspace_layers[name] = layer.project(self.engine)
+
     def set_dead_zone(self, radius=0, *, center=None, j1=None, j2=None):
         """替换本会话的平面末端禁入圆（mm）和两轴规划范围（度）。不改模型。"""
         from .dead_zone import DeadZone
@@ -184,6 +196,7 @@ class Session:
         if self.engine.dead_zone != zone:
             self.engine.dead_zone = zone
             self.engine.rect_revision += 1
+            self._project_cspace()
 
     def draw_rect(self, name, center, size, color="white", *, angle=0, z=0, fill=0.0, width=2.0):
         """按世界 XY 中心和全尺寸（毫米）画框。正角度为俯视逆时针，单位为度。"""
@@ -194,6 +207,7 @@ class Session:
         if engine.viewport_rects.get(name) != rect:
             engine.viewport_rects[name] = rect
             engine.rect_revision += 1
+            self._project_cspace()
 
     def clear_rects(self, name=None):
         """移除一个具名矩形，无参数时清空本次会话的所有矩形。"""
@@ -207,6 +221,7 @@ class Session:
         elif rects.pop(rect_name(name), None) is None:
             return
         engine.rect_revision += 1
+        self._project_cspace()
 
     def contacts(self):
         return self.state()["contacts"]

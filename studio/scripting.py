@@ -16,6 +16,7 @@ from time import monotonic
 from .motion_replay import start_metadata
 from .motion_timing import fixed_steps
 from .script_cspace import ConfigurationJob, TRANSFER, read_rows
+from .cspace_layers import CspaceAPI
 from .script_output import OutputWriter, write_batch
 from .teach import _play_steps, _reset_for_playback, sample_fields, write_event
 
@@ -39,7 +40,7 @@ class _WorkerChannel:
         self.connection.close()
 
 
-class _RemoteArm:
+class _RemoteArm(CspaceAPI):
     def __init__(self, pipe):
         self.pipe = pipe
 
@@ -48,6 +49,9 @@ class _RemoteArm:
         if not ok:
             raise ValueError(value)
         return value
+
+    def _cspace(self, kind, name, *args):
+        return self._call("_cspace", kind, name, *args)
 
     def state(self): return self._call("state")
     def robot(self): return self._call("robot")
@@ -471,6 +475,9 @@ class ScriptRunner:
                 self._last_board_observation = mark
             self.pipe.send((True,result))
             return
+        if name == "_cspace":
+            self.pipe.send((True, self.session._cspace(*args)))
+            return
         if name == "set_dead_zone":
             radius, center, j1, j2 = args
             zone = self.session.set_dead_zone(radius, center=center, j1=j1, j2=j2)
@@ -643,7 +650,7 @@ class ScriptRunner:
                         self._dispatch(*items)
                     except (ValueError, KeyError, TypeError, RuntimeError) as exc:
                         self.pipe.send((False, str(exc)))
-                    if self.until is not None or self.preview_job or items[0] in {"capture", "capture_set", "read_input", "show_image", "teach_steps"}:
+                    if self.until is not None or self.preview_job or items[0] in {"capture", "capture_set", "read_input", "show_image", "teach_steps", "_cspace"}:
                         return
                 elif kind == "debug_pause":
                     info = items[0]
