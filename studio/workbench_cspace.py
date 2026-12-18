@@ -11,6 +11,37 @@ from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 from .segment_samples import ContactSamples
 
 
+class _FlipControls(W.QWidget):
+    """宽栏直接勾选，窄栏仍可用图层菜单。外层可缩到零宽，避免挤出导出按钮。"""
+    def __init__(self,view,menu):
+        super().__init__(view)
+        self.row=W.QWidget(self)
+        layout=W.QHBoxLayout(self.row)
+        layout.setContentsMargins(0,0,0,0)
+        for axis,(key,label,tip) in enumerate((
+            ("X","左右翻转","横轴向左增大，只翻转构型图的显示方向"),
+            ("Y","上下翻转","纵轴向下增大，只翻转构型图的显示方向"),
+        )):
+            action=menu.addAction(label+f"（{key}）")
+            action.setObjectName("configurationFlip"+key)
+            action.setToolTip(tip)
+            action.setCheckable(True)
+            action.toggled.connect(lambda checked,i=axis:view.set_flipped(i,checked))
+            box=W.QCheckBox(label)
+            box.setObjectName("configurationFlipBox"+key)
+            box.setToolTip(tip)
+            box.toggled.connect(action.setChecked)
+            action.toggled.connect(box.setChecked)
+            layout.addWidget(box)
+        self.setMinimumHeight(self.row.sizeHint().height())
+
+    def resizeEvent(self,event):
+        super().resizeEvent(event)
+        size=self.row.sizeHint()
+        self.row.setGeometry(0,(self.height()-size.height())//2,size.width(),size.height())
+        self.row.setVisible(size.width()<=self.width())
+
+
 class ConfigurationDock(W.QDockWidget):
     def __init__(self,host):
         super().__init__("双轴构型空间",host)
@@ -44,7 +75,7 @@ class ConfigurationDock(W.QDockWidget):
         self.layers=W.QToolButton()
         self.layers.setObjectName("configurationLayers")
         self.layers.setText("图层")
-        self.layers.setToolTip("选择脚本投影、区域、点与路径，或切换近期轨迹、编码器和端面局部切向")
+        self.layers.setToolTip("翻转横轴或纵轴，选择脚本投影、区域、点与路径，或切换近期轨迹、编码器和端面局部切向")
         self.layers.setPopupMode(W.QToolButton.InstantPopup)
         layers=W.QMenu(self.layers)
         history=layers.addAction("近期轨迹")
@@ -58,6 +89,9 @@ class ConfigurationDock(W.QDockWidget):
         self.encoder_action.toggled.connect(self._encoder_toggled)
         self.layers.setMenu(layers)
         self.view.toolbar.insertWidget(1,self.layers)
+        layers.addSeparator()
+        self.view.toolbar.insertWidget(2,_FlipControls(self.view,layers),1)
+        layers.addSeparator()
         self.encoder_info=W.QLabel()
         self.encoder_info.setObjectName("configurationEncoderReadout")
         self.encoder_info.setAccessibleName("编码器来源与观测角减仿真反馈角")

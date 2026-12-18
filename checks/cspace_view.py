@@ -21,6 +21,41 @@ from studio.project import Project
 from studio.scene import make_object
 
 
+def check_mirrors(w):
+    """反向刻度、受阻标记、路线和键盘同向，翻转本身不触发选点。"""
+    canvas=w.canvas
+    start,end=np.deg2rad([[-8,72],[67,118]])
+    w.constraint.setCurrentIndex(0)
+    w.set_plan([start,end])
+    w.set_alternate([end,start])
+    w.set_blocked_samples([end])
+    w.set_cursor(None)
+    w.set_preview(start)
+    w.grab()
+    raster=canvas.map_image
+    for axis in (0,1,0,1):
+        w.set_flipped(axis,not w.flipped[axis])
+        image=canvas.grab().toImage()
+        assert canvas.map_image is raster and w.preview==tuple(start)
+        assert canvas.plan_path.pointAtPercent(0)==canvas.pixel(start)
+        assert canvas.alternate_path.pointAtPercent(0)==canvas.pixel(end)
+        assert (canvas.blocked_path.boundingRect().center()-canvas.pixel(end)).manhattanLength()<1e-6
+        (x0,x1),(y0,y1)=w.limits
+        fx,fy=w.flipped
+        r=canvas.plot_rect()
+        # 非均匀矩阵左下方的从动轴越限色应随两轴一起翻转。
+        pos=canvas.pixel((x0+.215*(x1-x0),y0+.12*(y1-y0)),r)
+        assert image.pixelColor((pos*image.devicePixelRatio()).toPoint()).name()==CELL_COLORS[3]
+        for corner,a,b in ((r.topLeft(),fx,not fy),(r.bottomRight(),not fx,fy)):
+            np.testing.assert_allclose(canvas.angles(corner,r),[x1 if a else x0,y1 if b else y0])
+        QTest.keyClick(canvas,C.Qt.Key_Right)
+        QTest.keyClick(canvas,C.Qt.Key_Up,C.Qt.ShiftModifier)
+        np.testing.assert_allclose(np.rad2deg(w.preview)-np.rad2deg(start),
+                                   [-1 if fx else 1,-.1 if fy else .1],atol=1e-8)
+        w.set_preview(start)
+    w.set_plan([])
+
+
 def exercise(folder,image):
     p=Project.open(ROOT/"examples/V2_J1_J2").save_as(folder/"构型图夹具")
     wall=make_object("wall","obstacle")
@@ -174,6 +209,7 @@ def exercise(folder,image):
             for pos,k in probes:
                 color=pixel_code(pos)
                 assert color==CELL_COLORS[k+1] or (k==-1 and color=="#c5ccd3"),(pos,k,color)
+            check_mirrors(w)
             w.clear_grid()
             assert w.grid is None and canvas.map_image is None
             w.configure(("second","first"),[space.limits[1],space.limits[0]])

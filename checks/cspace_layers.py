@@ -129,6 +129,36 @@ arm.clear_cspace("候选")
 """
 
 
+def flipped_layers(dock, scene):
+    canvas = dock.view.canvas
+    actions = {a.objectName(): a for a in dock.layers.menu().actions()}
+    flip_x, flip_y = actions["configurationFlipX"], actions["configurationFlipY"]
+    box_x, box_y = (dock.view.findChild(W.QCheckBox, "configurationFlipBox" + axis) for axis in "XY")
+    assert all(a.isCheckable() and not a.isChecked() for a in (flip_x, flip_y, box_x, box_y))
+    # R8 的两轴角均高于模型范围中点。用实际画布检查四个象限，避免正反变换同时出错。
+    q = np.deg2rad((67, 118))
+    for toggle, left, bottom in ((flip_x.trigger, True, False), (flip_y.trigger, True, True),
+                                 (box_x.click, False, True), (box_y.click, False, False)):
+        frame = dock.frame
+        toggle()
+        assert (flip_x.isChecked(), flip_y.isChecked()) == (left, bottom)
+        assert (box_x.isChecked(), box_y.isChecked()) == (left, bottom)
+        assert dock.overlay() and dock.frame is frame
+        dock.clear_line()
+        W.QApplication.processEvents()
+        image = canvas.grab().toImage()
+        pos = canvas.pixel(q)
+        center = canvas.plot_rect().center()
+        assert (pos.x() < center.x(), pos.y() > center.y()) == (left, bottom)
+        color = image.pixelColor((pos * image.devicePixelRatio()).toPoint())
+        assert color.red() > color.blue() + 60, (left, bottom, color.name())
+        QTest.mouseClick(canvas, C.Qt.MouseButton.LeftButton, pos=pos.toPoint())
+        await_condition(dock.overlay, "翻转后选点未联动三维预览")
+        assert "R8" in dock.script_info.text() and "grid[29][22]" in dock.script_info.text()
+        np.testing.assert_allclose(dock.frame["q"], q)
+        np.testing.assert_allclose(dock.frame["xyz"], scene.point(q)["xyz"])
+
+
 def desktop(w, entry):
     arm = w.session
     before = arm.engine.state()
@@ -179,11 +209,6 @@ def desktop(w, entry):
     dock.map_btn.click()
     await_condition(lambda: dock.future is None, "等待物理碰撞图超时")
     assert dock.grid["checked"] == 61**2 and "B7" in view.custom_text(q)
-    # 验证非方阵按实际角度绘制，捕获转置、纵轴翻转或误铺满模型范围。
-    image = view.canvas.grab().toImage()
-    pixel = view.canvas.pixel(np.deg2rad((67, 118))) * image.devicePixelRatio()
-    color = image.pixelColor(pixel.toPoint())
-    assert color.red() > color.blue() + 60, color.name()
     hit = view.canvas.pixel(np.deg2rad((10.4, 90.6))).toPoint()
     # 按住期间状态栏会换行，移动绘图区边界。鼠标不动时松开仍应命中同一个格点。
     screen = view.canvas.mapToGlobal(hit)
@@ -195,6 +220,8 @@ def desktop(w, entry):
     np.testing.assert_allclose(dock.frame["q"], q)
     np.testing.assert_allclose(dock.frame["xyz"], scene.point(q)["xyz"])
     assert not dock.frame["blocked"] and arm.engine.state() == before
+    flipped_layers(dock, scene)
+    assert arm.engine.state() == before and dock.grid["checked"] == 61**2
     dock.script_menu()
     next(a for a in dock.script_actions if "预览路径" in a.text()).trigger()
     assert dock.script_route is arm.cspace_layers["路线"] and dock.overlay()
@@ -237,4 +264,4 @@ if __name__ == "__main__":
                 window.close()
             QTest.qWait(50)
         assert manifest == (project.root / "project.json").read_bytes()
-        print("构型图层、旋转区域交集、透明度、无效输入、F5、碰撞图共存和三维预览通过")
+        print("构型图层、旋转区域交集、透明度、双轴翻转、无效输入、F5、碰撞图共存和三维预览通过")

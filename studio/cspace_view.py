@@ -70,6 +70,7 @@ class ConfigSpaceView(W.QWidget):
         self.last_time=None
         self.grid=None
         self.custom_layers=()
+        self.flipped=(False,False)
         self.has_follower_limit=False
         self.setObjectName("configSpaceView")
         layout=W.QVBoxLayout(self)
@@ -95,6 +96,18 @@ class ConfigSpaceView(W.QWidget):
         self.history.toggled.connect(self.clear_trace)
         self.constraint.currentIndexChanged.connect(self.canvas.cancel_drag)
         self.constraint.setEnabled(False)
+
+    def set_flipped(self,axis,enabled):
+        """只改变一根轴在画布上的方向，所有角度和采样仍按原顺序。"""
+        if self.flipped[axis]==enabled:
+            return
+        self.flipped=tuple(bool(enabled) if i==axis else flag for i,flag in enumerate(self.flipped))
+        canvas=self.canvas
+        # 折线和受阻标记缓存的是屏幕坐标。位图保留原方向，绘制时一同镜像。
+        canvas.plan_rect=canvas.record_rect=canvas.alternate_rect=canvas.blocked_rect=None
+        canvas.cancel_drag()
+        if self.names:
+            canvas.describe_point(self.cursor or canvas.fixed_source())
 
     def configure(self,names,limits):
         labels=tuple(map(str,names))
@@ -365,19 +378,27 @@ class _Canvas(W.QWidget):
         # A newly selected point adds a legend key. Reserving its row keeps the
         # displayed angle under the mouse unchanged throughout a small-window drag.
         _,legend_h=self.legend(reserve=True)
-        right=self.width()-max(16,4+fm.horizontalAdvance(format_deg(degrees(self.view.limits[0][1])))//2)
+        ends=max(fm.horizontalAdvance(format_deg(degrees(v))) for v in self.view.limits[0])
+        right=self.width()-max(16,4+ends//2)
         bottom=self.height()-legend_h-2*fm.height()-9
         return C.QRectF(left,top,max(1,right-left),max(1,bottom-top))
+
+    def oriented(self,x,y):
+        # 归一化坐标的镜像是自身的逆变换，鼠标和绘制共用。
+        fx,fy=self.view.flipped
+        return (1.-x if fx else x),(1.-y if fy else y)
 
     def pixel(self,q,rect=None):
         r=self.plot_rect() if rect is None else rect
         (x0,x1),(y0,y1)=self.view.limits
-        return C.QPointF(r.left()+(q[0]-x0)/(x1-x0)*r.width(),r.bottom()-(q[1]-y0)/(y1-y0)*r.height())
+        x,y=self.oriented((q[0]-x0)/(x1-x0),(q[1]-y0)/(y1-y0))
+        return C.QPointF(r.left()+x*r.width(),r.bottom()-y*r.height())
 
     def angles(self,pos,rect):
         (x0,x1),(y0,y1)=self.view.limits
         x=min(1.,max(0.,(pos.x()-rect.left())/rect.width()))
         y=min(1.,max(0.,(rect.bottom()-pos.y())/rect.height()))
+        x,y=self.oriented(x,y)
         return max(x0,min(x1,x0+x*(x1-x0))),max(y0,min(y1,y0+y*(y1-y0)))
 
     def fixed_source(self):
@@ -411,6 +432,10 @@ class _Canvas(W.QWidget):
         a,b=v.names
         use="查找最接近的原录采样" if v.record_mode else "只预览。固定一轴时仅能调整另一轴"
         keys=f"左右键调整 {a}，上下键调整 {b}。每次 1°，按住 Shift 每次 0.1°。{use}。"
+        if v.flipped[0]:
+            keys+=f"{a} 向左增大。"
+        if v.flipped[1]:
+            keys+=f"{b} 向下增大。"
         self.setToolTip(keys)
         vals=[f"{n} {degrees(x):.2f}°" for n,x in zip(v.names,q or ())]
         coords=vals or [a,b]
@@ -430,6 +455,8 @@ class _Canvas(W.QWidget):
         axis,sign=dirs[event.key()]
         if axis==v.constraint.currentData():
             return
+        if v.flipped[axis]:
+            sign=-sign
         q=list(origin)
         q[axis]+=sign*radians(.1 if mod==C.Qt.ShiftModifier else 1.)
         selected=tuple(max(lo,min(hi,val)) for val,(lo,hi) in zip(q,v.limits))
@@ -626,6 +653,12 @@ class _Canvas(W.QWidget):
             return
         r=self.plot_rect()
         fm=self.fontMetrics()
+        fx,fy=v.flipped
+        p.save()
+        if fx or fy:
+            p.translate(r.center())
+            p.scale(-1 if fx else 1,-1 if fy else 1)
+            p.translate(-r.center())
         if v.grid is not None:
             p.drawImage(r,self.grid_image(r))
         else:
@@ -636,8 +669,13 @@ class _Canvas(W.QWidget):
                 blocked=self.grid_samples(w,h)>0 if v.grid is not None else None
                 self.custom_image=render_layers(v.custom_layers,v.limits,w,h,blocked)
             p.drawImage(r,self.custom_image)
+        p.restore()
         h=fm.height()
         xname,yname=v.names
+        if fx:
+            xname="← "+xname
+        if fy:
+            yname="↓ "+yname
         p.setPen(pen(INK))
         p.drawText(C.QRectF(5,0,self.width()-8,h+2),C.Qt.AlignLeft|C.Qt.AlignVCenter,f"{yname} (°)")
         p.drawText(C.QRectF(r.left(),r.bottom()+h+2,r.width(),h+3),C.Qt.AlignCenter,f"{xname} (°)")
@@ -655,7 +693,9 @@ class _Canvas(W.QWidget):
             p.setPen(pen("#ccd3da",1.,C.Qt.DotLine))
             p.drawLine(C.QPointF(r.left(),y),C.QPointF(r.right(),y))
             p.setPen(pen(INK))
-            p.drawText(C.QRectF(1,y-h/2,r.left()-5,h),C.Qt.AlignRight|C.Qt.AlignVCenter,format_deg(tick))
+            # 左下角的横、纵轴端点都可能是带符号的长数字，错开两行刻度。
+            label_top=min(y-h/2,r.bottom()-h)
+            p.drawText(C.QRectF(1,label_top,r.left()-5,h),C.Qt.AlignRight|C.Qt.AlignVCenter,format_deg(tick))
         p.setPen(pen("#7f8993"))
         p.setBrush(C.Qt.NoBrush)
         p.drawRect(r)
