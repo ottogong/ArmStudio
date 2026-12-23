@@ -598,9 +598,11 @@ class TipDrag(C.QObject):
                 o.curve(curve, "#aadde7f6", 1.25, dotted=True)
             zone = self.dead_zone
             if zone:
-                limits = (f"{n} {degrees(lo):.1f}°～{degrees(hi):.1f}°"
-                          for n, lo, hi in zip(zone.names, zone.low, zone.high))
-                o.label("角度范围  " + "    ".join(limits), BLUE)
+                limits = [f"{n} {degrees(lo):.1f}°～{degrees(hi):.1f}°"
+                          for n, lo, hi in zip(zone.names, zone.low, zone.high)]
+                o.label("角度范围  " + "    ".join(limits[:2]), BLUE)
+                if len(limits) > 2:
+                    o.label("腕轴范围  " + limits[2], BLUE)
                 if zone.radius:
                     o.label(f"末端死区  R {zone.radius*1000:g} mm", "#ff7949")
         if self.jog:

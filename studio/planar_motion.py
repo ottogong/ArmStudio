@@ -39,8 +39,8 @@ class PlanarArm:
         self._geometry(joints, chain, engine.data, engine._tip)
         zone = getattr(engine, "dead_zone", None) if constrained else None
         if zone is not None:
-            self.low = np.array(zone.low)
-            self.high = np.array(zone.high)
+            self.low = np.array(zone.low[:2])
+            self.high = np.array(zone.high[:2])
 
     @classmethod
     def from_frozen(cls, scene):
@@ -57,6 +57,8 @@ class PlanarArm:
     def _geometry(self, joints, chain, data, tip):
         if len(chain) < 2 or any(joints[n].kind != "hinge" for n in chain):
             raise ValueError("需要两根平行的主动旋转轴")
+        # 同心腕轴只改变工具朝向。保留它的模型限位供死区使用，XY 逆解仍为两轴。
+        self.angle_limits = tuple((n, joints[n].minimum, joints[n].maximum) for n in chain[:3])
         self.names = tuple(chain[:2])
         pair = [joints[n] for n in self.names]
         a, b = (j.index for j in pair)

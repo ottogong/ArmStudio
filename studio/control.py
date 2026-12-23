@@ -179,14 +179,19 @@ class Session(CspaceAPI):
             if layer.kind == "grid":
                 self.cspace_layers[name] = layer.project(self.engine)
 
-    def set_dead_zone(self, radius=0, *, center=None, j1=None, j2=None):
-        """替换本会话的平面末端禁入圆（mm）和两轴规划范围（度）。不改模型。"""
+    def set_dead_zone(self, radius=0, *, center=None, j1=None, j2=None, j3=None):
+        """替换本会话的平面末端禁入圆（mm）和前三根主动转轴的规划范围（度）。"""
         from .dead_zone import DeadZone
         from .planar_motion import PlanarArm
         arm = PlanarArm(self.engine, constrained=False)
-        zone = DeadZone.make(arm, radius, center=center, j1=j1, j2=j2)
+        zone = DeadZone.make(arm, radius, center=center, j1=j1, j2=j2, j3=j3)
         self._replace_dead_zone(zone)
         return zone.as_dict()
+
+    def get_dead_zone(self):
+        """读取当前会话的有效死区。未设置或清除后返回 None。"""
+        zone = self.engine.dead_zone
+        return zone.as_dict() if zone is not None else None
 
     def clear_dead_zone(self):
         """移除自定义死区，恢复模型的角度范围。"""

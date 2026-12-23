@@ -237,9 +237,9 @@ def plan(scene,targets,*,search=True,max_checks=18000,timeout=5.,seed=19,cancell
             arm = scene.zone_arm
             pose = scene.start_pose.copy()
             pose[scene.addr] = a
-            qa = pose[scene.zone_addr]
+            qa = pose[scene.zone_addr[:2]]
             pose[scene.addr] = b
-            qb = pose[scene.zone_addr]
+            qb = pose[scene.zone_addr[:2]]
             crossing = scene.dead_zone.crossing_fraction(arm, qa, qb, arm.point(qa), arm.point(qb))
         for i in range(1,n+1):
             if crossing is not None and crossing < i/n:

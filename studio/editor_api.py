@@ -32,7 +32,8 @@ HELP = {
     "draw_cspace_points": "在双轴构型空间标出一组点。传入两轴角度对（度），或带 i、j 的格点。格点默认沿用最近一次绘制网格的 origin 和 step。可用颜色名或 0 到 1 的 RGB 三元组。",
     "draw_cspace_path": "按顺序连接两轴角度对（度）或带 i、j 的格点，格点默认沿用最近网格的 origin 和 step。在双轴构型空间选「图层 → 预览路径」查看三维姿态。画线不会执行运动或检查碰撞。",
     "clear_cspace": "清除指定名称的自定义构型图层。省略名称会清除全部自定义构型图层，保留三维矩形和原生碰撞图。",
-    "set_dead_zone": "替换本次会话的末端死区。radius 为半径（mm），默认圆心跟随肩轴，也可给世界 XY 的 center（mm）。j1、j2 是前两主动转轴的允许角度对（度），取与模型的交集。返回实际范围和裁剪轴。拖动末端、全域和构型试算共用，直接写关节命令不受此约束。",
+    "set_dead_zone": "替换会话死区。radius 是半径（mm），默认圆心跟随肩轴，也可给世界 XY 的 center（mm）。j1、j2 和可选 j3 是末端链前三根主动转轴的允许范围（度），取与模型限位的交集。j3 需要同心腕轴。返回实际范围和裁剪轴。双轴图只显示前两轴，试算检查腕角。直接写关节命令不受此约束。",
+    "get_dead_zone": "读取当前会话的有效死区。返回 center、radius（mm）、j1、j2、j3（度）和 clipped 裁剪轴列表。双轴模型的 j3 为 None。未设置死区或已清除时返回 None。",
     "clear_dead_zone": "清除自定义禁入圆和角度范围，恢复模型原始限位。也可用「场景 → 清除自定义死区」。",
     "contacts": "读取当前接触对及几何距离（m），负值代表穿入。",
     "set_target": "发送一个主动关节的位置目标。转动轴用 rad，滑动轴用 m；wait 或 step 后读取实际反馈。",
@@ -183,8 +184,8 @@ def _cspace_example(name, session):
     if len(axes) != 2:
         return ""
     zone = session.engine.dead_zone
-    if zone and zone.names == axes:
-        bounds = zip(zone.low, zone.high)
+    if zone and zone.names[:2] == axes:
+        bounds = zip(zone.low[:2], zone.high[:2])
     else:
         joints = session.engine._joints
         bounds = [(joints[n].minimum, joints[n].maximum) for n in axes]
@@ -270,10 +271,21 @@ def example(name,session):
     if name=="mark":
         return 'arm.mark("开始观察")'
     if name=="set_dead_zone":
-        return ('# 双轴平面臂。半径用毫米，角度范围用度。\n'
-                'zone = arm.set_dead_zone(radius=120, j1=(-45, 110), j2=(30, 160))\n'
+        from .planar_motion import PlanarArm
+        try:
+            wrist = len(PlanarArm(session.engine).angle_limits) >= 3
+        except ValueError:
+            wrist = False
+        j3 = ', j3=(-90, 90)' if wrist else ''
+        return ('# 半径用毫米，角度范围用度。同心腕轴可用 j3 限制。\n'
+                f'zone = arm.set_dead_zone(radius=120, j1=(-45, 110), j2=(30, 160){j3})\n'
                 'print("实际死区和角度范围", zone)\n'
                 '# 运行结束后点击「拖动末端」和「全域」')
+    if name=="get_dead_zone":
+        return ('zone = arm.get_dead_zone()\n'
+                'print("当前死区", zone)\n'
+                'if zone is not None and zone["j3"] is not None:\n'
+                '    print("腕轴允许角度", zone["j3"])')
     if name=="clear_dead_zone":
         return 'arm.clear_dead_zone()'
     if name=="draw_rect":

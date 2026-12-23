@@ -164,7 +164,7 @@ class GridLayer:
                 raise ValueError("构型网格角度或步长超出范围")
             axes.append(np.deg2rad(a + np.arange(n)*s))
         dead = engine.dead_zone
-        limits = self.limits if dead is None else tuple(zip(dead.low, dead.high))
+        limits = self.limits if dead is None else tuple(zip(dead.low[:2], dead.high[:2]))
         ok = [(q >= lo-1e-9) & (q <= hi+1e-9) for q, (lo, hi) in zip(axes, limits)]
         valid = ok[0][:, None] & ok[1][None, :]
         x, y = self.xy[:, :, 0], self.xy[:, :, 1]

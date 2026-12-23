@@ -32,11 +32,11 @@ def plan_position(engine, xyz, duration=1.5, tolerance=0.0005):
             # 和拖动预览一样，先查反馈到现有命令，再查命令到新目标。
             poses = (seed[axes], command, q[axes])
             for i, angles in enumerate(poses):
-                point = arm.point(angles)
+                point = arm.point(angles[:2])
                 issue = zone.hit(point, angles)
                 if not issue and i:
-                    prev = poses[i-1]
-                    if zone.crossing_fraction(arm, prev, angles, arm.point(prev), point) is not None:
+                    prev = poses[i-1][:2]
+                    if zone.crossing_fraction(arm, prev, angles[:2], arm.point(prev), point) is not None:
                         issue = "路径穿过圆形死区"
                 if issue:
                     ok, reason = False, issue

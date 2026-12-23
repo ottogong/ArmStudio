@@ -1,4 +1,4 @@
-"""水平双轴臂的会话约束。脚本用毫米和度，几何及规划统一用米和弧度。"""
+"""水平双轴臂与可选同心腕轴的会话约束。脚本用毫米和度，内部用米和弧度。"""
 from dataclasses import dataclass
 from math import cos, degrees, hypot, pi, radians, sin, tau
 
@@ -14,15 +14,15 @@ _ANGLE_EPS = 1e-9  # 与双轴逆解的限位比较一致
 class DeadZone:
     center: tuple[float, float]
     radius: float
-    names: tuple[str, str]
-    low: tuple[float, float]
-    high: tuple[float, float]
+    names: tuple[str, ...]
+    low: tuple[float, ...]
+    high: tuple[float, ...]
     clipped: tuple[str, ...]
     _center_mm: tuple[float, float] | None
     _angles_deg: tuple[tuple[float, float] | None, ...]
 
     @classmethod
-    def make(cls, arm, radius=0, *, center=None, j1=None, j2=None):
+    def make(cls, arm, radius=0, *, center=None, j1=None, j2=None, j3=None):
         """以未收窄的 PlanarArm 为基准，重复设置时重新计算交集。"""
         if hypot(*arm.normal[:2]) > 1e-7:
             raise ValueError("自定义死区需要平行于世界 XY 的双轴运动平面")
@@ -35,14 +35,17 @@ class DeadZone:
             center = _vector(center, 2, "center")
             xy = tuple(v / 1000 for v in center)
 
-        low, high = list(map(float, arm.low)), list(map(float, arm.high))
+        if j3 is not None and len(arm.angle_limits) < 3:
+            raise ValueError("j3 需要末端运动链上的第三根主动转轴")
+        names, model_low, model_high = zip(*arm.angle_limits)
+        low, high = list(map(float, model_low)), list(map(float, model_high))
         clipped = []
         angles = tuple(None if pair is None else _vector(pair, 2, f"j{i+1}")
-                       for i, pair in enumerate((j1, j2)))
+                       for i, pair in enumerate((j1, j2, j3)))
         for i, limits in enumerate(angles):
             if limits is None:
                 continue
-            name = arm.names[i]
+            name = names[i]
             lo, hi = map(radians, limits)
             if lo >= hi:
                 raise ValueError(f"{name} 的最小角必须小于最大角")
@@ -51,20 +54,21 @@ class DeadZone:
             low[i], high[i] = max(lo, low[i]), min(hi, high[i])
             if high[i] - low[i] <= _ANGLE_EPS:
                 raise ValueError(f"{name} 的角度范围与模型限位没有有效交集")
-        return cls(xy, radius / 1000, tuple(arm.names), tuple(low), tuple(high),
+        return cls(xy, radius / 1000, names, tuple(low), tuple(high),
                    tuple(clipped), center, angles)
 
     def rebind(self, arm):
         """基座移动或模型限位改变后，按原始输入重算，显式世界圆心保持固定。"""
-        j1, j2 = self._angles_deg
-        return self.make(arm, self.radius * 1000, center=self._center_mm, j1=j1, j2=j2)
+        j1, j2, j3 = self._angles_deg
+        return self.make(arm, self.radius * 1000, center=self._center_mm, j1=j1, j2=j2, j3=j3)
 
     def as_dict(self):
         def limits(i):
             return tuple(round(degrees(q), 9) for q in (self.low[i], self.high[i]))
 
         return dict(center=tuple(v * 1000 for v in self.center), radius=self.radius * 1000,
-                    j1=limits(0), j2=limits(1), clipped=list(self.clipped))
+                    j1=limits(0), j2=limits(1), j3=limits(2) if len(self.names) == 3 else None,
+                    clipped=list(self.clipped))
 
     @property
     def _inner(self):

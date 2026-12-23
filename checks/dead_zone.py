@@ -1,10 +1,11 @@
-"""临时 V2 工程中验证 F5 死区、双视图、全域拖动和构型空间。"""
+"""在临时双轴和腕关节工程中验证 F5 死区、全域拖动、路径试算和构型空间。"""
 import argparse
 import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from xml.etree import ElementTree as ET
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import numpy as np
@@ -25,7 +26,14 @@ from studio.workbench_editor_api import ApiReference
 SCRIPT = """arm.draw_rect("工作区", (0, 150), (400, 300))
 info = arm.set_dead_zone(radius=140, j1=(-40, 80), j2=(30, 180))
 assert abs(info["j2"][1] - 160) < 1e-6 and info["clipped"] == ["J2"]
+assert info["j3"] is None and arm.get_dead_zone() == info
 arm.reset()
+"""
+
+WRIST_SCRIPT = """arm.clear_dead_zone()
+assert arm.get_dead_zone() is None
+info = arm.set_dead_zone(radius=100, j1=(-20, 100), j2=(30, 150), j3=(-60, 70))
+assert tuple(info["j3"]) == (-60, 70) and arm.get_dead_zone() == info
 """
 
 
@@ -39,7 +47,7 @@ def run_editor(w, entry):
         editor.code.setFocus()
         await_condition(editor.code.hasFocus, "编辑器未获得焦点")
 
-    for name in ("set_dead_zone", "clear_dead_zone"):
+    for name in ("set_dead_zone", "get_dead_zone", "clear_dead_zone"):
         inserted = []
 
         def insert():
@@ -137,6 +145,60 @@ def check_views(w):
     await_condition(lambda: all(v.image == base for v, base in zip(views, before)), "清除后底图未恢复")
 
 
+def check_wrist(w, tmp):
+    # 公开示例的腕部改为 ±90°，移开桌面和工件，单独考察会话角度约束。
+    project = copy_template(ROOT / "examples/Arm500_R2", tmp / "腕轴")
+    project.data["scene"] = []
+    path = project.root / project.data["robot"]
+    model = ET.parse(path)
+    limits = f"{-np.pi / 2} {np.pi / 2}"
+    model.find(".//body[@name='wrist']").set("euler", "0 0 0")
+    model.find(".//joint[@name='J3']").attrib.update(range=limits, ref="0")
+    model.find(".//position[@joint='J3']").set("ctrlrange", limits)
+    model.write(path, encoding="utf-8")
+    entry = "scripts/腕部角度.py"
+    (project.root / entry).write_text(WRIST_SCRIPT, encoding="utf8")
+    project.data["scripts"].insert(0, entry)
+    project.save()
+    assert w.open_project(project.root)
+    arm = w.session
+    assert arm.get_dead_zone() is None
+    run_editor(w, entry)
+    info = arm.get_dead_zone()
+    np.testing.assert_allclose(info["j3"], (-60, 70))
+    np.testing.assert_allclose(np.rad2deg(PlanarArm(arm.engine).high), (100, 150))
+    # 二维构型图可以选中 J3，也可以把腕角冻结在图外。
+    wrist = freeze(arm, ("J3", "J1"))
+    for angle, blocked in ((-61, True), (-60, False), (70, False), (71, True)):
+        assert wrist.point(np.deg2rad((angle, 30)))["blocked"] == blocked
+    goal = PlanarArm(arm.engine).point(np.deg2rad((30, 100)))
+    assert arm.plan_position(goal)["ok"]
+    scene = FrozenScene(arm, ["J3"])
+    assert plan(scene, {"J3": np.deg2rad(55)}, search=False).ok
+    assert plan(scene, {"J3": np.deg2rad(80)}, search=False).code == "goal_collision"
+    trial = arm.preview_trajectory([(1.5, {"J3": np.deg2rad(80)})])
+    assert not trial["ok"] and trial["first_hit"]["kind"] == "dead_zone"
+    arm.reset({"J3": np.deg2rad(80)})
+    assert freeze(arm).point(np.deg2rad((30, 95)))["blocked"]
+    assert "J3" in arm.plan_position(goal)["reason"]
+    arm.reset()
+    for bad in ((1,), (2, 2), (4, -4), (-120, -90), (95, 120), (0, np.nan)):
+        try:
+            arm.set_dead_zone(j3=bad)
+        except ValueError:
+            assert arm.get_dead_zone() == info
+        else:
+            raise AssertionError(bad)
+
+    clipped = arm.set_dead_zone(j3=(-120, 80))
+    np.testing.assert_allclose(clipped["j3"], (-90, 80))
+    assert clipped["clipped"] == ["J3"] and wrist.stale(arm)
+    np.testing.assert_allclose(arm.set_dead_zone(j1=(-20, 100))["j3"], (-90, 90))
+    arm.clear_dead_zone()
+    assert arm.get_dead_zone() is None
+    assert not freeze(arm, ("J3", "J1")).point(np.deg2rad((80, 30)))["blocked"]
+
+
 def exercise(w, entry, tmp, capture):
     arm = w.session
     manifest = (arm.project.root / "project.json").read_bytes()
@@ -157,7 +219,8 @@ def exercise(w, entry, tmp, capture):
     assert not check["ok"] and check["first_hit"]["kind"] == "dead_zone"
     assert freeze(arm, ("J2", "J1")).point(folded[::-1])["blocked"]
     for bad in (dict(radius=-1), dict(radius=True), dict(radius=float("inf")), dict(center=(1,)),
-                dict(j1=(40, 30)), dict(j2=(163, 180)), dict(j2=(20, float("nan")))):
+                dict(j1=(40, 30)), dict(j2=(163, 180)), dict(j2=(20, float("nan"))),
+                dict(j3=(-60, 70))):
         try:
             arm.set_dead_zone(**bad)
         except ValueError:
@@ -202,6 +265,7 @@ def exercise(w, entry, tmp, capture):
         np.testing.assert_allclose(w.session.engine.dead_zone.center, expected, atol=1e-8)
     other = copy_template(ROOT / "examples/bench", tmp / "新工程")
     assert w.open_project(other.root) and w.session.engine.dead_zone is None
+    check_wrist(w, tmp)
 
 
 if __name__ == "__main__":
@@ -228,7 +292,7 @@ if __name__ == "__main__":
         window.show()
         try:
             exercise(window, entry, tmp, args.capture)
-            print("F1 插入与 F5、角度交集、全域刷新、拖动、圆边及穿圈、构型快照、双视图、底座改位和工程隔离通过")
+            print("F1 插入与 F5、腕角读回与交集、全域刷新、拖动、圆边及穿圈、构型快照、双视图、底座改位和工程隔离通过")
         finally:
             with patch.object(W.QMessageBox, "question", return_value=W.QMessageBox.Discard):
                 window.close()
