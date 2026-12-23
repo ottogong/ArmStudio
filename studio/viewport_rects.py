@@ -12,6 +12,7 @@ COLORS = {
     "white": (1., 1., 1.), "yellow": (1., .80, .10),
     "red": (1., .13, .10), "green": (.04, .93, .34), "blue": (.08, .44, 1.),
     "cyan": (.04, .90, 1.), "orange": (1., .43, .05), "magenta": (.98, .16, .80),
+    "purple": (.255, .05, .47),
 }
 
 
@@ -59,9 +60,13 @@ class Rect:
     z: float
     fill: float
     width: float
+    dashed: bool = False
+    zone: bool = True
 
     @classmethod
-    def make(cls, center, size, color, angle, z, fill, width):
+    def make(cls, center, size, color, angle, z, fill, width, *, dashed=False, zone=True):
+        if not isinstance(dashed, bool) or not isinstance(zone, bool):
+            raise ValueError("dashed 和 zone 必须为 True 或 False")
         center = _vector(center, 2, "center")
         size = _vector(size, 2, "size")
         width = _number(width, "width")
@@ -72,14 +77,15 @@ class Rect:
         if not 0 <= fill <= 1:
             raise ValueError("填充不透明度 fill 必须在 0 到 1 之间")
         return cls(center, size, rgb, _number(angle, "angle") % 360,
-                   _number(z, "z"), fill, width)
+                   _number(z, "z"), fill, width, dashed, zone)
 
     @cached_property
     def boxes(self):
         # 边框向内画，最外缘就是用户指定的边界。略高于桌面网格，避免共面闪烁。
         x, y = self.center
         w, h = self.size
-        t = self.width
+        # 小矩形也留出内部和短边缺口，避免过粗的虚线把整个框填满。
+        t = min(self.width, min(w, h)/5) if self.dashed else self.width
         a = radians(self.angle)
         c, s = cos(a), sin(a)
         matrix = np.array([c, -s, 0, s, c, 0, 0, 0, 1.])
@@ -89,12 +95,25 @@ class Rect:
             half = np.array([sx, sy, .10]) / 2000
             return half, pos, matrix, np.array((*self.rgb, alpha), np.float32)
 
-        if min(w, h) <= 2*t:
+        if t == 0 or min(w, h) <= 2*t:
             return [box(0, 0, w, h)]
+
+        def segments(length):
+            # 每边两端都有实段，四角闭合。按线宽安排节距，并限制单框的装饰几何数。
+            if not self.dashed:
+                yield 0., length
+                return
+            count = max(2, round(min(16, length/(5.5*t))))
+            pitch = length / (count - .4)
+            for i in range(count):
+                yield (i - (count-1)/2) * pitch, .6 * pitch
+
         parts = []
         for sign in (-1, 1):
-            parts.append(box(0, sign*(h-t)/2, w, t))
-            parts.append(box(sign*(w-t)/2, 0, t, h-2*t))
+            for offset, span in segments(w):
+                parts.append(box(offset, sign*(h-t)/2, span, t))
+            for offset, span in segments(h-2*t):
+                parts.append(box(sign*(w-t)/2, offset, t, span))
         if self.fill:
             parts.append(box(0, 0, w-2*t, h-2*t, self.fill))
         return parts

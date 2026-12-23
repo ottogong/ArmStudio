@@ -26,9 +26,9 @@ HELP = {
     "frames": "取同一步的坐标系快照。用 .names 枚举、.pose() 读取相对位姿、.transform_point() 和 .transform_direction() 换算点和方向。相机采用 OpenCV 轴。",
     "measure": "在当前仿真时刻记录自定义数值。给出名称、数值、单位，缺测用 None；运行分析可看原始测量与导出 CSV。",
     "mark": "在当前仿真时刻留下具名事件，可在运行分析的脚本测量中定位。",
-    "draw_rect": "在三维视图的世界 XY 平面画矩形，同名更新。中心 (x, y)、尺寸 (全宽, 全长)、高度 z 和线宽 width 用 mm，angle 用度，俯视逆时针为正。color 用颜色名或 0 到 1 的 RGB 三元组。fill 为填充不透明度，0 只画边框。",
-    "clear_rects": "按名称清除一个矩形，省略名称可清除全部矩形。重置仿真和同步方块会保留标注，也可用「场景 → 清除脚本画框」清空。",
-    "draw_cspace": "在「场景 → 双轴构型空间」显示 grid[i][j]。origin 和 step 用度，x、y 用世界毫米。返回各矩形内符合限位和死区约束的格点列表。blocks 可提供方块角度。zone_fill 默认沿用各矩形的 fill，0 只画轮廓，1 不透明。",
+    "draw_rect": "在世界 XY 平面画矩形，同名更新。dashed=True 画虚线边框，zone=False 仅在三维视图标注，适合显示试夹时的手指位置。中心、完整边长、z 和线宽 width 用 mm，边框向内绘制。angle 用度，俯视逆时针为正。color 用颜色名或 0 到 1 的 RGB 三元组。fill 为填充不透明度，0 只画边框。",
+    "clear_rects": "传 name 清除一个矩形，或用非空 prefix 按名称前缀批量清除，两者不能同时指定。无参数时清除全部矩形，也可用「场景 → 清除脚本画框」清空。重置仿真和同步方块会保留标注。",
+    "draw_cspace": "在「场景 → 双轴构型空间」显示 grid[i][j]。origin 和 step 用度，x、y 用世界毫米。返回各区域内符合限位和死区约束的格点列表，跳过 zone=False 的矩形。blocks 可提供方块角度。zone_fill 默认沿用各矩形的 fill，0 只画轮廓，1 不透明。",
     "draw_cspace_points": "在双轴构型空间标出一组点。传入两轴角度对（度），或带 i、j 的格点。格点默认沿用最近一次绘制网格的 origin 和 step。可用颜色名或 0 到 1 的 RGB 三元组。",
     "draw_cspace_path": "按顺序连接两轴角度对（度）或带 i、j 的格点，格点默认沿用最近网格的 origin 和 step。在双轴构型空间选「图层 → 预览路径」查看三维姿态。画线不会执行运动或检查碰撞。",
     "clear_cspace": "清除指定名称的自定义构型图层。省略名称会清除全部自定义构型图层，保留三维矩形和原生碰撞图。",
@@ -277,10 +277,15 @@ def example(name,session):
     if name=="clear_dead_zone":
         return 'arm.clear_dead_zone()'
     if name=="draw_rect":
-        return ('arm.draw_rect("目标区", center=(0, 150), size=(120, 70),\n'
-                '              color="cyan", angle=15, fill=0.2)')
+        return ('# 在 (0, 150) 两侧画一对试夹框，中间留出 50 mm\n'
+                'arm.clear_rects(prefix="示例试夹/")\n'
+                'for side, x in (("左", -38.5), ("右", 38.5)):\n'
+                '    arm.draw_rect("示例试夹/" + side, (x, 150), (27, 11), "purple",\n'
+                '                  z=52, width=1.5, fill=0.12, dashed=True, zone=False)')
     if name=="clear_rects":
-        return 'arm.clear_rects("目标区")\n# arm.clear_rects()  # 清除全部矩形'
+        return ('arm.clear_rects(prefix="示例试夹/")  # 只清除示例试夹框\n'
+                '# arm.clear_rects("目标区")  # 按完整名称清除一个矩形\n'
+                '# arm.clear_rects()  # 清除全部矩形')
     if name in ("draw_cspace", "draw_cspace_points", "draw_cspace_path"):
         return _cspace_example(name, session)
     if name == "clear_cspace":

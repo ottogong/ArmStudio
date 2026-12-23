@@ -20,7 +20,27 @@ from studio.ui import MainWindow
 SCRIPT = """arm.draw_rect("暂存", (60, -65), (80, 40), "yellow", fill=1)
 arm.clear_rects("暂存")
 arm.draw_rect("起点", (-80, -60), (100, 32), "magenta", angle=30, z=4, width=3, fill=.9)
+arm.draw_rect("试夹/旧", (60, -65), (80, 40), "yellow", fill=1)
+arm.clear_rects(prefix="试夹/")
+arm.draw_rect("试夹/左", (60, -65), (27, 11), "cyan", angle=30, width=1.2, fill=.5, dashed=True, zone=False)
 """
+
+
+def check_finger(engine):
+    # 在俯视图沿旋转后的长边取样，检查实段、间隔及半透明中心，不规定虚线段数。
+    image = engine.render(480, 320, 90, -89.9, .08, [.060, -.065, 0])
+    frame = engine.pick_frame(None, False)
+    c, s = np.cos(np.pi/6), np.sin(np.pi/6)
+
+    def cyan(x, y):
+        point = np.array([60 + c*x - s*y, -65 + s*x + c*y, 0]) / 1000
+        u, v = frame.project(point)
+        r, g, b = image[int(v*320), int(u*480)].astype(int)
+        return min(g, b) - r
+
+    edge = np.array([cyan(x, 4.9) for x in np.linspace(-12, 12, 81)])
+    assert np.any(np.diff(np.flatnonzero(edge > 100)) > 1), edge
+    assert edge.min() < 40 < cyan(0, 0) < edge.max() - 30, edge
 
 
 def exercise(w, tmp):
@@ -63,7 +83,9 @@ def exercise(w, tmp):
     w.runner.start(entry, command_clock=True)
     await_condition(lambda: not w.runner.active, "F5 脚本未结束")
     assert w.runner.last_result == "脚本完成", w.runner.last_failure
-    await_condition(lambda: painted(True, True, False, False), "F5 绘制或逆时针旋转失败")
+    await_condition(lambda: painted(True, True, False, True), "F5 绘制或逆时针旋转失败")
+    assert set(arm.engine.viewport_rects) == {"起点", "试夹/左"}
+    check_finger(arm.engine)
     assert arm.clock == 0 and arm.status == "paused"
     assert (arm.engine.state(), arm.sensors()) == (physics, sensors)
     assert [v.tools.snapshot() for v in views] == cameras
@@ -71,9 +93,16 @@ def exercise(w, tmp):
     for key in ("bgr", "depth"):
         assert np.array_equal(rgbd[key], after[key], equal_nan=True), key
 
+    for bad in ({"prefix": ""}, {"prefix": " "}, {"prefix": 1}, {"name": "起点", "prefix": "试夹/"}):
+        with np.testing.assert_raises(ValueError):
+            arm.clear_rects(**bad)
+    assert set(arm.engine.viewport_rects) == {"起点", "试夹/左"}
+    arm.clear_rects(prefix="试夹/")
+    await_condition(lambda: painted(True, True, False, False), "按前缀清除失败")
     arm.draw_rect("起点", (60, -65), (80, 40), (0, 1, 1), fill=1)
     await_condition(lambda: painted(False, False, False, True), "同名改位未刷新")
-    for bad in ({"fill": 2}, {"angle": float("nan")}, {"color": (0, 0, 2)}, {"width": -1}):
+    for bad in ({"fill": 2}, {"angle": float("nan")}, {"color": (0, 0, 2)}, {"width": -1},
+                {"dashed": 1}, {"zone": "False"}):
         try:
             arm.draw_rect("起点", (0, 0), (10, 10), **bad)
         except ValueError:

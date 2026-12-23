@@ -97,9 +97,10 @@ class _RemoteArm(CspaceAPI):
     def set_dead_zone(self, radius=0, *, center=None, j1=None, j2=None):
         return self._call("set_dead_zone", radius, center, j1, j2)
     def clear_dead_zone(self): return self._call("clear_dead_zone")
-    def draw_rect(self, name, center, size, color="white", *, angle=0, z=0, fill=0.0, width=2.0):
-        return self._call("draw_rect", name, center, size, color, angle, z, fill, width)
-    def clear_rects(self, name=None): return self._call("clear_rects", name)
+    def draw_rect(self, name, center, size, color="white", *, angle=0, z=0, fill=0.0, width=2.0,
+                  dashed=False, zone=True):
+        return self._call("draw_rect", name, center, size, color, angle, z, fill, width, dashed, zone)
+    def clear_rects(self, name=None, *, prefix=None): return self._call("clear_rects", name, prefix)
     def set_target(self, name, value): return self._call("set_target", name, value)
     def begin_live_jog(self, path, rates, model, lead):
         self._call("begin_live_jog", path, rates, model, lead)
@@ -484,8 +485,14 @@ class ScriptRunner:
             self.pipe.send((True, zone))
             return
         if name == "draw_rect":
-            key, center, size, color, angle, z, fill, width = args
-            self.session.draw_rect(key, center, size, color, angle=angle, z=z, fill=fill, width=width)
+            key, center, size, color, angle, z, fill, width, dashed, zone = args
+            self.session.draw_rect(key, center, size, color, angle=angle, z=z, fill=fill, width=width,
+                                   dashed=dashed, zone=zone)
+            self.pipe.send((True, None))
+            return
+        if name == "clear_rects":
+            key, prefix = args
+            self.session.clear_rects(key, prefix=prefix)
             self.pipe.send((True, None))
             return
         change_profile = name == "transmission" and args[0] is not None
@@ -539,7 +546,7 @@ class ScriptRunner:
             self.session.start()
         elif name in {"state","robot","waypoint_model","plan_position","plan_pose","joints","contacts","pose","frames","set_target","begin_live_jog","update_live_jog","end_live_jog","reset","pause","stop","start","step",
                       "capture","capture_set","cameras","sensors","show_image","project_dir","start_recording","stop_recording",
-                      "clear_rects","clear_dead_zone"}:
+                      "clear_dead_zone"}:
             result = getattr(self.session, name)(*args)
             if name == "start_recording":
                 self._sample()

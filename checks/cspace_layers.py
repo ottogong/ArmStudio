@@ -28,7 +28,9 @@ def headless(arm):
     arm.draw_rect("部分", (0, 10), (40, 10), "blue", angle=90, fill=.25)
     arm.draw_rect("斜线", (10, 10), (30, 6), "green", angle=45)
     arm.draw_rect("远处", (900, 900), (10, 10))
+    arm.draw_rect("试夹/左", (10, 10), (27, 11), dashed=True, zone=False)
     zones = arm.draw_cspace("投影", grid, **params, blocks={"R1": SimpleNamespace(angle=17)})
+    assert set(zones) == {"部分", "斜线", "远处"}
     assert zones["部分"] == grid[0] and zones["远处"] == []
     assert zones["斜线"] == [grid[i][i] for i in range(3)]
     assert zones["斜线"][0] is zones["部分"][0] is grid[0][0]
@@ -54,6 +56,16 @@ def headless(arm):
         assert arm.cspace_layers["投影"] is layer
 
     # 先有图层，再增删或改动矩形。原先拿到的脚本名单仍保留当时的格点。
+    assert set(layer.zones) == set(zones)
+    for enabled in (True, False, True):
+        arm.draw_rect("试夹/左", (10, 10), (27, 11), dashed=True, zone=enabled)
+        current = arm.cspace_layers["投影"].zones
+        assert ("试夹/左" in current) == enabled
+        if enabled:
+            assert current["试夹/左"].mask[1, 1]
+    arm.draw_rect("试夹/右", (20, 10), (27, 11), zone=False)
+    arm.clear_rects(prefix="试夹/")
+    assert set(arm.cspace_layers["投影"].zones) == set(arm.engine.viewport_rects) == set(zones)
     arm.draw_rect("远处", (20, 30), (2, 2))
     assert arm.cspace_layers["投影"].zones["远处"].mask[2, 3] and zones["远处"] == []
     arm.clear_rects("远处")
@@ -121,8 +133,9 @@ grid[29][22].ids = ["R8"]
 grid.marked = [target, grid[29][22]]
 arm.draw_rect("范围", (0, 0), (1500, 1500), fill=.1)
 arm.draw_rect("目标", (target.x, target.y), (4, 4), "blue")
+arm.draw_rect("试夹/左", (target.x, target.y), (27, 11), dashed=True, zone=False)
 zones = arm.draw_cspace("方块", grid, origin=(-20, 30), step=(3, 4), blocks={"B7": Block()}, zone_fill=.4)
-assert zones["目标"] == [target]
+assert zones["目标"] == [target] and "试夹/左" not in zones
 arm.draw_cspace_points("候选", zones["目标"])
 arm.draw_cspace_path("路线", [grid[0][0], target])
 arm.clear_cspace("候选")
@@ -175,6 +188,7 @@ def desktop(w, entry):
     assert w.runner.last_result == "脚本完成", w.runner.last_failure
     assert editor.close()
     assert set(arm.cspace_layers) == {"方块", "路线"}
+    assert "试夹/左" in arm.engine.viewport_rects and "试夹/左" not in arm.cspace_layers["方块"].zones
     assert arm.engine.viewport_rects["范围"].fill == .1
     np.testing.assert_allclose(arm.cspace_layers["路线"].points, np.deg2rad([[-20, 30], [10, 90]]))
 

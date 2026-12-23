@@ -173,6 +173,8 @@ class GridLayer:
         zones = {}
         if self.project_zones:
             for key, rect in engine.viewport_rects.items():
+                if not rect.zone:
+                    continue
                 # 逆旋转到矩形自己的坐标系，不把不可达的角点吸到关节边界。
                 dx, dy = x-rect.center[0], y-rect.center[1]
                 a = radians(rect.angle)

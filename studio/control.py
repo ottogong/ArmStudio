@@ -198,30 +198,43 @@ class Session(CspaceAPI):
             self.engine.rect_revision += 1
             self._project_cspace()
 
-    def draw_rect(self, name, center, size, color="white", *, angle=0, z=0, fill=0.0, width=2.0):
-        """按世界 XY 中心和全尺寸（毫米）画框。正角度为俯视逆时针，单位为度。"""
+    def draw_rect(self, name, center, size, color="white", *, angle=0, z=0, fill=0.0, width=2.0,
+                  dashed=False, zone=True):
+        """在世界 XY 平面画框（毫米、度）。dashed 切换虚线，zone=False 只标注三维视图。"""
         from .viewport_rects import Rect, rect_name
         name = rect_name(name)
-        rect = Rect.make(center, size, color, angle, z, fill, width)
+        rect = Rect.make(center, size, color, angle, z, fill, width, dashed=dashed, zone=zone)
         engine = self.engine
-        if engine.viewport_rects.get(name) != rect:
+        previous = engine.viewport_rects.get(name)
+        if previous != rect:
             engine.viewport_rects[name] = rect
             engine.rect_revision += 1
-            self._project_cspace()
+            if rect.zone or (previous is not None and previous.zone):
+                self._project_cspace()
 
-    def clear_rects(self, name=None):
-        """移除一个具名矩形，无参数时清空本次会话的所有矩形。"""
+    def clear_rects(self, name=None, *, prefix=None):
+        """按名称或非空前缀移除矩形，省略两者时清空本次会话所有矩形。"""
         from .viewport_rects import rect_name
         engine = self.engine
         rects = engine.viewport_rects
-        if name is None:
-            if not rects:
-                return
-            rects.clear()
-        elif rects.pop(rect_name(name), None) is None:
+        if prefix is not None:
+            if name is not None:
+                raise ValueError("name 和 prefix 只能指定一个")
+            if not isinstance(prefix, str) or not prefix.strip():
+                raise ValueError("prefix 必须是非空字符串")
+            keys = [key for key in rects if key.startswith(prefix)]
+        elif name is not None:
+            keys = [name] if rect_name(name) in rects else []
+        else:
+            keys = list(rects)
+        if not keys:
             return
+        reproject = any(rects[key].zone for key in keys)
+        for key in keys:
+            del rects[key]
         engine.rect_revision += 1
-        self._project_cspace()
+        if reproject:
+            self._project_cspace()
 
     def contacts(self):
         return self.state()["contacts"]
