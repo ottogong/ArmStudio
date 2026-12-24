@@ -12,6 +12,7 @@ TEMPLATES = {
     "search": ("size = 16, 24\ndensity = 0.2, 0.3", "search_time, expanded, cost"),
     "sorting": ("clearance = 0, 1", "picked, deadlocks, distance"),
     "minimal": ("threshold = 0.5, 0.8", "score"),
+    "drive": ("backlash = 0, 0.004\nkp = 20, 30", "rmse, final_error, vibration_rms, peak_effort, duration_s"),
 }
 
 
@@ -196,11 +197,30 @@ class ExperimentConfig:
         kind = self.template.currentData()
         params, metrics = TEMPLATES[kind]
         self.fill(dict(name=self.window.t(kind), script=f"examples/experiments/{kind}.py", project="examples/V2_J1_J2"
-                       if kind == "reach" else "", count=10, seed=12345, workers=0, timeout=30,
+                       if kind in ("reach", "drive") else "", count=2 if kind == "drive" else 10,
+                       seed=12345, workers=0, timeout=30,
                        params=params, metrics=metrics, seeds="", repeats=1, warmup=0,
                        algorithms=("Dijkstra = examples/experiments/search.py\nA* = examples/experiments/astar.py"
                                    if kind == "search" else ""),
                        save_success=False, memory_mb=768, disk_mb=512))
+
+    def from_drive(self, project, cfg):
+        def line(key, values):
+            return f"{key} = " + json.dumps(values, ensure_ascii=False, separators=(",", ":"))
+
+        def points(key, fallback):
+            value = cfg[key]
+            return [value, value*.75 if value else fallback]
+
+        self.count.setValue(1)
+        self.project.setText(str(project))
+        self.seed.setText(str(cfg["seed"]))
+        self.seeds.setPlainText(f"1 = {cfg['seed']}")
+        self.params.setPlainText("\n".join((
+            line("backlash", points("backlash", .004 if cfg["kind"] == "hinge" else .00025)),
+            line("kp", points("kp", 30 if cfg["kind"] == "hinge" else 1200)),
+            line("base", [cfg]))))
+        self.changed()
 
     def snapshot(self, view):
         meta, root = view.meta, view.root

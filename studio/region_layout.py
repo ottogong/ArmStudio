@@ -17,6 +17,7 @@ PRESETS = {
     "实机控制": ["H", .29, "hardware", ["H", .45, "hardware_motion", "view"]],
     "运动与反馈": ["H", .48, "hardware_profile", "hardware_feedback"],
     "批量实验": "experiments",
+    "传动与控制实验室": "drive_lab",
 }
 DEFAULT = next(iter(PRESETS.values()))
 LIMIT = 16

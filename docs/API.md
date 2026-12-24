@@ -1,5 +1,23 @@
 # Python 控制接口
 
+## 传动与控制实验 drivelab
+
+在源码目录使用工作台 Python 运行。也可将本地只计算会话传给 inspect 和 compare。compare 为各模式建立独立副本。
+
+~~~python
+from studio import drivelab
+
+project = "examples/V2_J1_J2"
+cfg = drivelab.defaults(drivelab.inspect(project)[0])
+cfg.update(profile="reverse", backlash=0.004)
+result = drivelab.compare(project, cfg)
+for name, run in result["modes"].items():
+    print(name, run["metrics"]["rmse"])
+print(drivelab.save("drive-reports", result))
+~~~
+
+[模型定义](传动模型与单位.md) · [操作与批量扫描](传动实验工作区.md) · [输入整形](输入整形与系统辨识.md)
+
 ## 批量实验 experiment 与 case
 
 在源码根目录使用项目 Python 运行。普通 F5 不会自动调用批量钩子。编辑器支持 `experiment.` 与 `case.` 补全和 F1 检索。

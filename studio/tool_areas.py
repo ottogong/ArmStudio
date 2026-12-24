@@ -14,6 +14,7 @@ TITLES = {
     "waypoints": "关节路点编排", "arduino": "Arduino 工作台",
     "desk_cv": "计算机视觉数据清洗",
     "experiments": "批量实验",
+    "drive_lab": "传动与控制实验室",
     **{key: tr(key) for key in ("hardware", "hardware_motion", "hardware_profile", "hardware_feedback",
                                  "hardware_records", "hardware_log")},
 }

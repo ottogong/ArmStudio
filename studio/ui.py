@@ -468,6 +468,9 @@ class MainWindow(W.QMainWindow):
             elif key == "desk_cv":
                 from .desk_window import DeskWindow
                 window = DeskWindow(self)
+            elif key == "drive_lab":
+                from .drive_lab import DriveLabWindow
+                window = DriveLabWindow(self)
             elif key == "experiments":
                 from .experiment_ui import ExperimentWindow
                 window = ExperimentWindow(self)
@@ -580,6 +583,26 @@ class MainWindow(W.QMainWindow):
             window.show()
             window.raise_()
             window.activateWindow()
+        return window
+
+    def scan_drive_lab(self, project, cfg):
+        """Transfer the current lab configuration without replacing an active run or draft."""
+        from .drivelab import validate
+        cfg = validate(cfg)
+        previous = self.workbenches.get("experiments")
+        if previous is not None:
+            if previous.busy or previous.runner:
+                raise ValueError(ui_text("batch.drive_busy", self.ui_language))
+            if previous.view is None and W.QMessageBox.question(
+                    self, ui_text("batch.drive", self.ui_language),
+                    ui_text("batch.drive_replace", self.ui_language),
+                    W.QMessageBox.Yes | W.QMessageBox.No, W.QMessageBox.No) != W.QMessageBox.Yes:
+                return
+        window = self.show_tool("experiments", floating=True)
+        window.config.template.setCurrentIndex(window.config.template.findData("drive"))
+        window.new_draft()
+        window.config.from_drive(project, cfg)
+        window.tabs.setCurrentWidget(window.config.scan)
         return window
 
     def _show_processed_image(self, title, bgr):
