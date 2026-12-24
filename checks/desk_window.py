@@ -15,6 +15,7 @@ from PySide6.QtTest import QTest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from studio.block_sync import undo_blocks
+from studio.desk_frame import read_edge
 from studio.desk_window import SAMPLES, STALE
 from studio.recent_projects import RecentProjects
 from studio.region_layout import PRESETS
@@ -110,6 +111,30 @@ def check(folder, image, captures):
         capture("desk-sync")
         undo_blocks(w)
         assert w.project.data["scene"] == scene
+        assert desk.edge_select.currentData() == "8-9"
+        desk.edge_select.setCurrentIndex(1)
+        desk.edge_select.activated.emit(1)
+        assert read_edge(w.project) == "7-10" and not desk.presented and not desk.snapshot.isEnabled()
+        tag = desk.session.engine.data.body("tag_7").xpos
+        assert abs(tag[0]-.22) < 1e-7 and abs(tag[1]+.02) < 1e-7, tag
+        desk.start(demo=True, image=image)
+        assert not desk.edge_select.isEnabled()
+        wait(lambda: desk.proc is None and desk.presented, desk)
+        assert len(desk.presented) == count
+        for row in original:
+            match = min((r for r in desk.presented if r["color"] == row["color"]),
+                        key=lambda r: abs(row["x_mm"]+r["x_mm"]) + abs(300-row["y_mm"]-r["y_mm"]))
+            assert abs(row["x_mm"]+match["x_mm"]) < .2 and abs(300-row["y_mm"]-match["y_mm"]) < .2
+            assert abs((match["theta_deg"]-row["theta_deg"]+45) % 90-45) < .2
+        desk.snapshot.click()
+        assert len(w.project.data["scene"]) == len(scene)+count
+        for row, obj in zip(desk.presented, w.project.data["scene"][len(scene):]):
+            assert obj["pos"] == [row["x_mm"]/1000, row["y_mm"]/1000, .025]
+        assert disk.read_bytes() == baseline
+        undo_blocks(w)
+        desk.edge_select.setCurrentIndex(0)
+        desk.edge_select.activated.emit(0)
+        assert read_edge(w.project) == "8-9" and not desk.presented
         print("Demo / zoom / guarded freeze / presented frame / undo OK", count)
 
     replay(desk, image, folder / "mock.json")

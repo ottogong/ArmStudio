@@ -88,6 +88,7 @@ class ThreeTags:
         if result is None:
             detector.pose_status = "三码几何校验未通过，请露出四码"
             return
-        detector.plane, detector.pose_pixels = result
+        plane, detector.pose_pixels = result
+        detector.set_plane(plane)
         detector.reference_tags = reference
         detector.tag_boxes = [cv.boundingRect(box) for box in reference.values()]

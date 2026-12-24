@@ -14,6 +14,7 @@ from . import __version__
 from .block_sync import apply_blocks
 from .desk_calibration import CalibrationMixin
 from .desk_cv.tcp_input import encode_tcp
+from .desk_frame import DEFAULT_EDGE, EDGES, edge_label, read_edge, save_edge
 from .desk_panes import DeskPanes, ROOT
 
 STALE = 1.5
@@ -69,6 +70,10 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
         self.closed = self.dynamic = False
         self.ignore_before = self.last = self.presented_at = 0.
         self.rows, self.presented = [], ()
+        try:
+            self.base_edge = read_edge(host.project)
+        except (OSError, ValueError):
+            self.base_edge = None
         self.init_calibration()
         root = W.QVBoxLayout(self)
         root.setContentsMargins(10, 8, 10, 8)
@@ -140,6 +145,14 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
         buttons = W.QHBoxLayout(self.footer)
         buttons.setContentsMargins(0, 0, 0, 0)
         root.addWidget(self.footer)
+        self.edge_select = W.QComboBox()
+        self.edge_select.setPlaceholderText("请选择底座侧")
+        for edge in EDGES:
+            self.edge_select.addItem("底座侧 " + edge_label(edge), edge)
+        self.edge_select.setCurrentIndex(self.edge_select.findData(self.base_edge))
+        self.edge_select.setToolTip("选择靠近机械臂底座的两张桌码。停止接收后可切换，保存在本工程。")
+        self.edge_select.activated.connect(self.change_edge)
+        buttons.addWidget(self.edge_select)
         self.note = W.QLabel(objectName="hint")
         self.note.setWordWrap(True)
         self.note.setTextFormat(C.Qt.PlainText)
@@ -156,6 +169,29 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
         root.addWidget(self.feedback)
         self.hide_feedback = C.QTimer(self, interval=6500, singleShot=True)
         self.hide_feedback.timeout.connect(self.feedback.hide)
+
+    def change_edge(self, index):
+        edge = self.edge_select.itemData(index)
+        if edge == self.base_edge:
+            return
+        if self.proc or self.hue_dialog:
+            self.edge_select.setCurrentIndex(self.edge_select.findData(self.base_edge))
+            return
+        try:
+            session = self.table_session(edge)
+            try:
+                save_edge(self.host.project, edge)
+            except Exception:
+                session.close()
+                raise
+        except Exception as exc:
+            self.edge_select.setCurrentIndex(self.edge_select.findData(self.base_edge))
+            self.sync_result(f"底座侧未修改 · {exc}", False)
+            return
+        self.session.close()
+        self.session, self.base_edge = session, edge
+        self.stop()  # 丢弃上次单帧预览，旧数据不能按新方向冻结。
+        self.sync_result("底座侧已保存。请重新取图并冻结，当前场景未改动。", True)
 
     def configure_source(self):
         self.net.setVisible(not self.usb)
@@ -209,7 +245,7 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
             self.proc.write(b"L\n" if self.focused is self.feed else b"S\n")
 
     def set_tcp_position(self, x_mm=None, y_mm=None, stamp=None):
-        """在 Qt 主线程送入同机执行器反馈，原点为 8、9 号码内角中点。无参关闭。"""
+        """同机执行器反馈使用本工程的桌面坐标，原点为底座侧两码内角中点。无参关闭。"""
         if self.demo or self.hue_dialog or not self.proc or self.proc.state() != C.QProcess.Running:
             return False
         try:
@@ -257,6 +293,9 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
     def start(self, demo=False, *, image=None, custom=False):
         if self.closed:
             return
+        if self.base_edge is None:
+            self.sync_result("无法读取本工程的桌码方向，请先选择底座侧。", False)
+            return
         self.stop()
         self.demo = demo
         self.custom_image = Path(image) if custom and image else None
@@ -265,7 +304,8 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
         self.update_note()
         self.relocate.setEnabled(self.usb and not demo)
         self.reset_key.setEnabled(self.usb and not demo)
-        args = ["-B", "-X", "utf8", "-u", "-m", "studio.desk_cv.receiver"]
+        args = ["-B", "-X", "utf8", "-u", "-m", "studio.desk_cv.receiver",
+                "--base-edge", self.base_edge]
         if demo:
             args += ["--demo"]
             if image:
@@ -284,7 +324,7 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
                 self.state.setText("等待局域网推流…")
             if self.cal:
                 args += ["--calibration", self.cal]
-        for item in (self.source, self.net, self.sample, self.lens):
+        for item in (self.source, self.net, self.sample, self.lens, self.edge_select):
             item.setEnabled(False)
         self.start_btn.setText("停止接收")
         self.start_btn.setEnabled(True)
@@ -330,7 +370,7 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
     def controls(self):
         self.relocate.setEnabled(False)
         self.reset_key.setEnabled(False)
-        for item in (self.source, self.net, self.sample, self.lens):
+        for item in (self.source, self.net, self.sample, self.lens, self.edge_select):
             item.setEnabled(True)
         self.set_url()
 
@@ -391,6 +431,8 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
             return
         if ("hue" in info) != (self.hue_dialog is not None):
             return
+        if "hue" not in info and info.get("base_edge", DEFAULT_EDGE) != self.base_edge:
+            raise ValueError("画面与工程的底座方向不一致，请重新连接")
         self.last = info["stamp"]
         if not self.demo and time.monotonic() - self.last > STALE:
             self.clear()
@@ -455,7 +497,7 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
             self.sync_result("画面已超时，请等待新画面。", False)
             return
         try:
-            count = apply_blocks(self.host, self.presented)
+            count = apply_blocks(self.host, self.presented, presented_edge=self.base_edge)
         except Exception as exc:
             self.sync_result(str(exc), False)
             return

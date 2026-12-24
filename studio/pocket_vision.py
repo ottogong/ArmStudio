@@ -9,6 +9,8 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
+from .desk_frame import DEFAULT_EDGE, DEPTH_MM, EDGES, OPPOSITE_EDGE
+
 CALIBRATION = Path(__file__).resolve().parents[1] / "assets/pocket3/intrinsics.json"
 IMAGE_SIZE = (1920, 1080)
 
@@ -230,7 +232,11 @@ def refine_box(crop, origin, box, color, plane):
 
 
 class Detector:
-    def __init__(self, pose_interval=DEFAULT_POSE_INTERVAL, calibration_file=CALIBRATION):
+    def __init__(self, pose_interval=DEFAULT_POSE_INTERVAL, calibration_file=CALIBRATION,
+                 *, base_edge=DEFAULT_EDGE):
+        if base_edge not in EDGES:
+            raise ValueError("未知的底座桌码边")
+        self.base_edge = base_edge
         if pose_interval < 1:
             raise ValueError("桌码复核间隔至少为 1 帧")
         self.pose_interval = pose_interval
@@ -275,6 +281,16 @@ class Detector:
         self.frames_until_check = 0
         self.pose_status = "等待四张桌码定位"
 
+    def set_plane(self, plane):
+        """三码、四码都先在原始标记系验算。只在接收新解时换系，沿用机位不重复旋转。"""
+        if self.base_edge == OPPOSITE_EDGE:
+            # 桌码点 = diag(-1,-1,1) @ 工程点 + (0,300,0)，先换系再投影。
+            axes = plane.axes @ np.diag([-1., -1., 1.])
+            rotation = cv.Rodrigues(axes)[0]
+            translation = plane.translation.reshape(3, 1) + DEPTH_MM * plane.axes[:, 1:2]
+            plane = TopPlane(plane.matrix, plane.distortion, rotation, translation)
+        self.plane = plane
+
     def update_pose(self, gray):
         if self.frames_until_check:
             self.frames_until_check -= 1
@@ -302,7 +318,7 @@ class Detector:
             self.reset_pose()
             self.pose_status = "等待有效机位"
             return
-        self.plane = plane
+        self.set_plane(plane)
         # 与 solvePnP 共用同一组原图内角。ArUco 的第 0 角不一定是工作区内角。
         self.pose_pixels = pixels
         self.reference_tags = {k: tags[k] for k, _ in MARKERS}
@@ -400,12 +416,14 @@ def draw_desk(frame, detector, candidates=()):
     cv.polylines(frame, paths, not held, color, 3, aa)
 
     # 标签沿工作区外侧排布，尺寸以桌面坐标为准，随视角一起转动。
-    for i, j in ((0, 3), (0, 1)):
+    # 400 mm 标签始终放在远离底座的长边，让出坐标原点。
+    far = (1, 2) if detector.base_edge == OPPOSITE_EDGE else (0, 3)
+    for i, j in (far, (0, 1)):
         mid = (points[i]+points[j])/2
         outward = (mid-center)/max(1., np.linalg.norm(mid-center))
         span = np.linalg.norm(DESK[i]-DESK[j])
         label(f"{span:.0f} mm", mid + outward * (40 + 57*abs(outward[0])), color)
-    # 7、8、9、10 号依次位于左上、左下、右下、右上，用相邻两点确定标签方向。
+    # 桌码数组始终按 7、8、9、10 排列，用相邻两点确定标签方向。
     for (i, horizontal, vertical), (key, _) in zip(((0,3,1), (1,2,0), (2,1,3), (3,0,2)), MARKERS):
         p = points[i]
         across = points[horizontal] - p

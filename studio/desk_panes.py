@@ -7,6 +7,7 @@ import numpy as np
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
 from .control import Session
+from .desk_frame import DEPTH_MM, OPPOSITE_EDGE
 from .project import Project
 from .ui_widgets import Viewport
 
@@ -16,11 +17,18 @@ COLORS = {"R": ("红", [.9,.065,.04,1]), "G": ("绿", [.04,.72,.16,1]),
 
 
 class DeskPanes:
-    def build_panes(self, root):
+    def table_session(self, edge):
         project = Project.open(ROOT / "examples/vision_table")
         project.data["scene"] = [x for x in project.data["scene"] if x["kind"] == "table"]
-        self.session = Session(project)
-        self.session.engine.viewport_overlay = self.overlay
+        if edge == OPPOSITE_EDGE:
+            # 独立预览里的四张桌码是同一个模型，桌板中心保持不动。
+            project.data["base"].update(pos=[0., DEPTH_MM/1000, 0.], euler=[0., 0., math.pi])
+        session = Session(project)
+        session.engine.viewport_overlay = self.overlay
+        return session
+
+    def build_panes(self, root):
+        self.session = self.table_session(self.base_edge)
         self.pix = G.QPixmap()
         self.focused = self.press = None
         self.stack = W.QSplitter(C.Qt.Vertical)
@@ -32,7 +40,7 @@ class DeskPanes:
         self.feed = W.QLabel("等待图像", alignment=C.Qt.AlignCenter, objectName="feed")
         self.feed.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Ignored)
         self.view = Viewport()
-        self.view.home(project.data["scene"])
+        self.view.home(self.session.project.data["scene"])
         self.view.azimuth, self.view.elevation, self.view.distance = 90., -67., .72
         self.headers = {}
         for pane, title, tip in (

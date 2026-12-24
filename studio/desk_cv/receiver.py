@@ -15,6 +15,7 @@ import numpy as np
 from ..pocket_vision import (CALIBRATION, Detector, Tracker, MARKERS,
                              TAG_MOTION_THRESHOLD_PX, TOP_HEIGHT_MM, align_corners)
 from ..vision import read_image
+from ..desk_frame import DEFAULT_EDGE, EDGES
 from .hue_session import HueSession
 from .tcp_input import TcpInput, iter_commands
 from .clean_blocks import BlockCleaner
@@ -266,7 +267,8 @@ def reset_reference(detector, tracker):
 
 def measure(detector, tracker, image, number, stamp, demo=False, full=False, tcp=None):
     height, width = image.shape[:2]
-    report = dict(size=f"{width}×{height}", rows=[], candidates=0, stamp=stamp)
+    report = dict(size=f"{width}×{height}", rows=[], candidates=0, stamp=stamp,
+                  base_edge=detector.base_edge)
     overlay = image.copy()
     if (width, height) == (1920, 1080):
         # USB 的固定桌面保留本次会话的机位。无线和单帧演示仍须当帧四码齐全。
@@ -331,13 +333,14 @@ def main(argv=None):
     parser.add_argument("--image", type=Path, help="指定单帧实拍图，建议横屏 1920×1080")
     parser.add_argument("--port", type=int, default=1935)
     parser.add_argument("--calibration", type=Path, default=CALIBRATION)
+    parser.add_argument("--base-edge", choices=EDGES, default=DEFAULT_EDGE)
     parser.add_argument("--hue-profile", type=Path)
     args = parser.parse_args(argv)
     demo = args.address is None and not args.usb
     if args.image is not None and not demo:
         raise ValueError("历史图片不能与实时采集同时启用")
     cls = UsbDetector if args.usb or demo else Detector
-    detector = cls(pose_interval=1, calibration_file=args.calibration)
+    detector = cls(pose_interval=1, calibration_file=args.calibration, base_edge=args.base_edge)
     tracker = DeskTracker()
     if isinstance(detector, UsbDetector):
         detector.markers = DeskMarkers(detector.markers)

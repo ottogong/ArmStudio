@@ -74,6 +74,21 @@ def transitions():
     tags = reference()
     assert compare(tags, CALIBRATION).max() < .1
     three = {k:v for k,v in tags.items() if k != 7}
+    # 单独用旧机位投影非对称点，避免三码、四码同时翻错仍能互相吻合。
+    k, distortion = load_calibration(CALIBRATION)
+    raw = TopPlane(k, distortion, np.array([[np.pi], [0.], [0.]]), np.array([[0.], [150.], [520.]]))
+    observed = raw.pixels([[60., 70.], [-130., 240.], [0., 150.]])
+    expected = [[-60., 230.], [130., 60.], [0., 150.]]
+    rotated = UsbDetector(pose_interval=1, base_edge="7-10")
+    rotated.tracker, rotated.markers = DeskTracker(), Visible()
+    for visible, n in ((three, 6), (tags, 1), (three, 2), (tags, 2)):
+        rotated.markers.visible = visible
+        for _ in range(n):
+            rotated.update_pose(None)
+        np.testing.assert_allclose(rotated.plane.xy(observed), expected, atol=.1)
+        np.testing.assert_allclose(rotated.plane.pixels(expected), observed, atol=.2)
+        desk = [[200., 0.], [200., 300.], [-200., 300.], [-200., 0.]]
+        np.testing.assert_allclose(rotated.plane.pixels(desk, 0.), rotated.pose_pixels, atol=.2)
     corrupt = {k:v.copy() for k,v in three.items()}
     corrupt[9][3] += 35
     step(corrupt, 8)

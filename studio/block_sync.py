@@ -8,6 +8,7 @@ import mujoco as mj
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
 from .control import Session
+from .desk_frame import DEPTH_MM, OPPOSITE_EDGE, edge_label, read_edge
 from .project import Project
 from .scene import make_object
 
@@ -36,7 +37,7 @@ def _owned(obj, legacy):
     return obj == template
 
 
-def _blocks(rows, used):
+def _blocks(rows, used, *, rotate=False):
     if not isinstance(rows, (list, tuple)) or not rows:
         raise ValueError("没有可同步的已确认方块")
     result, seen = [], set()
@@ -59,6 +60,9 @@ def _blocks(rows, used):
         x, y, angle = xyz
         if max(abs(x), abs(y)) / 1000 >= mj.mjMAXVAL:
             raise ValueError("方块坐标超出仿真引擎范围")
+        if rotate:
+            # 绕工作区中心转半圈。正方块的方向按 90° 等价，保持原角度。
+            x, y = -x, DEPTH_MM - y
         name = f"{color}{number}"
         while name in used:
             name = "P3_" + name
@@ -188,9 +192,12 @@ def _undo_action(w):
     return w._block_sync_action
 
 
-def apply_blocks(window, rows):
-    """在已暂停的工作台应用一份已验证的桌码坐标快照，返回同步数量。"""
+def apply_blocks(window, rows, *, presented_edge=None):
+    """内置预览已经使用工程坐标。旧 v1 本机管道仍发送以 8、9 边为基准的坐标。"""
     _idle(window)
+    edge = read_edge(window.project)
+    if presented_edge is not None and presented_edge != edge:
+        raise ValueError("底座方向已变化，请重新打开视觉清洗并核对桌码")
     data = window.project.data
     scene = data["scene"]
     name = data.get("name")
@@ -201,7 +208,7 @@ def apply_blocks(window, rows):
     removed = {obj["name"] for obj in scene} - names
     model = window.session.engine.model
     used = names | ({model.geom(i).name for i in range(model.ngeom)} - removed)
-    blocks = _blocks(rows, used)
+    blocks = _blocks(rows, used, rotate=presented_edge is None and edge == OPPOSITE_EDGE)
     states = _block_states(window.session.engine)
     prior = {k: states.pop(k) for k in removed}
     action = _undo_action(window)
@@ -209,7 +216,7 @@ def apply_blocks(window, rows):
     _install(window, updated, states)
     window._block_sync_undo = (window.project, updated, deepcopy(scene), prior, {b["name"] for b in blocks})
     action.setEnabled(True)
-    window.log(f"已同步 {len(blocks)} 块 · 8、9 号中点为世界原点 · 方块 50 mm，质量与摩擦为估计值。"
+    window.log(f"已同步 {len(blocks)} 块 · {edge_label(edge)}内角中点为世界原点 · 方块 50 mm，质量与摩擦为估计值。"
                "场景尚未写盘，可在「场景」菜单撤销本次同步。")
     return len(blocks)
 

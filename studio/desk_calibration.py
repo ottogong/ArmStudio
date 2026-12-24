@@ -76,7 +76,7 @@ class CalibrationMixin:
             name += " · 默认色相"
         tip = "" if self.demo and not custom else self.cal_warning or self.cal
         self.note.setToolTip(tip or str(CALIBRATION))
-        self.note.setText(f"{name}  ·  50 mm 方块  ·  8、9 号中点为原点  ·  仅观察，不驱动机械臂")
+        self.note.setText(f"{name}  ·  50 mm 方块  ·  原点在底座侧两码内角中点  ·  仅观察，不驱动机械臂")
 
     def update_hue_hint(self, warning=""):
         if not self.usb:

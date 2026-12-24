@@ -12,6 +12,7 @@ from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from studio.block_sync import apply_blocks, undo_blocks
+from studio.desk_frame import save_edge
 from studio.collision_planning import FrozenScene
 from studio.project import Project
 from studio.recent_projects import RecentProjects
@@ -112,6 +113,21 @@ def exercise(folder):
         assert w.project.data["scene"][:-1] == p.data["scene"]
         undo_blocks(w)
         assert w.project.data["scene"] == first and not w.isWindowModified()
+        save_edge(w.project, "7-10")
+        assert apply_blocks(w, [BLUE]) == 1
+        cube = w.project.data["scene"][-1]
+        assert cube["pos"] == [.04, .185, .025] and cube["euler"][2] == radians(-35)
+        undo_blocks(w)
+        assert apply_blocks(w, [BLUE], presented_edge="7-10") == 1
+        assert w.project.data["scene"][-1]["pos"] == [-.04, .115, .025]
+        undo_blocks(w)
+        try:
+            apply_blocks(w, [BLUE], presented_edge="8-9")
+        except ValueError:
+            assert w.project.data["scene"] == first
+        else:
+            raise AssertionError("旧方向的预览不能按新朝向冻结")
+        save_edge(w.project, "8-9")
         apply_blocks(w, [BLUE])
         w.project.data["scene"][-1]["mass"] = .19
         try:
