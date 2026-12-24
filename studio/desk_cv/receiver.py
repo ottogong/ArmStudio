@@ -329,6 +329,7 @@ def main(argv=None):
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--address", type=ipaddress.IPv4Address)
     modes.add_argument("--usb", action="store_true")
+    modes.add_argument("--video", type=Path, help="离线录像，按标称帧率处理")
     modes.add_argument("--demo", action="store_true", help="单帧回放，默认使用随附的桌面实拍图")
     parser.add_argument("--image", type=Path, help="指定单帧实拍图，建议横屏 1920×1080")
     parser.add_argument("--port", type=int, default=1935)
@@ -337,7 +338,7 @@ def main(argv=None):
     parser.add_argument("--hue-profile", type=Path)
     args = parser.parse_args(argv)
     demo = args.address is None and not args.usb
-    if args.image is not None and not demo:
+    if args.image is not None and (not demo or args.video):
         raise ValueError("历史图片不能与实时采集同时启用")
     cls = UsbDetector if args.usb or demo else Detector
     detector = cls(pose_interval=1, calibration_file=args.calibration, base_edge=args.base_edge)
@@ -346,6 +347,14 @@ def main(argv=None):
         detector.markers = DeskMarkers(detector.markers)
         detector.tracker = tracker
     hues = HueSession(detector, tracker, args.hue_profile) if args.usb or demo else None
+    if args.video:
+        from .offline import analyze, video_frames
+        with closing(video_frames(args.video)) as frames:
+            for report in analyze(frames, detector, tracker):
+                # 录像的相对时间用于清洗，进程通信使用本机单调时钟。
+                report["stamp"] = time.monotonic()
+                send(**report, color_hint=hues.warning)
+        return
     if demo:
         # 历史图只展示一次拟合结果，不将重复图片冒充三帧稳定观测。
         path = args.image or DEMO_IMAGE

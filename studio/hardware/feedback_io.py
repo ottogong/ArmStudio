@@ -8,7 +8,7 @@ from tempfile import NamedTemporaryFile
 
 from .. import encoder_history
 from ..board_feedback import AXES, unique_fields
-from .feedback import SOURCES, Trace
+from .feedback import SOURCES, Trace, units
 
 
 def _encoder_records(path):
@@ -103,16 +103,18 @@ def _csv(stream, trace):
     writer = csv.writer(stream)
     metadata = ("timestamp", "host_s", "received_host_s", "sim_s", "board_ms", "age_s", "device_id",
                 "is_mock", "connection_id", "motion_id", "action", "state", "measurement_source",
-                "board_id", "board_segment", "model_sha256", "aligned")
+                "board_id", "board_segment", "model_sha256", "aligned", "sample_time_s")
     columns = [(source, metric) for source in SOURCES for metric in ("angle", "velocity", "acceleration")]
-    units = dict(angle="deg", velocity="deg_s", acceleration="deg_s2")
-    writer.writerow(["sample", "elapsed_s", *metadata, "phase", "joint",
-                     *(f"{s}_{units[m]}" for s, m in columns), "pulses", "measured_minus_commanded_deg"])
+    suffix = dict(angle="", velocity="_s", acceleration="_s2")
+    writer.writerow(["sample", "elapsed_s", *metadata, "phase", "joint", "position_unit",
+                     *(f"{s}_{unit}{suffix[m]}" for unit in ("deg", "mm") for s, m in columns),
+                     "pulses", "measured_minus_commanded_deg", "measured_minus_commanded_mm"])
     for axis in trace.joints or [""]:
-        curves = [trace.values(s, axis, m) for s, m in columns]
+        curves = [trace.values(s, axis, m, unit) for unit in ("deg", "mm") for s, m in columns]
         for i, frame in enumerate(trace.frames):
             values = [i, trace.times[i], *(frame.get(key) for key in metadata), frame["telemetry"].get("phase"),
-                      axis, *(curve[i] for curve in curves), frame["pulses"].get(axis), frame["error_deg"].get(axis)]
+                      axis, units(frame).get(axis), *(curve[i] for curve in curves), frame["pulses"].get(axis),
+                      frame["error_deg"].get(axis), frame["error_mm"].get(axis)]
             writer.writerow(map(_cell, values))
 
 

@@ -6,32 +6,12 @@ from copy import deepcopy
 import numpy as np
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
-from .hardware.curves import observation_series, preview_axis
-from .hardware.curve_xh09 import PRESETS, preview_preset
-from .hardware import profile_xh09
-from .hardware.profiles import (
-    CURVES, GROUPS, RANGES, default_profile, load_profile, pulses_per_turn, save_profile,
-)
-
-
-CURVE_NAMES = {"trapezoid": "平滑梯形", "quintic": "五次多项式", "flat": "恒速"}
-METRICS = {
-    "angle": "理论角度 (°)", "speed": "理论角速度 (°/s)",
-    "acceleration": "理论角加速度 (°/s²)", "jerk": "理论加加速度 (°/s³)",
-    "pulse": "离散指令角 (°)", "interval": "相邻脉冲间隔 (ms)", "xy": "腕心 XY (mm)",
-}
-FIELDS = {
-    "step_deg": "步距角 (°)", "microsteps": "细分", "ratio": "减速比",
-    "short_ms": "短程峰值间隔 (ms)", "long_ms": "长程峰值间隔 (ms)",
-    "accel_ms": "梯形加速 (ms)", "decel_ms": "梯形减速 (ms)",
-    "threshold_deg": "长程起点 (°)", "search_deg_s": "搜索参考 (°/s)", "average_deg_s": "实测均速 (°/s)",
-    "short_curve": "短程", "long_curve": "长程",
-}
-GROUP_NAMES = {"hardware": "硬件换算", "planning": "软件规划", "measured": "手动登记 · 仅作参考"}
-MODES = {"line": "直线往返", "circle": "画圆", "leg": "J1 分程", "elbow": "J2 往返",
-         "sweep": "J1 自动往返", "jog": "单轴短程"}
-SOURCE_NAMES = {"mock": "模拟测量", "measured": "编码器测量", "theory": "理论", "pulse": "离散"}
-COLORS = ("#1268CC", "#D65E15")
+from .hardware.curves import observation_series
+from .hardware.preview import provider
+from .hardware.profiles import CURVES, default_profile, load_profile, pulses_per_turn, save_profile
+from .hardware_fields import make_field, read_field
+from .hardware_text import tr
+from .interface_resources import theme
 
 
 def label(text=""):
@@ -77,6 +57,8 @@ class CurvePlot(W.QWidget):
         super().__init__()
         self.setMinimumSize(320, 200)
         self.setMouseTracking(True)
+        self.language = "zh"
+        self.colors = tuple(theme("light")["chart"].values())
         self.setAccessibleName("运动曲线与采样读数")
         self.series = {}
         self.cursor = None
@@ -105,7 +87,7 @@ class CurvePlot(W.QWidget):
         p.fillRect(self.rect(), palette.base())
         p.setPen(palette.text().color())
         if not self.series:
-            p.drawText(self.rect(), C.Qt.AlignmentFlag.AlignCenter, "没有可绘制的数据")
+            p.drawText(self.rect(), C.Qt.AlignmentFlag.AlignCenter, tr("no_sample", self.language))
             return
         series = list(self.series.values())
         fm = self.fontMetrics()
@@ -143,12 +125,12 @@ class CurvePlot(W.QWidget):
             if s.step:
                 x, y = np.repeat(x, 2)[1:], np.repeat(y, 2)[:-1]
             px, py = box.left()+(x-x0)*sx, box.bottom()-(y-y0)*sy
-            color = G.QColor(COLORS[i % len(COLORS)])
+            color = G.QColor(self.colors[i % len(self.colors)])
             pen = G.QPen(color, 1.8)
             if self.xy and key == "pulse":
                 pen.setStyle(C.Qt.PenStyle.DashLine)
             p.setPen(pen)
-            title = SOURCE_NAMES.get(key, key)
+            title = tr("source_"+key, self.language) if key in ("theory", "mock", "measured", "pulse") else key
             p.drawText(C.QPointF(legend_x, h+1), title)
             legend_x += fm.horizontalAdvance(title)+20
             if len(px) == 1:
@@ -169,7 +151,7 @@ class CurvePlot(W.QWidget):
                 p.drawEllipse(dot, 3., 3.)
                 readout.append(f"{title} ({s.x[j]:.5g}, {s.y[j]:.5g})")
         p.setPen(palette.text().color())
-        text = "   ".join(readout) if readout else ("X / Y (mm)" if self.xy else "时间 (s)　·　悬停查看采样")
+        text = "   ".join(readout) if readout else ("X / Y (mm)" if self.xy else tr("hover_time", self.language))
         p.drawText(C.QRectF(0, self.height()-h-2, self.width(), h), C.Qt.AlignCenter, text)
 
 
@@ -178,6 +160,7 @@ class MotionProfileDialog(W.QDialog):
         super().__init__(parent, C.Qt.WindowType.Window)
         self.setWindowTitle("运动参数与曲线预览 · ArmStudio")
         self.resize(940, 640)
+        self.language = "zh"
         self.service = service
         self.trace = None
         self.profile = None
@@ -190,9 +173,9 @@ class MotionProfileDialog(W.QDialog):
         self.axis = W.QComboBox()
         self.axis.currentIndexChanged.connect(self._show_axis)
         row.addWidget(self.axis, 1)
-        row.addWidget(button("载入 JSON", self._load))
-        row.addWidget(button("另存为", self._save))
-        row.addWidget(button("恢复默认", self._reset))
+        self.actions = [button("", f) for f in (self._load, self._save, self._reset)]
+        for item in self.actions:
+            row.addWidget(item)
         split = W.QSplitter(C.Qt.Orientation.Horizontal)
         top.addWidget(split, 1)
         self.tabs = W.QTabWidget()
@@ -205,8 +188,6 @@ class MotionProfileDialog(W.QDialog):
         canvas = W.QVBoxLayout(right)
         canvas.setContentsMargins(3, 0, 0, 0)
         self.metric_box = W.QComboBox()
-        for code, title in METRICS.items():
-            self.metric_box.addItem(title, code)
         self.metric_box.currentIndexChanged.connect(self._chart)
         canvas.addWidget(self.metric_box)
         self.plot = CurvePlot()
@@ -219,7 +200,6 @@ class MotionProfileDialog(W.QDialog):
         split.setChildrenCollapsible(False)
         split.setSizes([330, 600])
         self.tabs.currentChanged.connect(self._refresh)
-        self._change_mode()
         self.updating = False
         self._sync()
         self.timer = C.QTimer(self)
@@ -227,81 +207,141 @@ class MotionProfileDialog(W.QDialog):
         self.timer.start(500)
 
     def _profile_page(self):
-        scroll = W.QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setMinimumWidth(240)
+        self.scroll = W.QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setMinimumWidth(240)
+        self.tabs.addTab(self.scroll, "")
+
+    def _build_profile(self):
         inner = W.QWidget()
-        form = W.QFormLayout(inner)
-        form.setRowWrapPolicy(W.QFormLayout.RowWrapPolicy.WrapLongRows)
-        self.delta = numeric(-36000., 36000., 45.)
+        self.form = form = W.QFormLayout(inner)
+        form.setRowWrapPolicy(W.QFormLayout.WrapLongRows)
+        self.delta = numeric(*self.model.delta)
         self.delta.valueChanged.connect(self._refresh)
-        form.addRow("试算行程 (°)", self.delta)
-        for group, fields in GROUPS.items():
-            form.addRow(W.QLabel("— "+GROUP_NAMES[group]+" —"))
+        form.addRow(" ", self.delta)
+        self.fields, self.group_titles = {}, {}
+        for group, fields in self.model.groups.items():
+            title = self.group_titles[group] = W.QLabel()
+            form.addRow(title)
             for name in fields:
                 if name.endswith("_curve"):
                     field = W.QComboBox()
                     for code in CURVES:
-                        field.addItem(CURVE_NAMES[code], code)
+                        field.addItem(code, code)
                     field.currentIndexChanged.connect(self._edit)
                 else:
-                    low, high = RANGES[name]
+                    low, high = self.model.ranges[name]
                     field = numeric(-1. if name == "average_deg_s" else low, high, 1,
                                     integer=name == "microsteps")
-                    if name == "average_deg_s":
-                        field.setSpecialValueText("未登记")
                     field.valueChanged.connect(self._edit)
                 self.fields[name] = field
-                form.addRow(FIELDS[name], field)
-        scroll.setWidget(inner)
-        self.tabs.addTab(scroll, "单轴试算")
+                form.addRow(" ", field)
+        self.scroll.setWidget(inner)
+        self.metric_box.clear()
+        for code in self.model.metrics:
+            self.metric_box.addItem(code, code)
+        self.tabs.setTabEnabled(1, bool(self.model.modes))
+        with C.QSignalBlocker(self.mode):
+            self.mode.clear()
+            for code in self.model.modes:
+                self.mode.addItem(code, code)
+        self._change_mode()
+        self.set_language(self.language)
 
     def _preset_page(self):
         page = W.QWidget()
-        form = W.QFormLayout(page)
-        form.setRowWrapPolicy(W.QFormLayout.RowWrapPolicy.WrapLongRows)
+        self.preset_form = form = W.QFormLayout(page)
+        form.setRowWrapPolicy(W.QFormLayout.WrapLongRows)
         self.mode, self.preset = W.QComboBox(), W.QComboBox()
-        for name, title in MODES.items():
-            self.mode.addItem(title, name)
         self.mode.currentIndexChanged.connect(self._change_mode)
         self.preset.currentIndexChanged.connect(self._refresh)
-        form.addRow("类型", self.mode)
-        form.addRow("预设", self.preset)
-        self.angle = numeric(0, 359, 90, integer=True)
-        self.angle.valueChanged.connect(self._refresh)
-        form.addRow("直线方向 (°)", self.angle)
-        self.direction = W.QComboBox()
-        self.direction.addItems(["A", "B"])
-        self.direction.currentIndexChanged.connect(self._refresh)
-        form.addRow("单轴方向", self.direction)
-        form.addRow(label(profile_xh09.DESCRIPTION+
-                          "\n\n本页预设独立于单轴试算参数。"
-                          "预览不会确认真实起姿或检测净空。"))
-        self.tabs.addTab(page, "固件预览")
+        form.addRow(" ", self.mode)
+        form.addRow(" ", self.preset)
+        self.params = W.QFormLayout()
+        self.params.setRowWrapPolicy(W.QFormLayout.WrapLongRows)
+        form.addRow(self.params)
+        self.description = label()
+        form.addRow(self.description)
+        self.tabs.addTab(page, "")
 
     def _observation_page(self):
         page = W.QWidget()
         form = W.QVBoxLayout(page)
-        form.addWidget(label("读取当前设备最近一次连接中最后一段有效历史反馈。"
-                             "横轴从首个有效样本的主机时刻起算。与预演没有对时，单独显示。"
-                             "没有测量时不会用脉冲数据代替。"))
-        form.addWidget(button("读取观察快照", self._chart))
+        self.observation_note = label()
+        form.addWidget(self.observation_note)
+        self.read = button("", self._chart)
+        form.addWidget(self.read)
         form.addStretch()
-        self.tabs.addTab(page, "反馈")
+        self.tabs.addTab(page, "")
+
+    def set_theme(self, name):
+        self.plot.colors = tuple(theme(name)["chart"].values())
+        self.plot.update()
+
+    def _tr(self, key):
+        return tr(key, self.language)
+
+    def set_language(self, language):
+        self.language = self.plot.language = language
+        self.plot.update()
+        self.setWindowTitle(self._tr("hardware_profile") + " · ArmStudio")
+        for i, name in enumerate(("trial", "preview", "observation")):
+            self.tabs.setTabText(i, self._tr(name))
+        for widget, key in zip(self.actions, ("load_settings", "save_settings", "reset_settings")):
+            widget.setText(self._tr(key))
+        self.read.setText(self._tr("read_snapshot"))
+        self.observation_note.setText(self._tr("observation_note"))
+        self.header.setText(self.profile["device_id"] + " · " + self._tr("profile_info_"+self.model.unit))
+        self.form.labelForField(self.delta).setText(self._tr("delta_"+self.model.unit))
+        for group, title in self.group_titles.items():
+            title.setText("— " + self._tr("group_"+group)+" —")
+        for name, field in self.fields.items():
+            self.form.labelForField(field).setText(self._tr("param_"+name))
+            if isinstance(field, W.QComboBox):
+                for i in range(field.count()):
+                    field.setItemText(i, self._tr(field.itemData(i)))
+            elif name == "average_deg_s":
+                field.setSpecialValueText(self._tr("unmeasured"))
+        unit = "°" if self.model.unit == "deg" else self.model.unit
+        for i in range(self.metric_box.count()):
+            self.metric_box.setItemText(i, self._tr("metric_"+self.metric_box.itemData(i)).format(unit))
+        for i, spec in enumerate(self.model.modes.values()):
+            self.mode.setItemText(i, self._tr(spec["title"]))
+        self.preset_form.labelForField(self.mode).setText(self._tr("mode"))
+        self.preset_form.labelForField(self.preset).setText(self._tr("preset"))
+        self.description.setText(self.model.description[language == "en"]+"\n"+self._tr("preview_only"))
+        self._preset_labels()
+        self._refresh()
+
+    def _preset_labels(self):
+        if not self.model.modes:
+            return
+        mode = self.model.modes[self.mode.currentData()]
+        for i, (_, detail, curve) in enumerate(mode["options"]):
+            self.preset.setItemText(i, detail + " · " + self._tr(curve))
+        for key, field in self.preview_fields.items():
+            self.params.labelForField(field).setText(self._tr(key))
 
     def _change_mode(self):
-        mode = self.mode.currentData()
+        while self.params.rowCount():
+            self.params.removeRow(0)
+        self.preview_fields = {}
+        mode = self.model.modes.get(self.mode.currentData())
         with C.QSignalBlocker(self.preset):
             self.preset.clear()
-            for index, p in enumerate(PRESETS):
-                if p.mode != mode:
-                    continue
-                detail = f"J{p.axis} · {p.size} 步 · {p.period_ms:g} ms" if p.axis else f"{p.size} mm"
-                if mode == "circle":
-                    detail = "R "+detail
-                self.preset.addItem(f"{detail} · {CURVE_NAMES[p.curve]}", index)
-        self.angle.setEnabled(mode == "line")
-        self.direction.setEnabled(mode in ("leg", "jog"))
+            if not mode:
+                return
+            for index, detail, curve in mode["options"]:
+                self.preset.addItem(detail, index)
+        self.preset_form.setRowVisible(self.preset, bool(mode["options"]))
+        for key, spec in mode["fields"].items():
+            field = make_field(key, spec, self._tr)
+            self.preview_fields[key] = field
+            self.params.addRow(self._tr(key), field)
+            signal = field.currentIndexChanged if isinstance(field, W.QComboBox) else field.valueChanged
+            signal.connect(self._refresh)
+        self.angle = self.preview_fields.get("angle")  # V3.2.1 widget compatibility
+        self._preset_labels()
         self._refresh()
 
     def showEvent(self, event):
@@ -313,26 +353,35 @@ class MotionProfileDialog(W.QDialog):
             return
         profile = self.service.motion_profile()
         if profile == self.profile:
+            if self.model.follows_position and self.tabs.currentIndex() == 1:
+                status = self.service.status()
+                position = (status["motion_id"], status["state"], status["sample_time_s"])
+                if position != getattr(self, "_last_position", None):
+                    self._last_position = position
+                    self._refresh()
             return
         self._show_profile(profile)
 
     def _show_profile(self, profile):
+        self.updating = True
+        change = self.profile is None or profile["device_id"] != self.profile["device_id"] or (
+            tuple(profile["joints"]) != tuple(self.profile["joints"]))
         self.profile = deepcopy(profile)
+        if change:
+            self.model = provider(self.service.capabilities())
+            self._build_profile()
         previous = self.axis.currentData()
         with C.QSignalBlocker(self.axis):
             self.axis.clear()
             for key in profile["joints"]:
                 self.axis.addItem(key, key)
             self.axis.setCurrentIndex(max(0, self.axis.findData(previous)))
-        device = profile["device_id"]
-        self.header.setText(f"{device} · 仅离线配置和预览，不写入固件，不改变模型或发送运动")
-        self.tabs.setTabEnabled(1, profile_xh09.compatible(device, self.service.capabilities()["joints"]))
         self._show_axis()
 
     def _show_axis(self):
         self.updating = True
         entry = self.profile["joints"][self.axis.currentData()]
-        for group, keys in GROUPS.items():
+        for group, keys in self.model.groups.items():
             for name in keys:
                 field, value = self.fields[name], entry[group][name]
                 if isinstance(field, W.QComboBox):
@@ -348,7 +397,7 @@ class MotionProfileDialog(W.QDialog):
         obj = self.sender()
         profile = deepcopy(self.profile)
         entry = profile["joints"][self.axis.currentData()]
-        for group, keys in GROUPS.items():
+        for group, keys in self.model.groups.items():
             for name in keys:
                 if self.fields[name] is obj:
                     value = obj.currentData() if isinstance(obj, W.QComboBox) else obj.value()
@@ -358,7 +407,7 @@ class MotionProfileDialog(W.QDialog):
     def _apply(self, profile):
         if self.profile != self.service.motion_profile():
             self._show_profile(self.service.motion_profile())
-            self.message.setText("设备或配置已变化，已刷新，未覆盖当前配置")
+            self.message.setText(self._tr("profile_stale"))
             return
         try:
             self.service.set_motion_profile(profile)
@@ -374,21 +423,21 @@ class MotionProfileDialog(W.QDialog):
 
     def _save(self):
         snapshot = self.profile
-        path = W.QFileDialog.getSaveFileName(self, "保存离线运动配置", "motion.json", "JSON (*.json)")[0]
+        path = W.QFileDialog.getSaveFileName(self, self._tr("profile_save"), "motion.json", "JSON (*.json)")[0]
         if path:
             try:
                 save_profile(path, snapshot)
-                self.message.setText("已保存离线配置 · "+path)
+                self.message.setText(self._tr("profile_saved")+" · "+path)
             except (ValueError, OSError) as exc:
                 self.message.setText(str(exc))
 
     def _load(self):
         snapshot = self.profile
-        path = W.QFileDialog.getOpenFileName(self, "载入离线运动配置", "", "JSON (*.json)")[0]
+        path = W.QFileDialog.getOpenFileName(self, self._tr("profile_load"), "", "JSON (*.json)")[0]
         if path:
             try:
                 if self.profile != snapshot:
-                    raise ValueError("配置已变化，请重新选择文件")
+                    raise ValueError(self._tr("profile_changed"))
                 self._apply(load_profile(path, snapshot["device_id"], snapshot["joints"]))
             except (ValueError, OSError, RecursionError) as exc:
                 self.message.setText(str(exc))
@@ -406,42 +455,49 @@ class MotionProfileDialog(W.QDialog):
         if page == 0 and self.metric_box.currentData() == "xy":
             self.metric_box.setCurrentIndex(0)
         name = self.axis.currentData()
-        entry = self.profile["joints"][name]
         try:
             if page == 0:
-                trace = preview_axis(self.profile, name, self.delta.value())
-                note = (f"相对角 · {pulses_per_turn(entry['hardware']):.7g} 脉冲/圈 · "
-                        f"搜索估时 {trace.search_s:.5g} s")
+                trace = self.model.single(self.profile, name, self.delta.value())
             else:
-                preset = PRESETS[self.preset.currentData()]
-                direction = ("A", "B")[self.direction.currentIndex()] if preset.mode in ("leg", "jog") else "A"
-                trace = preview_preset(preset, angle=self.angle.value(), direction=direction)
-                note = "名义总时间含准备、停顿及到位保持，未计外部确认与调度延迟"
+                params = {key: read_field(field) for key, field in self.preview_fields.items()}
+                trace = self.model.synchronized(self.profile, self.mode.currentData(), self.preset.currentData(),
+                                                params, self.service.status())
         except ValueError as exc:
             self.plot.display({})
             self.summary.setText(str(exc))
             return
         self.trace = trace
-        counts = " / ".join(f"{name} {len(e)}" for name, e in zip(trace.names, trace.edges_s))
-        summary = [f"{CURVE_NAMES[trace.curve]} · 单程 {trace.leg_s:.7g} s · 总计 {trace.total_s:.7g} s",
-                   f"{counts} 脉冲"]
-        if trace.peak_deg_s is not None:
-            summary.append(f"电机名义峰速 {trace.motor_rpm:.5g} rpm")
-            summary.append(f"输出轴名义峰速 {trace.peak_deg_s:.5g}°/s · 单程均速 {trace.average_deg_s:.5g}°/s")
-            summary.append(f"加速 {trace.accel_s:.5g} s · 减速 {trace.decel_s:.5g} s")
+        summary = [f"{self._tr(trace.curve)} · {self._tr('total_time')} {trace.total_s:.7g} s"]
+        if hasattr(trace, "edges_s"):
+            counts = " / ".join(f"{n} {len(e)}" for n, e in zip(trace.names, trace.edges_s))
+            summary.append(f"{counts} STEP · {self._tr('leg_time')} {trace.leg_s:.7g} s")
+            if trace.peak_deg_s is not None:
+                summary.append(self._tr("peak_info").format(trace.motor_rpm, trace.peak_deg_s, trace.average_deg_s))
+                summary.append(self._tr("ramp_info").format(trace.accel_s, trace.decel_s))
+            else:
+                summary.append(self._tr("synchronized"))
+            if page == 0:
+                hardware = self.profile["joints"][name]["hardware"]
+                summary.append(self._tr("estimate").format(pulses_per_turn(hardware), trace.search_s))
+            else:
+                summary.append(self._tr("nominal"))
+            if trace.curve != "quintic":
+                summary.append(self._tr("jerk_note"))
         else:
-            summary.append("两轴共用时间采样，角导数由连续逆解差分估算")
-        if trace.curve != "quintic":
-            summary.append("理想突变点的冲激不画成有限峰值")
-        self.summary.setText("\n".join([*summary, note]))
+            summary.append(" · ".join(f"{n} {trace.position[0, i]:g} → {trace.position[-1, i]:g} mm"
+                                      for i, n in enumerate(trace.names)))
+            summary.append(f"{self._tr('speed_mm_s')} {np.linalg.norm(trace.speed, axis=1).max():.6g} mm/s")
+        self.summary.setText("\n".join(summary))
         self._chart()
 
     def _chart(self):
+        if self.updating:
+            return
         if self.tabs.currentIndex() == 2:
             name = self.axis.currentData()
-            data = observation_series(self.service.records(tail=5000), self.profile["device_id"], name)
+            data = observation_series(self.service.records(tail=5000), self.profile["device_id"], name, self.model.unit)
             self.plot.display(data)
-            self.summary.setText(f"{name} · 历史观察角度 (°)" if data else "没有有效的角度测量样本")
+            self.summary.setText(f"{name} · {self._tr('observation')} ({self.model.unit})" if data else self._tr("no_sample"))
         elif self.trace is not None:
             metric = self.metric_box.currentData()
             self.plot.display(self.trace.series(metric), metric == "xy")

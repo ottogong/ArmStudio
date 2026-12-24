@@ -2,6 +2,7 @@
 from math import sin, pi
 from time import monotonic
 
+from .bench_description import describe
 from .xh09_presets import presets, prepare_preset, SWEEP_STEPS
 
 
@@ -43,9 +44,9 @@ class MockRobotDriver:
         return {"test_jog": {"joint": list(self.names), "degrees": [1, 5, 10]}}
 
     def capabilities(self):
-        return dict(id="mock", name="MockRobot", kind="simulator", firmware="virtual",
+        return describe(dict(id="mock", name="MockRobot", kind="simulator", firmware="virtual",
                     transport="memory", baud=None, joints=list(self.names), is_mock=True,
-                    actions=["hold", "release", "stop", *self.presets()])
+                    actions=["hold", "release", "stop", *self.presets()]), self.presets(), self.bench)
 
     def inject(self, failure):
         if failure not in ("disconnect", "timeout", "malformed", "firmware"):

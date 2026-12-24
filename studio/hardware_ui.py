@@ -1,7 +1,10 @@
 """Presentation only. All device state and authority live in HardwareService."""
 from PySide6 import QtCore as C, QtWidgets as W
 
-from .hardware.catalog import DRIVERS, confirmation_id, large_circle
+from .interface_resources import theme
+from .hardware.catalog import DRIVERS
+from .hardware.descriptions import allowed, confirmations
+from .hardware_fields import make_field, read_field
 from .hardware.contracts import DeviceError
 from .hardware_text import tr, THEMES
 
@@ -21,20 +24,23 @@ def confirm_motion(parent, service, operation, params, language="zh"):
     """No default affirmative response. Display the requested parameters, never a command string."""
     title = _target(service, language)
     current = service.status()["connection_id"]
-    fields = [f"{tr(k,language)} = {tr(str(v),language)}" for k,v in params.items()
-              if k not in ("confirmed", "large_confirmed")]
-    detail = "\n".join([tr(operation, language), *fields, "", tr(confirmation_id(operation, params), language),
-                        tr("safety", language)])
-    if not _ask(parent, title, detail):
+    description = service.capabilities()["motion_modes"][operation]
+    fields = [f"{tr(k, language)} = {tr(str(params[k]), language)}" for k in description["fields"]]
+    rules = confirmations(description, params)
+    if not rules:
         return False
-    if large_circle(operation, params) and not _ask(parent, title, tr("large", language)):
-        return False
+    for rule in rules:
+        detail = "\n".join([tr(operation, language), *fields, "", tr(rule["prompt"], language),
+                            tr("safety", language)])
+        if not _ask(parent, title, detail):
+            return False
     return current == service.status()["connection_id"]
 
 
 def confirm_run(host, path):
-    details = f'{host.project.root.name} / {path.name}\n{path}\n\n{tr("script_prompt")}'
-    return _ask(host, _target(host.hardware, "zh"), details)
+    language = getattr(getattr(host, "interface", None), "language", "zh")
+    details = f'{host.project.root.name} / {path.name}\n{path}\n\n{tr("script_prompt", language)}'
+    return _ask(host, _target(host.hardware, language), details)
 
 
 def _label():
@@ -64,7 +70,7 @@ class DevicePanel(W.QDialog):
         self.language = W.QComboBox()
         self.language.addItem("简体中文", "zh")
         self.language.addItem("English", "en")
-        self.language.currentIndexChanged.connect(self.retranslate)
+        self.language.currentIndexChanged.connect(self._language_changed)
         header = W.QHBoxLayout()
         self.banner = _label()
         self.banner.setObjectName("deviceStatus")
@@ -96,8 +102,24 @@ class DevicePanel(W.QDialog):
         self.timer.timeout.connect(self.refresh)
         self.timer.start()
 
+    def _language_changed(self):
+        self.retranslate()
+        interface = getattr(self.host, "interface", None)
+        if interface is not None and interface.language != self.language.currentData():
+            interface.set_language(self.language.currentData())
+
+    def set_language(self, code):
+        with C.QSignalBlocker(self.language):
+            self.language.setCurrentIndex(self.language.findData(code))
+        self.retranslate()
+
     def set_theme(self, name):
-        self.setStyleSheet(THEMES[name])
+        if name in ("light", "dark"):
+            color = theme(name)["error"]
+            self.setStyleSheet(f"QPushButton#stop {{color: {color}; font-weight: bold;}} "
+                               "QLabel#deviceStatus {font-weight: 600;}")
+        else:
+            self.setStyleSheet(THEMES[name])
 
     def text(self, name):
         return tr(name, self.language.currentData())
@@ -186,7 +208,8 @@ class DevicePanel(W.QDialog):
         self.layout_box.addLayout(self.form)
         self._button(self.layout_box, "hold", lambda: self.execute("hold"))
         self._button(self.layout_box, "start", lambda: self.execute(self.action.currentData()))
-        self._message("limits")
+        self.limits = _label()
+        self.layout_box.addWidget(self.limits)
         self.fields = {}
 
     def _rebuild(self):
@@ -194,19 +217,22 @@ class DevicePanel(W.QDialog):
             self.form.removeRow(0)
         self.fields = {}
         action = self.action.currentData()
-        for name, values in self.service.presets().get(action, {}).items():
-            field = W.QComboBox()
-            field.setObjectName("param_"+name)
-            for value in values:
-                field.addItem(self.text(str(value)), value)
+        description = self.service.capabilities()["motion_modes"].get(action, {})
+        for name, spec in description.get("fields", {}).items():
+            field = make_field(name, spec, self.text)
             self.fields[name] = field
             self.form.addRow(self.text(name), field)
 
     def execute(self, action):
-        params = {} if action == "hold" else {k: v.currentData() for k,v in self.fields.items()}
-        params["confirmed"] = True
-        if large_circle(action, params):
-            params["large_confirmed"] = True
+        caps = self.service.capabilities()
+        if self._caps_id != (caps["id"], tuple(caps["joints"])) or action not in caps["motion_modes"]:
+            raise DeviceError("unsupported")
+        description = caps["motion_modes"][action]
+        params = {k: read_field(self.fields[k]) for k in description["fields"]}
+        if not allowed(description, params):
+            raise DeviceError("invalid")
+        for rule in confirmations(description, params):
+            params[rule["field"]] = True
         self.service.check_start(action, params)
         if not self.service.status()["is_mock"] and not confirm_motion(
                 self, self.service, action, params, self.language.currentData()):
@@ -236,6 +262,8 @@ class DevicePanel(W.QDialog):
                 self.action.setItemText(i, self.text(self.action.itemData(i)))
             for name, field in self.fields.items():
                 self.form.labelForField(field).setText(self.text(name))
+                if not isinstance(field, W.QComboBox):
+                    continue
                 for i in range(field.count()):
                     field.setItemText(i, self.text(str(field.itemData(i))))
         if self.key == "hardware" and self.port.count():
@@ -253,13 +281,18 @@ class DevicePanel(W.QDialog):
         drives = self.text("unknown" if axes is None else "released")
         if axes:
             drives = self.text("energized")+" "+", ".join(axes)
-        phase = d.get("phase", self.text("awaiting") if state=="running" else "")
-        info = [status["port"], phase, self.text(status["action"])]
+        info = [status["port"], self.text(status["action"])]
+        for field, unit in caps["state_fields"].items():
+            if field in d:
+                value = d[field]
+                if isinstance(value, float):
+                    value = f"{value:.3g}"
+                info.append(f"{self.text(field)} {value} {unit}".strip())
+        if not d and state == "running":
+            info.append(self.text("awaiting"))
         if d.get("total"):
             info.append(f'{d.get("index",0)} / {d["total"]}')
-        self.details.setText(" · ".join(filter(None, info))+"\n"
-                             + f'{self.text("drivers")} {drives}   '
-                             + f'{self.text("remaining")} {d.get("remaining_ms", "—")} ms')
+        self.details.setText(" · ".join(filter(None, info))+"\n"+f'{self.text("drivers")} {drives}')
         self.fault.setText((self.text(status["error_code"])+" "+status["fault"]).strip())
         if self.key == "hardware":
             free = state in ("disconnected", "fault")
@@ -276,17 +309,25 @@ class DevicePanel(W.QDialog):
             version = self.text("verified" if active or state == "running" else "expected")
             link = " · ".join(str(caps[k]) for k in ("name", "kind", "transport", "baud") if caps[k] is not None)
             self.capability.setText(link + "\n" + version + " " + caps["firmware"] + " · "
-                                    + ", ".join(caps["joints"]) + "\n"
+                                    + ", ".join(f"{n} ({axis['unit']})" for n, axis in caps["axes"].items()) + "\n"
                                     + " · ".join(map(self.text, caps["actions"]))
+                                    + "\n" + ", ".join(map(self.text, caps["sensors"]))
                                     + ("\n"+self.text("offline") if caps["is_mock"] else ""))
         elif self.key == "hardware_motion":
-            if self._caps_id != caps["id"]:
-                self._caps_id = caps["id"]
+            self.limits.setText(self.text(caps["limits"]))
+            identity = (caps["id"], tuple(caps["joints"]))
+            if self._caps_id != identity:
+                self._caps_id = identity
                 self.action.clear()
                 for operation in self.service.presets():
                     self.action.addItem(self.text(operation), operation)
+            self.buttons["hold"].setVisible("hold" in caps["actions"])
             self.buttons["hold"].setEnabled(manual and state == "connected" and "hold" in caps["actions"])
-            self.buttons["start"].setEnabled(manual and active and self.action.currentData() in caps["actions"])
+            mode = caps["motion_modes"].get(self.action.currentData())
+            valid = mode and allowed(mode, {k: read_field(v) for k, v in self.fields.items()})
+            if not valid:
+                self.limits.setText(self.text("invalid")+"\n"+self.limits.text())
+            self.buttons["start"].setEnabled(bool(manual and active and valid))
         elif self._seen != self.service.record_count() and self.isVisible():
             self._seen = self.service.record_count()
             for row in self.service.recent_events(self.key == "hardware_log", 500, self.log.property("since") or 0):

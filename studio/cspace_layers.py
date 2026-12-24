@@ -49,15 +49,21 @@ def _pack_grid(grid, blocks):
         raise ValueError("单个构型图层最多传入 1,000,000 个格点")
     xy = np.empty((n, m, 2), dtype=float)
     ids = {}
+    written = 0
     for i, row in enumerate(grid):
+        if i >= n:
+            raise ValueError("grid 行数变化")
         if not hasattr(row, "__len__") or len(row) != m:
             raise ValueError(f"grid[{i}] 长度与第一行不符")
+        # 每行一次写入 NumPy，原 Cell 引用仍由调用方持有。
+        values = []
         for j, cell in enumerate(row):
             try:
                 x, y = cell.x, cell.y
                 if isinstance(x, (str, bool)) or isinstance(y, (str, bool)):
                     raise ValueError
-                xy[i, j] = x, y
+                values.append(float(x))
+                values.append(float(y))
             except (AttributeError, TypeError, ValueError, OverflowError):
                 raise ValueError(f"grid[{i}][{j}] 需要数字 x、y（毫米）") from None
             names = getattr(cell, "ids", ())
@@ -65,6 +71,12 @@ def _pack_grid(grid, blocks):
                 raise ValueError(f"grid[{i}][{j}].ids 需要方块编号列表")
             if names:
                 ids[i, j] = tuple(dict.fromkeys(_label(s, "方块编号") for s in names))
+        if len(values) != m*2:
+            raise ValueError(f"grid[{i}] 行长度变化")
+        xy[i].reshape(-1)[:] = values
+        written += 1
+    if written != n:
+        raise ValueError("grid 行数变化")
     if not np.isfinite(xy).all():
         raise ValueError("grid 中的 x、y 必须是有限实数")
     angles = {}

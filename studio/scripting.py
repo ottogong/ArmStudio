@@ -20,7 +20,8 @@ from .motion_timing import fixed_steps
 from .script_cspace import ConfigurationJob, TRANSFER, read_rows
 from .cspace_layers import CspaceAPI
 from .script_output import OutputWriter, write_batch
-from .teach import _play_steps, _reset_for_playback, sample_fields, write_event
+from .teach import _play_steps, _reset_for_playback, sample_fields
+from .record_metadata import metadata, write_event
 
 
 class _WorkerChannel:
@@ -340,7 +341,8 @@ class ScriptRunner:
                 if source.is_relative_to(self.session.project.root):
                     origin["entry_script"]=source.relative_to(self.session.project.root).as_posix()
             self._event("start", script=source.name, input_schema=SCHEMA, script_clock="command" if command_clock else "realtime",
-                        runtime=runtime_versions(), **origin, **model)
+                        runtime=runtime_versions(), metadata=metadata("script", project=self.session.project),
+                        **origin, **model)
             self.debugging = bool(breakpoints)
             self.debug_entry = source
             self.debug_sources.clear()

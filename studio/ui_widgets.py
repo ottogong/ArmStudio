@@ -172,7 +172,13 @@ class Fields:
             widget.setCurrentText(value)
         widget.setObjectName("prop_" + key)
         widget.setMinimumWidth(75)
-        self.form.addRow(label, widget)
+        from .interface_resources import CAPTIONS, caption
+        parent = self.form.parentWidget()
+        while parent and not parent.property("uiLanguage"):
+            parent = parent.parentWidget()
+        self.form.addRow(caption(label, parent.property("uiLanguage") if parent else "zh"), widget)
+        if label in CAPTIONS:
+            self.form.labelForField(widget).setProperty("uiTextId", CAPTIONS[label])
         self.widgets[key] = widget
         return widget
 
@@ -207,43 +213,6 @@ class FormDialog(W.QDialog):
         layout.addWidget(buttons)
 
 
-STYLE = """
-QWidget { font-family: 'Segoe UI', 'Microsoft YaHei UI'; font-size: 13px; color: #202124;
-          selection-color: #ffffff; selection-background-color: #185ca6; }
-QMainWindow, QWidget#workspace, QDialog, QDockWidget { background: #f0f0f0; }
-QMenuBar, QStatusBar, QToolBar { background: #f7f7f7; }
-QMenuBar { border-bottom: 1px solid #cecece; }
-QMenuBar::item { padding: 4px 9px; }
-QMenuBar::item:selected, QMenu::item:selected { background: #dbeaff; color: #112f52; }
-QMenu { background: #fff; border: 1px solid #a8a8a8; }
-QStatusBar { border-top: 1px solid #c4c4c4; }
-QToolBar { spacing: 4px; padding: 4px; border: 0; border-bottom: 1px solid #c2c2c2; }
-QToolButton { padding: 4px 8px; border: 1px solid transparent; border-radius: 1px; }
-QToolButton:hover, QPushButton:hover { background: #e5f1fb; border-color: #0078d4; }
-QToolButton:checked, QToolButton:pressed, QPushButton:pressed, QPushButton:checked {
-    background: #d9e9fc; border-color: #5594d4; color: #073f7d; }
-QFrame#panel { background: #fff; border: 1px solid #ccc; }
-QLabel#heading { font-size: 14px; font-weight: 600; color: #1c2228; }
-QLabel#muted { color: #555b63; font-size: 12px; }
-QLabel#brand { font-size: 20px; color: #184979; font-weight: 700; padding: 0px 10px 0px 3px; }
-QSplitter::handle, QMainWindow::separator { background: #ececec; width: 5px; height: 5px; }
-QSplitter::handle:hover, QMainWindow::separator:hover { background: #7faade; }
-QLineEdit, QComboBox {
-    background: white; border: 1px solid #a4a7ac; border-radius: 1px; padding: 4px; }
-QDoubleSpinBox, QSpinBox { min-height: 24px; }
-QPushButton { padding: 5px 9px; background: #f3f3f3; border: 1px solid #abafb3; border-radius: 1px; }
-QLineEdit:focus, QComboBox:focus,
-QPushButton:focus, QToolButton:focus { border-color: #0067c0; }
-QPushButton:disabled, QToolButton:disabled, QComboBox:disabled, QLineEdit:disabled {
-    color: #777; background: #efefef; border-color: #d4d4d4; }
-QPushButton#sendGoal:enabled, QPushButton#runScript:enabled, QPushButton#moveTip:enabled,
-QPushButton#armPad:enabled { background: #145da5; color: white; border-color: #104f8f; }
-QPushButton#sendGoal:enabled:hover, QPushButton#runScript:enabled:hover, QPushButton#moveTip:enabled:hover,
-QPushButton#armPad:enabled:hover { background: #104a87; }
-QTreeWidget { background: white; border: none; outline: none; }
-QTreeWidget::item { padding: 4px 0px; }
-QTreeWidget::item:selected { background: #d6e8fc; color: #093d73; }
-QPlainTextEdit#console { font-family: 'Cascadia Mono', 'Consolas', 'Microsoft YaHei UI'; font-size: 12px;
-                         background: #fafafa; border: 1px solid #c6c6c6; }
-QDockWidget::title { padding: 5px; background: #e3e3e3; color: #1f2630; }
-"""
+from .interface_theme import stylesheet
+
+STYLE = stylesheet("light")

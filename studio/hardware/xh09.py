@@ -9,6 +9,7 @@ import time
 import serial
 from serial.tools import list_ports
 
+from .bench_description import describe
 from .xh09_geometry import STEPS_PER_TURN
 from .xh09_presets import prepare_preset, presets, validate
 from .xh09_protocol import FIRMWARE, PINS, check_motion, decode, trajectory
@@ -80,9 +81,9 @@ class XH09Driver:
         self._mounted_trial = False
 
     def capabilities(self):
-        return dict(id="xh09", name="XH09", kind="ESP32-S3", firmware=FIRMWARE,
+        return describe(dict(id="xh09", name="XH09", kind="ESP32-S3", firmware=FIRMWARE,
                     transport="USB UART", baud=BAUD, joints=["J1", "J2"],
-                    actions=["hold", "release", "stop", *presets()], is_mock=False)
+                    actions=["hold", "release", "stop", *presets()], is_mock=False), presets())
 
     @staticmethod
     def observation(action, params, data):

@@ -9,12 +9,7 @@ import mujoco as mj
 import numpy as np
 
 from .motion_replay import _pack, motion_sample, start_metadata
-
-
-def write_event(stream, clock, kind, **fields):
-    stream.write(json.dumps(dict(t=round(clock, 8), event=kind, **fields),
-                            ensure_ascii=False, allow_nan=False) + "\n")
-    stream.flush()
+from .record_metadata import metadata, write_event
 
 
 def sample_fields(session):
@@ -59,7 +54,8 @@ class TeachRecorder:
                      "记录从已运行或已改变的物理状态开始；初始速度、自由物体和接触历史不能由关节目标恢复。")
         self._stream = path.open("x", encoding="utf8")
         try:
-            self._event("start", source="teach", script="手动与手柄示教", teach=teach, **motion)
+            self._event("start", source="teach", script="手动与手柄示教", teach=teach,
+                        metadata=metadata("teach", project=arm.project), **motion)
             self._event("sample", **sample_fields(arm))
         except BaseException:
             self._stream.close()

@@ -65,26 +65,26 @@ class SourcePicker(W.QDialog):
         super().__init__(controls.editor)
         self.controls=controls
         e=controls.editor
-        self.setWindowTitle("工程源码")
+        self.setWindowTitle(e.ui_text("ui.file_source"))
         self.setObjectName("projectSourcePicker")
         self.resize(min(550,e.screen().availableGeometry().width()-30),360)
         outer=W.QVBoxLayout(self)
         self.query=W.QLineEdit()
         self.query.setObjectName("sourcePathSearch")
-        self.query.setPlaceholderText("查找工程内的 .py 文件或目录名")
+        self.query.setPlaceholderText(e.ui_text("ui.file_search"))
         outer.addWidget(self.query)
         self.list=W.QListWidget()
         self.list.setObjectName("sourcePaths")
         self.list.setHorizontalScrollMode(W.QAbstractItemView.ScrollMode.ScrollPerPixel)
         outer.addWidget(self.list,1)
         row=W.QHBoxLayout()
-        self.create=W.QPushButton("新建辅助模块…")
+        self.create=W.QPushButton(e.ui_text("ui.module"))
         self.create.setObjectName("newPythonModule")
         self.create.setAutoDefault(False)
         self.create.clicked.connect(self.new_module)
         row.addWidget(self.create)
         row.addStretch()
-        self.open=W.QPushButton("打开")
+        self.open=W.QPushButton(e.ui_text("ui.open_file"))
         self.open.setDefault(True)
         self.open.clicked.connect(self.accept_current)
         row.addWidget(self.open)
@@ -251,20 +251,22 @@ class EditorProjectSources(W.QWidget):
     def refresh(self):
         editor=self.editor
         source=(editor.sources.helper_path if editor.sources.stack.currentWidget() is not editor.code else editor.path)
-        label="工程源码" + (" *" if editor.code.document().isModified() else "")
+        label=editor.ui_text("ui.file_source") + (" *" if editor.code.document().isModified() else "")
         if editor.sources.stack.currentWidget() is not editor.code:
-            label+="（只读）"
+            label+="（"+editor.ui_text("ui.readonly")+"）"
         label+=" · "+source.relative_to(self.root).as_posix() if source else "…"
         self.browse.setText(self.browse.fontMetrics().elidedText(label,C.Qt.TextElideMode.ElideMiddle,
                             max(100,self.browse.width()-15)))
-        self.browse.setToolTip(label+"（Ctrl+P）")
-        title=self.fixed or "当前编辑文件"
+        key = editor.actions["project_sources"].shortcut().toString()
+        self.browse.setToolTip(label + (f"（{key}）" if key else ""))
+        title=self.fixed or editor.ui_text("ui.current_file")
         missing=self.fixed and not (self.root/self.fixed).is_file()
-        label="F5 入口 · "+("文件缺失 · " if missing else "")+title
+        key = editor.actions["run"].shortcut().toString()
+        label=(key+" " if key else "")+editor.ui_text("ui.file_entry")+" · "+(editor.ui_text("ui.missing_file")+" · " if missing else "")+title
         self.entry.setText(self.entry.fontMetrics().elidedText(label,C.Qt.TextElideMode.ElideMiddle,
                            max(100,self.entry.width()-30)))
         self.entry.setToolTip(label)
-        self.editor.actions["run"].setToolTip("保存所有已修改的标签并运行 "+title+"（F5）")
+        self.editor.actions["run"].setToolTip(editor.ui_text("ui.editor_run", title=title)+(f"（{key}）" if key else ""))
 
     def resizeEvent(self,event):
         super().resizeEvent(event)

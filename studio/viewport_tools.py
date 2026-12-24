@@ -6,6 +6,7 @@ from pathlib import Path
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
 from .project import atomic_write
+from .interface_resources import caption
 
 
 ANGLES = {"俯视 XY": (90., -90.), "正视 XZ": (90., 0.), "右视 YZ": (180., 0.),
@@ -70,13 +71,23 @@ class ViewTools:
                 all(type(x) in (int,float) and isfinite(x) for x in values)
                 and .015<=values[2]<=1000 and -90<=values[1]<=90)
 
+    def label(self, source):
+        parent = self.view
+        while parent and not parent.property("uiLanguage"):
+            parent = parent.parentWidget()
+        return caption(source, parent.property("uiLanguage") if parent else "zh")
+
+    def retranslate(self):
+        self.button.setText(self.label("测距 ▾" if self.measuring else "视角"))
+        self.button.adjustSize()
+
     def _populate(self):
         menu = self.menu
         menu.clear()
         for name, (az,el) in ANGLES.items():
-            menu.addAction(name,lambda _=False,a=az,b=el:self.move([a,b,*self.snapshot()[2:]]))
+            menu.addAction(self.label(name),lambda _=False,a=az,b=el:self.move([a,b,*self.snapshot()[2:]]))
         menu.addSeparator()
-        measure = menu.addAction("表面两点测距")
+        measure = menu.addAction(self.label("表面两点测距"))
         measure.setObjectName("surfaceRuler")
         measure.setCheckable(True)
         measure.setChecked(self.measuring)
@@ -85,7 +96,7 @@ class ViewTools:
             measure.setToolTip("装配合拢到 0% 后可测真实尺寸")
         measure.toggled.connect(self.measure)
         if self.points:
-            menu.addAction("清除测点",self.clear)
+            menu.addAction(self.label("清除测点"),self.clear)
         if self.store is None:
             return
         menu.addSeparator()
@@ -95,10 +106,10 @@ class ViewTools:
             menu.addAction(str(exc)).setEnabled(False)
             return
         if saved:
-            submenu = menu.addMenu("工程视角")
+            submenu = menu.addMenu(self.label("工程视角"))
             for name, values in saved.items():
                 submenu.addAction(name,lambda _=False,v=values:self.move(v))
-        menu.addAction("保存当前视角…",self._name_view)
+        menu.addAction(self.label("保存当前视角…"),self._name_view)
 
     def _name_view(self):
         # Keep the camera the user chose while the native text dialog runs its own event loop.
@@ -154,7 +165,7 @@ class ViewTools:
         self.measuring = bool(enabled)
         self.clear()
         self.view.setCursor(C.Qt.CursorShape.CrossCursor if enabled else C.Qt.CursorShape.ArrowCursor)
-        self.button.setText("测距 ▾" if enabled else "视角")
+        self.button.setText(self.label("测距 ▾" if enabled else "视角"))
         self.button.adjustSize()
         if enabled:
             self.text = "点选两个模型表面点"

@@ -5,6 +5,7 @@ from threading import Event
 import numpy as np
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
+from .teaching import calculate as _calculate
 from .teach_keyframes import TeachingModel
 from .teach_keyframes_draft import DraftStorage
 from .workbench_teach_edit import FrameEditor, FrameHistory
@@ -111,19 +112,6 @@ class ComparisonPlot(W.QWidget):
         p.setPen(G.QPen(G.QColor("#161616"), 1, C.Qt.DashLine))
         x = int(xy(min(n, self.index), 0).x())
         p.drawLine(x, y0, x, y1)
-
-
-def _calculate(base, take, recording, snapshot, segment, settings, changes, signature, stop):
-    if base is None:
-        if take is None:
-            take = recording.take(snapshot, segment, stop)
-        base = take.extract(**settings, cancelled=stop)
-    if signature and signature != base.signature:
-        return base, None, "提取关键帧与草稿的指纹不一致"
-    try:
-        return base, base.revise(changes, stop), ""
-    except ValueError as exc:
-        return base, None, str(exc)
 
 
 class FitPanel(W.QWidget):

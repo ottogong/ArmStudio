@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from typing import Callable
 from .mock import MockRobotDriver
+from .cartesian import VirtualCartesianRobot, ID
 from .xh09 import XH09Driver, ports
 
 
@@ -14,19 +15,6 @@ class Registration:
 
 DRIVERS = {
     "mock": Registration("MockRobot", lambda _: MockRobotDriver()),
+    ID: Registration("VirtualCartesianRobot", lambda _: VirtualCartesianRobot()),
     "xh09": Registration("XH09", XH09Driver, ports),
 }
-
-
-def large_circle(operation, params):
-    return operation == "test_circle" and params.get("radius") == 100
-
-
-def confirmation_id(operation, params):
-    if operation == "hold":
-        return "confirm_hold"
-    if operation == "test_leg" and params["direction"] == "B":
-        return "confirm_back"
-    if operation == "test_joint":
-        return "confirm_joint"
-    return "confirm_pose"

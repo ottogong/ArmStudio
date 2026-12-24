@@ -11,10 +11,10 @@ from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 from PySide6.QtNetwork import QNetworkInterface as Net
 
 from . import __version__
-from .block_sync import apply_blocks
+from .desk_cv.offline import accepted, freeze
 from .desk_calibration import CalibrationMixin
 from .desk_cv.tcp_input import encode_tcp
-from .desk_frame import DEFAULT_EDGE, EDGES, edge_label, read_edge, save_edge
+from .desk_frame import EDGES, edge_label, read_edge, save_edge
 from .desk_panes import DeskPanes, ROOT
 
 STALE = 1.5
@@ -66,7 +66,7 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
             QSplitter::handle:hover { background:#419aaa; }
         """)
         self.usb, self.demo, self.custom_image = True, False, None
-        self.proc = None
+        self.proc = self.video = None
         self.closed = self.dynamic = False
         self.ignore_before = self.last = self.presented_at = 0.
         self.rows, self.presented = [], ()
@@ -103,6 +103,7 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
         self.sample.clicked.connect(self.open_sample)
         menu = W.QMenu(self.sample)
         menu.addAction("打开桌面照片…", self.choose_image)
+        menu.addAction("打开桌面录像…", self.choose_video)
         self.sample.setMenu(menu)
         if not any(p.is_file() for p in SAMPLES):
             self.sample.setText("打开实拍…")
@@ -240,6 +241,12 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
         if path:
             self.start(demo=True, image=Path(path), custom=True)
 
+    def choose_video(self):
+        path, _ = W.QFileDialog.getOpenFileName(self, "打开桌面录像", "",
+                                                "视频 (*.mp4 *.avi *.mov *.mkv)")
+        if path:
+            self.start(demo=True, video=Path(path), custom=True)
+
     def request_resolution(self):
         if self.proc and not self.demo and self.proc.state() == C.QProcess.Running:
             self.proc.write(b"L\n" if self.focused is self.feed else b"S\n")
@@ -290,14 +297,15 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
             self.proc.write(b"R\n")
             self.state.setText("正在清除机位，请让四张桌码同时入镜")
 
-    def start(self, demo=False, *, image=None, custom=False):
+    def start(self, demo=False, *, image=None, custom=False, video=None):
         if self.closed:
             return
         if self.base_edge is None:
             self.sync_result("无法读取本工程的桌码方向，请先选择底座侧。", False)
             return
         self.stop()
-        self.demo = demo
+        self.demo = demo = demo or video is not None
+        self.video = video
         self.custom_image = Path(image) if custom and image else None
         self.ignore_before = 0.
         self.update_hue_hint()
@@ -307,7 +315,7 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
         args = ["-B", "-X", "utf8", "-u", "-m", "studio.desk_cv.receiver",
                 "--base-edge", self.base_edge]
         if demo:
-            args += ["--demo"]
+            args += ["--video", str(video)] if video else ["--demo"]
             if image:
                 args += ["--image", str(image)]
             if custom and self.cal:
@@ -388,6 +396,7 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
         self.clear()
         self.demo = False
         self.custom_image = None
+        self.video = None
         self.update_hue_hint()
         self.update_note()
         self.controls()
@@ -427,12 +436,8 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
             self.clear()
             self.state.setText("接收器 · " + info["error"])
             return
-        if info["stamp"] < self.ignore_before:
+        if not accepted(info, self.base_edge, self.ignore_before, self.hue_dialog is not None):
             return
-        if ("hue" in info) != (self.hue_dialog is not None):
-            return
-        if "hue" not in info and info.get("base_edge", DEFAULT_EDGE) != self.base_edge:
-            raise ValueError("画面与工程的底座方向不一致，请重新连接")
         self.last = info["stamp"]
         if not self.demo and time.monotonic() - self.last > STALE:
             self.clear()
@@ -460,6 +465,9 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
                 mode += f" · {label} {info['height_mm']/10:.1f} cm"
         count = len(self.rows)
         summary = f"单帧 {count} 块" if self.demo else f"本帧拟合 {info.get('measured',0)} 块    /    近 5 秒清洗后 {count} 块"
+        if "video_s" in info:
+            mode = f"录像 {info['video_s']:.2f} s"
+            summary = f"近 5 秒清洗后 {count} 块"
         self.state.setText(f"{mode}  ·  {info['size']}  ·  {info['pose']}  ·  {info['candidates']} 个候选  ·  {summary}")
 
         if not self.rows:
@@ -486,18 +494,16 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
         # 只在完成右侧绘制后替换可冻结的结果。接收器已到达但未绘制的下一帧不能抢先同步。
         self.presented, self.presented_at = tuple(self.rows), self.last
         self.fill_grid()
-        label = "单帧结果" if self.demo else "清洗后桌面"
+        label = "单帧结果" if self.demo and not self.video else "清洗后桌面"
         self.headers[self.view][2].setText(f"{label}  ·  {len(self.presented)} 块" if self.last else label)
         self.snapshot.setEnabled(bool(self.presented))
 
     def save_snapshot(self):
         if not self.presented:
             return
-        if not self.demo and time.monotonic() - self.presented_at > STALE:
-            self.sync_result("画面已超时，请等待新画面。", False)
-            return
         try:
-            count = apply_blocks(self.host, self.presented, presented_edge=self.base_edge)
+            count = freeze(self.host, self.presented, stamp=self.presented_at, now=time.monotonic(),
+                           stale=STALE, offline=self.demo, base_edge=self.base_edge)
         except Exception as exc:
             self.sync_result(str(exc), False)
             return
@@ -515,7 +521,7 @@ class DeskWindow(DeskPanes, CalibrationMixin, W.QWidget):
         C.QTimer.singleShot(0, self, self.release_hidden)
 
     def release_hidden(self):
-        if not self.closed and not self.isVisible() and self.proc and not self.demo:
+        if not self.closed and not self.isVisible() and self.proc and (not self.demo or self.video):
             self.stop()
 
     def closeEvent(self, event):

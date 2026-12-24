@@ -1,0 +1,64 @@
+<mujoco model="XYZ gantry">
+  <compiler angle="radian"/>
+  <worldbody>
+    <body name="frame">
+      <geom name="line_x_0" type="box" pos="0 0.11 -0.011699999999999999" size="0.00045 0.11 0.0002" contype="0" conaffinity="0" rgba=".37 .52 .56 1"/>
+      <geom name="line_x_1" type="box" pos="0.05 0.11 -0.011699999999999999" size="0.00045 0.11 0.0002" contype="0" conaffinity="0" rgba=".37 .52 .56 1"/>
+      <geom name="line_x_2" type="box" pos="0.1 0.11 -0.011699999999999999" size="0.00045 0.11 0.0002" contype="0" conaffinity="0" rgba=".37 .52 .56 1"/>
+      <geom name="line_x_3" type="box" pos="0.15 0.11 -0.011699999999999999" size="0.00045 0.11 0.0002" contype="0" conaffinity="0" rgba=".37 .52 .56 1"/>
+      <geom name="line_x_4" type="box" pos="0.2 0.11 -0.011699999999999999" size="0.00045 0.11 0.0002" contype="0" conaffinity="0" rgba=".37 .52 .56 1"/>
+      <geom name="line_x_5" type="box" pos="0.25 0.11 -0.011699999999999999" size="0.00045 0.11 0.0002" contype="0" conaffinity="0" rgba=".37 .52 .56 1"/>
+      <geom name="line_x_6" type="box" pos="0.3 0.11 -0.011699999999999999" size="0.00045 0.11 0.0002" contype="0" conaffinity="0" rgba=".37 .52 .56 1"/>
+      <geom name="line_y_0" type="box" pos="0.15 0 -0.011699999999999999" size="0.15 0.00045 0.0002" contype="0" conaffinity="0" rgba=".37 .52 .56 1"/>
+      <geom name="line_y_1" type="box" pos="0.15 0.055 -0.011699999999999999" size="0.15 0.00045 0.0002" contype="0" conaffinity="0" rgba=".37 .52 .56 1"/>
+      <geom name="line_y_2" type="box" pos="0.15 0.11 -0.011699999999999999" size="0.15 0.00045 0.0002" contype="0" conaffinity="0" rgba=".37 .52 .56 1"/>
+      <geom name="line_y_3" type="box" pos="0.15 0.165 -0.011699999999999999" size="0.15 0.00045 0.0002" contype="0" conaffinity="0" rgba=".37 .52 .56 1"/>
+      <geom name="line_y_4" type="box" pos="0.15 0.22 -0.011699999999999999" size="0.15 0.00045 0.0002" contype="0" conaffinity="0" rgba=".37 .52 .56 1"/>
+      <geom name="pillar_0_0" type="box" pos="-0.075 -0.047 0.078" size="0.01 0.01 0.09" contype="0" conaffinity="0" rgba=".28 .41 .48 1"/>
+      <geom name="foot_0_0" type="box" pos="-0.075 -0.047 -0.007" size="0.017 0.017 0.005" contype="0" conaffinity="0" rgba=".03 .64 .61 1"/>
+      <geom name="cap_0_0" type="box" pos="-0.075 -0.047 0.179" size="0.013 0.013 0.011" contype="0" conaffinity="0" rgba="1 .46 .10 1"/>
+      <geom name="pillar_0_1" type="box" pos="0.32 -0.047 0.078" size="0.01 0.01 0.09" contype="0" conaffinity="0" rgba=".28 .41 .48 1"/>
+      <geom name="foot_0_1" type="box" pos="0.32 -0.047 -0.007" size="0.017 0.017 0.005" contype="0" conaffinity="0" rgba=".03 .64 .61 1"/>
+      <geom name="cap_0_1" type="box" pos="0.32 -0.047 0.179" size="0.013 0.013 0.011" contype="0" conaffinity="0" rgba="1 .46 .10 1"/>
+      <geom name="rail_0" type="box" pos="0.1225 -0.047 0.176" size="0.1845 0.008 0.008" contype="0" conaffinity="0" rgba=".70 .80 .83 1"/>
+      <geom name="guide_0" type="box" pos="0.1225 -0.047 0.185" size="0.1845 0.004 0.001" contype="0" conaffinity="0" rgba=".08 .15 .21 1"/>
+      <geom name="pillar_1_0" type="box" pos="-0.075 0.267 0.078" size="0.01 0.01 0.09" contype="0" conaffinity="0" rgba=".28 .41 .48 1"/>
+      <geom name="foot_1_0" type="box" pos="-0.075 0.267 -0.007" size="0.017 0.017 0.005" contype="0" conaffinity="0" rgba=".03 .64 .61 1"/>
+      <geom name="cap_1_0" type="box" pos="-0.075 0.267 0.179" size="0.013 0.013 0.011" contype="0" conaffinity="0" rgba="1 .46 .10 1"/>
+      <geom name="pillar_1_1" type="box" pos="0.32 0.267 0.078" size="0.01 0.01 0.09" contype="0" conaffinity="0" rgba=".28 .41 .48 1"/>
+      <geom name="foot_1_1" type="box" pos="0.32 0.267 -0.007" size="0.017 0.017 0.005" contype="0" conaffinity="0" rgba=".03 .64 .61 1"/>
+      <geom name="cap_1_1" type="box" pos="0.32 0.267 0.179" size="0.013 0.013 0.011" contype="0" conaffinity="0" rgba="1 .46 .10 1"/>
+      <geom name="rail_1" type="box" pos="0.1225 0.267 0.176" size="0.1845 0.008 0.008" contype="0" conaffinity="0" rgba=".70 .80 .83 1"/>
+      <geom name="guide_1" type="box" pos="0.1225 0.267 0.185" size="0.1845 0.004 0.001" contype="0" conaffinity="0" rgba=".08 .15 .21 1"/>
+      <body name="bridge" gravcomp="1">
+        <joint name="X" type="slide" axis="1 0 0" range="0 .300" damping="66"/>
+        <inertial pos="-.03 .11 .207" mass=".38" diaginertia=".0038 .00012 .0038"/>
+        <geom name="truck_0" type="box" pos="-0.03 -0.047 0.192" size="0.02 0.011 0.006" contype="0" conaffinity="0" rgba=".03 .64 .61 1"/>
+        <geom name="truck_1" type="box" pos="-0.03 0.267 0.192" size="0.02 0.011 0.006" contype="0" conaffinity="0" rgba=".03 .64 .61 1"/>
+        <geom name="crossbar" type="box" pos="-0.03 0.11 0.208" size="0.01 0.17 0.01" contype="0" conaffinity="0" rgba=".03 .64 .61 1"/>
+        <geom name="crossguide" type="box" pos="-0.019 0.11 0.208" size="0.001 0.143 0.006" contype="0" conaffinity="0" rgba=".70 .80 .83 1"/>
+        <body name="carriage" gravcomp="1">
+          <joint name="Y" type="slide" axis="0 1 0" range="0 .220" damping="45"/>
+          <inertial pos="0 0 .205" mass=".17" diaginertia=".0001 .0001 .0001"/>
+          <geom name="z_saddle" type="box" pos="-0.013 0 0.208" size="0.005 0.016 0.021" contype="0" conaffinity="0" rgba=".08 .15 .21 1"/>
+          <geom name="z_bushing" type="box" pos="0 0 0.208" size="0.009 0.013 0.021" contype="0" conaffinity="0" rgba="1 .46 .10 1"/>
+          <body name="probe" gravcomp="1">
+            <joint name="Z" type="slide" axis="0 0 1" range="0 .120" damping="25"/>
+            <inertial pos="0 0 .118" mass=".08" diaginertia=".0004 .0004 .00001"/>
+            <geom name="shaft" type="box" pos="0 0 0.132" size="0.005 0.005 0.108" contype="0" conaffinity="0" rgba=".70 .80 .83 1"/>
+            <geom name="stopper" type="box" pos="0 0 0.244" size="0.008 0.008 0.004" contype="0" conaffinity="0" rgba=".08 .15 .21 1"/>
+            <geom name="collet" type="cylinder" size=".008 .010" pos="0 0 .022" contype="0" conaffinity="0" rgba=".08 .15 .21 1"/>
+            <geom name="pin" type="cylinder" size=".002 .005" pos="0 0 .008" contype="0" conaffinity="0" rgba=".70 .80 .83 1"/>
+            <geom name="ball" type="sphere" size=".004" rgba="1 .24 .12 1"/>
+            <site name="tip" size=".001"/>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="drive_x" joint="X" kp="1500" ctrlrange="0 .300"/>
+    <position name="drive_y" joint="Y" kp="1600" ctrlrange="0 .220"/>
+    <position name="drive_z" joint="Z" kp="1300" ctrlrange="0 .120"/>
+  </actuator>
+</mujoco>

@@ -1,10 +1,9 @@
 """外部 Python 的只计算会话。仿真秒、关节弧度、末端世界米制坐标。"""
 from math import isfinite
-from numbers import Integral
 from itertools import islice
 from pathlib import Path
 
-__all__ = ["open_project", "advance_steps", "advance_batch", "snapshot", "freeze", "save_checkpoint"]
+__all__ = ["open_project", "advance_steps", "advance_batch", "advance_for", "snapshot", "freeze", "save_checkpoint"]
 
 
 def open_project(path, *, checkpoint=None):
@@ -45,17 +44,16 @@ def advance_steps(session, steps=1):
 
 def advance_batch(session, steps, *, cancelled=None):
     """返回已完成物理步数。每步前检查 Event 或取消函数，停止后保留已完成的现场。"""
+    from .scheduler import advance_fixed
     _local(session)
-    if isinstance(steps, bool) or not isinstance(steps, Integral) or steps < 0:
-        raise ValueError("steps 须为非负整数物理步数")
-    stop = cancelled if callable(cancelled) else getattr(cancelled,"is_set",None)
-    if cancelled is not None and not callable(stop):
-        raise TypeError("cancelled 须为 Event 或无参数的取消函数")
-    for i in range(steps):
-        if stop is not None and stop():
-            return i
-        session.step()
-    return int(steps)
+    return advance_fixed(session, steps, cancelled=cancelled)
+
+
+def advance_for(session, seconds, *, cancelled=None):
+    """按仿真秒数同步推进，向上取整到固定步，返回实际推进步数。"""
+    from .scheduler import duration_ticks
+    _local(session)
+    return advance_batch(session, duration_ticks(seconds, session.dt), cancelled=cancelled)
 
 
 def snapshot(session, names=("J1", "J2")):

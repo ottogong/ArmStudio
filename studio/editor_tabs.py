@@ -36,12 +36,6 @@ class EditorTabs(W.QTabBar):
         self.setDocumentMode(True)
         self.setElideMode(C.Qt.TextElideMode.ElideMiddle)
         self.setSizePolicy(W.QSizePolicy.Policy.Ignored, W.QSizePolicy.Policy.Fixed)
-        self.setStyleSheet("""
-            QTabBar::tab { background: #eaf0f6; color: #40556a; padding: 5px 8px;
-                           border-top: 2px solid transparent; margin-right: 1px; }
-            QTabBar::tab:hover { background: #deebf7; }
-            QTabBar::tab:selected { background: white; color: #123a5d; border-top-color: #2678bc; }
-        """)
         # QPlainTextEdit 会在换页时删除由内部控件拥有的文档。
         doc = editor.code.document()
         doc.setParent(self)
@@ -141,6 +135,7 @@ class EditorTabs(W.QTabBar):
         doc.setDocumentLayout(W.QPlainTextDocumentLayout(doc))
         page = Page(doc, type(e.coloring)(doc),
                     DraftStore(e.host.project.root, getattr(e.host, "draft_directory", None)), self.serial)
+        page.colors.colors = e.coloring.colors
         doc.modificationChanged.connect(e._title)
         i = self.addTab("")
         self.setTabData(i, page)

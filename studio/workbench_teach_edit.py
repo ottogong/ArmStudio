@@ -1,48 +1,9 @@
 """示教页内的单帧数值编辑。历史仅保存被编辑的行，不保存长记录的逐步数组。"""
-from dataclasses import dataclass, field
 from math import degrees
 
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
-
-@dataclass
-class FrameHistory:
-    changes: dict = field(default_factory=dict)
-    past: list = field(default_factory=list)
-    future: list = field(default_factory=list)
-
-    def set(self, index, value):
-        previous = self.changes.get(index)
-        if value == previous:
-            return
-        self.past.append((index, previous, value))
-        self.future.clear()
-        self._write(index, value)
-
-    def _write(self, index, value):
-        if value is None:
-            self.changes.pop(index, None)
-        else:
-            self.changes[index] = value
-
-    def move(self, forward):
-        source, dest = (self.future, self.past) if forward else (self.past, self.future)
-        if not source:
-            return None
-        change = source.pop()
-        dest.append(change)
-        if isinstance(change, dict):
-            self.changes = {} if forward else change.copy()
-            return next(iter(change))
-        index, before, after = change
-        self._write(index, after if forward else before)
-        return index
-
-    def reset(self):
-        if self.changes:
-            self.past.append(self.changes.copy())
-            self.future.clear()
-            self.changes.clear()
+from .teaching import FrameHistory
 
 
 class FrameEditor(W.QWidget):

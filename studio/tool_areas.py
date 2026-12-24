@@ -75,6 +75,10 @@ class ToolAreas(C.QObject):
                 self.discard(key, obj)
         self.shortcuts()
 
+    def editor_save_key(self):
+        interface = getattr(self.host, "interface", None)
+        return interface.commands.current("editor.save") if interface else "Ctrl+S"
+
     def shortcuts(self, *_):
         if self.ws.mode != "layout":
             return
@@ -85,7 +89,7 @@ class ToolAreas(C.QObject):
         focus = W.QApplication.focusWidget()
         sketch = firmware and (not editing or (focus and arduino.isAncestorOf(focus)))
         if editing:
-            editor.actions["save"].setShortcut("" if sketch else "Ctrl+S")
+            editor.actions["save"].setShortcut("" if sketch else self.editor_save_key())
         if firmware:
             arduino.shortcut.setEnabled(bool(sketch))
         for action, original in self.ws.project_shortcuts.items():
@@ -99,7 +103,7 @@ class ToolAreas(C.QObject):
             self.ws.split.insertWidget(0, self.ws.code)
         editor = self.host.workbenches.get("editor")
         if self.ws.embedded(editor):
-            editor.actions["save"].setShortcut("Ctrl+S")
+            editor.actions["save"].setShortcut(self.editor_save_key())
 
     def release_focus(self, window):
         # Qt 会在父窗口保存最后一个焦点控件。切换顶层窗口前必须先移出编辑器
@@ -248,7 +252,7 @@ class ToolAreas(C.QObject):
                     window.windowTitleChanged.disconnect(self.ws.filename.setText)
                     window.layout_tools.header = None
                     window.layout_tools.menu.removeAction(self.ws.files_menu.menuAction())
-                    window.actions["save"].setShortcut("Ctrl+S")
+                    window.actions["save"].setShortcut(self.editor_save_key())
                 else:
                     self.slots[key].takeWidget()
                 window.setParent(self.host, window._tool_flags)

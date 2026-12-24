@@ -1,6 +1,7 @@
 """本地手柄快照读取与项目脚本的仿真关节点动。"""
 from dataclasses import dataclass
-from math import copysign, isfinite
+from math import isfinite
+from .jog_commands import filtered_axes, joint_target
 from time import monotonic, sleep
 
 from .gamepad_exchange import AXES, MAX_AGE_NS, SnapshotReader, snapshot_time_ns
@@ -40,11 +41,7 @@ class GamepadInput:
             self.phase = "off"
             self.error = str(exc)
             raise
-        axes = {}
-        for name in self.axes:
-            value = frame.axes.get(name, 0.)
-            outside = max(0., abs(value)-self.deadzone)
-            axes[name] = copysign(outside/(1.-self.deadzone), value)
+        axes = filtered_axes(frame.axes, self.axes, self.deadzone)
         was_active = self.phase=="active"
         if not frame.enable:
             self.phase = "neutral" if any(axes.values()) else "ready"
@@ -124,10 +121,7 @@ class ScriptJog:
                 if not sample.axes[axis]:
                     continue
                 j = joints[name]
-                origin = j["target"] if name in self.moving else j["value"]
-                requested = origin+rate*sample.axes[axis]*sample.dt
-                target = max(j["value"]-self.lead,min(j["value"]+self.lead,requested))
-                target = max(j["minimum"],min(j["maximum"],target))
+                target = joint_target(j, name in self.moving, sample.axes[axis], rate, sample.dt, self.lead)
                 if target != j["target"]:
                     arm.set_target(name,target)
                     self.stamp = arm.command_timestamp

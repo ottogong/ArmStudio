@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QLockFile
 
-from .project import Project, atomic_write
+from .project import _save_manifest, atomic_write, merge_refs, save_checked
 
 
 @contextmanager
@@ -38,39 +38,10 @@ def write_source(path, expected, raw):
         atomic_write(path, raw, overwrite=expected is not None)
 
 
-def merge_refs(known, local, disk):
-    if local == known:
-        return list(disk)
-    if disk == known:
-        return list(local)
-    merged = [p for p in disk if p not in known or p in local]
-    merged.extend(p for p in local if p not in known and p not in merged)
-    return merged
-
-
 def save_with_registry(project, known):
-    """保留并发登记。已有窗口没有加载的模型与场景设置需先重新打开。"""
-    manifest = project.root / "project.json"
+    """桌面锁与清单校验分开，命令行服务也可复用后者。"""
     with write_lock(project.root / ".armstudio-example-import.lock"):
-        original = manifest.read_bytes()
-        disk = json.loads(original)
-        missing = object()
-        changed = [k for k in (known.keys() | disk.keys()) - {"scripts"}
-                   if disk.get(k,missing) != known.get(k,missing)
-                   and disk.get(k,missing) != project.data.get(k,missing)]
-        if changed:
-            raise ValueError("另一窗口已修改工程字段 " + "、".join(sorted(changed)) + "。请重新打开工程后再保存。")
-        merged = merge_refs(known["scripts"], project.data["scripts"], disk["scripts"])
-        _save_manifest(project.root, {**project.data, "scripts": merged}, original)
-        project.data["scripts"] = merged
-
-
-def _save_manifest(root, data, expected):
-    Project(root, data).validate()
-    path = root / "project.json"
-    if path.read_bytes() != expected:
-        raise ValueError("保存期间工程清单又被修改，请重试。")
-    atomic_write(path, (json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False)+"\n").encode())
+        save_checked(project, known)
 
 
 def register_script(project, path):

@@ -1,0 +1,47 @@
+{
+  "font": "'Segoe UI', 'Microsoft YaHei UI'",
+  "size": 13,
+  "spacing": 4,
+  "radius": 2,
+  "editor_font": "'Consolas', 'Microsoft YaHei UI'",
+  "editor_size": 15,
+  "icons": {
+    "start": "SP_MediaPlay",
+    "pause": "SP_MediaPause",
+    "stop": "SP_MediaStop",
+    "reset": "SP_BrowserReload",
+    "step": "SP_MediaSkipForward",
+    "teach": "SP_DialogSaveButton"
+  },
+  "primary": "#145da5",
+  "accent": "#0067c0",
+  "background": "#f0f0f0",
+  "surface": "#ffffff",
+  "button": "#f3f3f3",
+  "foreground": "#202124",
+  "muted": "#555b63",
+  "border": "#abafb3",
+  "hover": "#e5f1fb",
+  "selected": "#d9e9fc",
+  "highlight": "#073f7d",
+  "error": "#ba3042",
+  "warning": "#a56500",
+  "success": "#198038",
+  "editor": {
+    "comment": "#38703c",
+    "string": "#8a4b16",
+    "keyword": "#163dae",
+    "number": "#125a79"
+  },
+  "chart": {
+    "目标": "#ba4e00",
+    "反馈": "#0f62fe",
+    "编码器": "#198038"
+  },
+  "feedback": {
+    "target": "#9665ed",
+    "simulation": "#3185c5",
+    "commanded": "#d97812",
+    "measured": "#079571"
+  }
+}

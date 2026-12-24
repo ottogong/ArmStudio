@@ -242,6 +242,12 @@ def _cspace_example(name, session):
 
 
 def robot_example(name):
+    if name == "execute":
+        return ('# VirtualCartesianRobot · 仅用于已授权的虚拟设备\n'
+                'status = robot.status()\n'
+                'if status["device_id"] == "cartesian" and status["is_mock"] and status["script_allowed"]:\n'
+                '    robot.execute("move_xyz", x=40, y=20, z=10, feed=80, confirmed=True)\n'
+                '    print(robot.wait())')
     if name in ("status", "capabilities", "joints", "motion_profile", "presets"):
         return f"print(robot.{name}())"
     calls = {

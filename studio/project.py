@@ -124,7 +124,7 @@ class Project:
             raise ValueError('project.json 缺少工程字段：'+'、'.join(missing))
         if d['units'] != dict(length='m', angle='rad', mass='kg'):
             raise ValueError('项目单位须为 m、rad、kg')
-        if not 0 < d['timestep'] <= .05:
+        if type(d["timestep"]) not in (float, int) or not 0 < d["timestep"] <= .05:
             raise ValueError('固定步长须在 (0,0.05] 秒')
         for field in ('pos', 'euler'):
             if not vector(d['base'][field], 3):
@@ -171,3 +171,36 @@ class Project:
             stage.rename(dest)
         return Project.open(dest)
 
+
+def merge_refs(known, local, disk):
+    if local == known:
+        return list(disk)
+    if disk == known:
+        return list(local)
+    merged = [p for p in disk if p not in known or p in local]
+    merged.extend(p for p in local if p not in known and p not in merged)
+    return merged
+
+
+def save_checked(project, known):
+    """先合并脚本登记并拒绝跨窗口覆盖，再在发布前核对原清单字节。"""
+    manifest = project.root / "project.json"
+    original = manifest.read_bytes()
+    disk = json.loads(original)
+    missing = object()
+    changed = [k for k in (known.keys() | disk.keys()) - {"scripts"}
+               if disk.get(k,missing) != known.get(k,missing)
+               and disk.get(k,missing) != project.data.get(k,missing)]
+    if changed:
+        raise ValueError("另一窗口已修改工程字段 " + "、".join(sorted(changed)) + "。请重新打开工程后再保存。")
+    merged = merge_refs(known["scripts"], project.data["scripts"], disk["scripts"])
+    _save_manifest(project.root, {**project.data, "scripts": merged}, original)
+    project.data["scripts"] = merged
+
+
+def _save_manifest(root, data, expected):
+    Project(root, data).validate()
+    path = root / "project.json"
+    if path.read_bytes() != expected:
+        raise ValueError("保存期间工程清单又被修改，请重试。")
+    atomic_write(path, (json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False)+"\n").encode())

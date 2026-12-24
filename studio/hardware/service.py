@@ -22,7 +22,8 @@ def _operation():
 
 
 def _empty():
-    return dict(telemetry={}, commanded_deg={}, measured_deg={}, aligned=False, pulses={},
+    return dict(telemetry={}, commanded_deg={}, measured_deg={}, commanded_mm={}, measured_mm={},
+                sample_time_s=None, aligned=False, pulses={},
                 host_s=None, action="", params={}, motion_id="")
 
 
@@ -79,15 +80,19 @@ class HardwareService:
                 name for i, name in enumerate(self._caps["joints"]) if mask & (1 << i)]
             return dict(state=self._state.value, device_id=self._caps["id"], port=self._driver.port,
                         is_mock=self._caps["is_mock"], connection_id=self._connection,
-                        active_drives=active,
+                        active_drives=active, planar_axes=list(self._caps.get("planar_axes", [])),
+                        axis_units={k: v["unit"] for k, v in self._caps.get("axes", {}).items()},
                         enabled=self._permission, script_owned=self._owner is not None,
                         error_code=self._error, fault=self._fault, **deepcopy(self._sample))
 
     def joints(self):
         with self._cv:
-            return {name: dict(commanded_deg=self._sample["commanded_deg"].get(name),
-                               measured_deg=self._sample["measured_deg"].get(name),
-                               pulses=self._sample["pulses"].get(name)) for name in self._caps["joints"]}
+            result = {}
+            for name in self._caps["joints"]:
+                unit = self._caps.get("axes", {}).get(name, {}).get("unit", "deg")
+                result[name] = {key: self._sample.get(key, {}).get(name)
+                                for key in ("commanded_"+unit, "measured_"+unit, "pulses")}
+            return result
 
     def _record(self, event, **data):
         self._sequence += 1
@@ -225,6 +230,7 @@ class HardwareService:
             self.check_start(action, params, grant=grant)
             self._cancel = Event()
             future = _operation()
+            self._job_profile = self.motion_profile()
             self._job = action, params, future
             self._state = State.RUNNING
             self._sample = _empty()
@@ -278,7 +284,7 @@ class HardwareService:
                     self._clear(State.CONNECTED, "last_fault", reason)
             sample = self._sample
             sample.update(host_s=monotonic(), telemetry=deepcopy(data))
-            if sample["action"] and sample["action"] != "hold":
+            if self._caps.get("observe_idle") or (sample["action"] and sample["action"] != "hold"):
                 sample.update(self._driver.observation(sample["action"], sample["params"], data))
             self._record("sample", **self.status())
 
@@ -318,8 +324,13 @@ class HardwareService:
                 if action == "hold":
                     data = driver.hold(self._cancel)
                 else:
-                    data = driver.execute(action, params, self._cancel,
-                                          lambda frame: self._observe(frame, progress=True))
+                    def progress(frame):
+                        self._observe(frame, progress=True)
+                    with_profile = getattr(driver, "execute_profile", None)
+                    if with_profile:
+                        data = with_profile(action, params, self._cancel, progress, self._job_profile)
+                    else:
+                        data = driver.execute(action, params, self._cancel, progress)
             except InterruptedError:
                 if not self._cancel.is_set():
                     raise

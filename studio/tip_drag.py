@@ -45,7 +45,8 @@ class TipDrag(C.QObject):
         self.fit_button = W.QToolButton(self.view)
         self.fit_button.setObjectName("fitReach")
         self.fit_button.setDefaultAction(self.fit_action)
-        self.fit_button.setText("全域")
+        from .interface_resources import caption
+        self.fit_button.setText(caption("全域", self.host.property("uiLanguage")))
         self.fit_button.setStyleSheet(self.button.styleSheet())
         self.fit_button.adjustSize()
         self.action.changed.connect(self.position)
@@ -153,7 +154,8 @@ class TipDrag(C.QObject):
         self.state = None
         self.pad_active = False
         self._bind_arm()
-        self.fit_button.setText("全域")
+        from .interface_resources import caption
+        self.fit_button.setText(caption("全域", self.host.property("uiLanguage")))
         self.fit_button.hide()
         self.button.setVisible(self.arm is not None)
         self.clear()
@@ -283,6 +285,8 @@ class TipDrag(C.QObject):
             text = "拖圆环定位末端   ·   左拖旋转   ·   右拖平移   ·   滚轮缩放"
         else:
             text = self.normal_help
+        from .interface_resources import caption
+        text = caption(text, self.host.property("uiLanguage"))
         if self.grid_mm and enabled and not self.trial.active:
             text += f"   ·   拖动网格 {self.grid_mm:g} mm"
         help_label.setText(text)

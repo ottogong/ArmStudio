@@ -1,68 +1,11 @@
 """只读 XInput 输入及按仿真时钟积分的关节点动控制。"""
-import ctypes as ct
-from dataclasses import dataclass, field
-from math import copysign, isfinite
-import sys
+from dataclasses import dataclass
+from math import isfinite
 
 from .gamepad_exchange import AXES
 from .gamepad_world import WorldJog
-
-
-@dataclass
-class PadState:
-    axes: dict = field(default_factory=dict)
-    enable: bool = False
-
-
-class _Pad(ct.Structure):
-    _fields_ = [("buttons", ct.c_uint16), ("lt", ct.c_uint8), ("rt", ct.c_uint8),
-                ("lx", ct.c_int16), ("ly", ct.c_int16), ("rx", ct.c_int16), ("ry", ct.c_int16)]
-
-
-class _State(ct.Structure):
-    _fields_ = [("packet", ct.c_uint32), ("pad", _Pad)]
-
-
-class _Capabilities(ct.Structure):
-    _fields_ = [("type", ct.c_uint8), ("subtype", ct.c_uint8), ("flags", ct.c_uint16),
-                ("pad", _Pad), ("vibration", ct.c_uint16 * 2)]
-
-
-def decode(sample):
-    def signed(raw):
-        return raw / (32768 if raw < 0 else 32767)
-    axes = {key: signed(getattr(sample, key.lower())) for key in AXES[:4]}
-    axes["RT-LT"] = (sample.rt - sample.lt) / 255
-    return PadState(axes, bool(sample.buttons & 0x0100))
-
-
-class XInput:
-    def __init__(self):
-        self.dll = None
-        if sys.platform == "win32":
-            for name in ("xinput1_4.dll", "xinput9_1_0.dll"):
-                try:
-                    dll = ct.WinDLL(name, winmode=0x800)  # LOAD_LIBRARY_SEARCH_SYSTEM32
-                except OSError:
-                    continue
-                dll.XInputGetState.argtypes = [ct.c_uint32, ct.POINTER(_State)]
-                dll.XInputGetState.restype = ct.c_uint32
-                dll.XInputGetCapabilities.argtypes = [ct.c_uint32, ct.c_uint32, ct.POINTER(_Capabilities)]
-                dll.XInputGetCapabilities.restype = ct.c_uint32
-                self.dll = dll
-                break
-
-    def devices(self):
-        if self.dll is None:
-            return []
-        return [index for index in range(4)
-                if self.dll.XInputGetCapabilities(index, 1, ct.byref(_Capabilities())) == 0]
-
-    def read(self, index):
-        data = _State()
-        if self.dll is None or self.dll.XInputGetState(index, ct.byref(data)) != 0:
-            return None
-        return decode(data.pad)
+from .gamepad_device import PadState, XInput, decode, _Pad, _State, _Capabilities
+from .jog_commands import filtered_axes, joint_target
 
 
 @dataclass(frozen=True)
@@ -163,13 +106,11 @@ class Jog:
         dt = 0. if edge_only else min(.1, max(0., s.clock - self.clock))
         if not edge_only:
             self.clock = s.clock
-        axes = {}
-        for axis in self.input_axes:
-            v = float(sample.axes.get(axis, 0.))
-            if not isfinite(v) or abs(v) > 1:
-                self.release("输入值超出 [-1, 1]，已释放")
-                return
-            axes[axis] = copysign(max(abs(v) - self.deadzone, 0.) / (1. - self.deadzone), v)
+        try:
+            axes = filtered_axes(sample.axes, self.input_axes, self.deadzone)
+        except (TypeError, ValueError, OverflowError):
+            self.release("输入值超出 [-1, 1]，已释放")
+            return
         self.axes = axes
         centered = not any(axes.values())
         if self.phase == "neutral":
@@ -208,9 +149,7 @@ class Jog:
                 continue
             if dt == 0:
                 continue
-            origin = j["target"] if b.joint in self.moving else j["value"]
-            goal = origin + axis * (-b.rate if b.inverse else b.rate) * dt
-            goal = min(j["maximum"], max(j["minimum"], goal))
+            goal = joint_target(j, b.joint in self.moving, axis, -b.rate if b.inverse else b.rate, dt)
             if j["target"] != goal:
                 s.set_target(b.joint, goal)
                 self.stamp = s.command_timestamp

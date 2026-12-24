@@ -7,6 +7,8 @@ import tokenize
 
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
+from .interface_resources import text, theme
+from .interface_theme import widget_theme
 from .editor_layout import EditorLayout, InspectorLayout
 from .editor_storage import read_optional, write_source
 from .run_sources import decode, editor_bytes
@@ -34,7 +36,8 @@ class LineNumbers(W.QWidget):
     def paintEvent(self, event):
         editor = self.editor
         painter = G.QPainter(self)
-        painter.fillRect(event.rect(), G.QColor("#f0f0f0"))
+        colors = widget_theme(self)
+        painter.fillRect(event.rect(), G.QColor(colors["background"]))
         painter.setFont(editor.font())
         block = editor.firstVisibleBlock()
         current = editor.textCursor().blockNumber()
@@ -45,7 +48,7 @@ class LineNumbers(W.QWidget):
                 break
             height = round(editor.blockBoundingRect(block).height())
             if block.isVisible() and top + height >= event.rect().top():
-                painter.setPen(G.QColor("#09498d") if block.blockNumber() == current else G.QColor("#65686e"))
+                painter.setPen(G.QColor(colors["accent" if block.blockNumber() == current else "muted"]))
                 painter.drawText(0, top, self.width()-7, height,
                                  C.Qt.AlignmentFlag.AlignRight | C.Qt.AlignmentFlag.AlignVCenter,
                                  str(block.blockNumber()+1))
@@ -54,11 +57,11 @@ class LineNumbers(W.QWidget):
                 painter.setRenderHint(G.QPainter.RenderHint.Antialiasing)
                 if line in marked:
                     painter.setPen(C.Qt.PenStyle.NoPen)
-                    painter.setBrush(G.QColor("#c44151"))
+                    painter.setBrush(G.QColor(colors["error"]))
                     painter.drawEllipse(C.QPoint(8,mid),4,4)
                 if line == editor.paused_line:
                     painter.setPen(C.Qt.PenStyle.NoPen)
-                    painter.setBrush(G.QColor("#a56500"))
+                    painter.setBrush(G.QColor(colors["warning"]))
                     painter.drawPolygon(G.QPolygon([C.QPoint(15,mid-5),C.QPoint(22,mid),C.QPoint(15,mid+5)]))
             block = block.next()
 
@@ -218,17 +221,19 @@ class PythonInput(W.QPlainTextEdit):
 class PythonColors(G.QSyntaxHighlighter):
     pattern = re.compile(r"""#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b[a-zA-Z_]\w*\b|\b\d+(?:\.\d+)?\b""")
 
+    colors = theme()["editor"]
+
     def highlightBlock(self, line):
         for token in self.pattern.finditer(line):
             word = token.group()
             if word.startswith("#"):
-                color = "#38703c"
+                color = self.colors["comment"]
             elif word[0] in "\"'":
-                color = "#8a4b16"
+                color = self.colors["string"]
             elif word in keyword.kwlist:
-                color = "#163dae"
+                color = self.colors["keyword"]
             elif word[0].isdigit():
-                color = "#125a79"
+                color = self.colors["number"]
             else:
                 continue
             self.setFormat(token.start(), len(word), G.QColor(color))
@@ -397,12 +402,27 @@ class ScriptEditor(W.QMainWindow):
         self.sources.stack.currentChanged.connect(self._source_changed)
         self.code.textChanged.connect(self._text_changed)
 
+    def set_theme(self, name):
+        tokens = theme(name)
+        self.code.setStyleSheet("font-family: {editor_font}; font-size: {editor_size}px; background: {surface}; color: {foreground};".format(**tokens))
+        highlighters = [p.colors for p in self.tabs.pages()]
+        if getattr(self.sources, "helper", None) is not None:
+            self.sources.helper.setStyleSheet(self.code.styleSheet())
+            highlighters.append(self.sources.colors)
+        for colors in highlighters:
+            if colors.colors != tokens["editor"]:
+                colors.colors = tokens["editor"]
+                colors.rehighlight()
+
+    def ui_text(self, key, **values):
+        return text(key, self.host.property("uiLanguage"), **values)
+
     def _source_changed(self):
         self._cursor()
         readonly=self.sources.stack.currentWidget() is not self.code
         if not self._debugging():
             self.actions["save"].setEnabled(not readonly)
-            self.actions["run"].setText("保存运行入口" if readonly else "保存并运行")
+            self.actions["run"].setText(self.ui_text("editor.run_entry" if readonly else "editor.run"))
             self.project_sources.refresh()
         self._title()
         if self.search.isVisible():
@@ -486,7 +506,7 @@ class ScriptEditor(W.QMainWindow):
         self.actions["project_sources"].setEnabled(not debugging)
         for key in ("new","open","save","save_all"):
             self.actions[key].setEnabled(not debugging)
-        self.actions["run"].setText("继续" if pause is not None else "保存并运行")
+        self.actions["run"].setText(self.ui_text("editor.resume" if pause is not None else "editor.run"))
         self.actions["run"].setEnabled(not debugging or pause is not None)
         self.actions["next"].setEnabled(pause is not None)
         self.actions["into"].setEnabled(pause is not None)
@@ -502,10 +522,10 @@ class ScriptEditor(W.QMainWindow):
     def _title(self):
         filename = self.path.relative_to(self.host.project.root).as_posix() if self.path else "未命名.py"
         marker = " *" if self.code.document().isModified() else ""
-        title=f"{filename}{marker} · Python 编辑器"
+        title=f"{filename}{marker} · {self.ui_text('group.editor')}"
         if self.sources.stack.currentWidget() is not self.code and self.sources.helper_path:
             ref=self.sources.helper_path.relative_to(self.host.project.root).as_posix()
-            title=f"{ref}（只读） · {title}"
+            title=f"{ref}（{self.ui_text('ui.readonly')}） · {title}"
         self.setWindowTitle(title)
         if hasattr(self,"tabs"):
             self.tabs.refresh()
@@ -516,8 +536,8 @@ class ScriptEditor(W.QMainWindow):
     def _cursor(self):
         view=self.sources.stack.currentWidget()
         cursor = view.textCursor()
-        label="只读  " if view.isReadOnly() else ""
-        self.location.setText(f"{label}第 {cursor.blockNumber()+1} 行，第 {cursor.positionInBlock()+1} 列    ")
+        label=self.ui_text("ui.readonly")+"  " if view.isReadOnly() else ""
+        self.location.setText(label+self.ui_text("ui.loc", line=cursor.blockNumber()+1, column=cursor.positionInBlock()+1)+"    ")
 
     def has_changes(self):
         return any(p.document.isModified() for p in self.tabs.pages())

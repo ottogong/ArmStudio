@@ -1,0 +1,21 @@
+{
+  "format_version": 1,
+  "name": "XYZ · 虚拟直角坐标测量台",
+  "units": {"length": "m", "angle": "rad", "mass": "kg"},
+  "coordinates": "测头球心为 tip。世界零点为三轴零位，距网格 12 mm。X、Y、Z 沿世界正向，行程 300、220、120 mm。",
+  "robot": "robot/gantry.xml",
+  "tip": "tip",
+  "base": {"pos": [0, 0, 0], "euler": [0, 0, 0]},
+  "scene": [
+    {"name": "table", "kind": "table", "pos": [0.13, 0.11, -0.022], "euler": [0, 0, 0],
+     "size": [0.5, 0.39, 0.02], "mass": 1, "friction": 0.6, "rgba": [0.13, 0.20, 0.25, 1]}
+  ],
+  "timestep": 0.002,
+  "scripts": ["scripts/01_probe.py"],
+  "physics_source": "原创虚拟测量台，示例质量、阻尼和位置伺服，三轴重力补偿，只有测头球启用接触。",
+  "sensors": [
+    {"name": "X_position", "joint": "X", "kind": "position"},
+    {"name": "Y_position", "joint": "Y", "kind": "position"},
+    {"name": "Z_position", "joint": "Z", "kind": "position"}
+  ]
+}

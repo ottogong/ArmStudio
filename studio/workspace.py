@@ -3,6 +3,8 @@ import re
 from unicodedata import normalize
 
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
+from shiboken6 import isValid
+from .interface_resources import caption, text
 
 
 MODES = {"layout": "布局", "control": "操控", "program": "编程", "observe": "观察"}
@@ -61,18 +63,20 @@ class CommandFinder(W.QDialog):
     def __init__(self, host, parent):
         super().__init__(parent)
         self.setObjectName("commandFinder")
-        self.setWindowTitle("搜索命令")
+        self.tr_ui = host.interface.tr
+        self.commands = host.interface.commands
+        self.setWindowTitle(self.tr_ui("finder.title"))
         self.setWindowModality(C.Qt.WindowModality.WindowModal)
         self.resize(min(610, max(340, parent.width()-36)), min(430, max(230, parent.height()-68)))
         layout = W.QVBoxLayout(self)
         self.query = W.QLineEdit()
         self.query.setObjectName("commandQuery")
-        self.query.setPlaceholderText("搜索命令、工具或快捷键")
+        self.query.setPlaceholderText(self.tr_ui("finder.placeholder"))
         self.query.setClearButtonEnabled(True)
         layout.addWidget(self.query)
         self.results = W.QTreeWidget()
         self.results.setObjectName("commandResults")
-        self.results.setHeaderLabels(["命令", "位置", "快捷键"])
+        self.results.setHeaderLabels([self.tr_ui("finder." + key) for key in ("command", "group", "shortcut")])
         self.results.setRootIsDecorated(False)
         self.results.setIndentation(0)
         self.results.setUniformRowHeights(True)
@@ -83,16 +87,9 @@ class CommandFinder(W.QDialog):
         layout.addWidget(self.results,1)
         self.note = W.QLabel()
         layout.addWidget(self.note)
-        self.entries = []
-        for action in host.findChildren(G.QAction,options=C.Qt.FindChildOption.FindDirectChildrenOnly):
-            name = action.objectName().removeprefix("action_")
-            if name and action.objectName().startswith("action_") and name != "commands":
-                self.entries.append((action,name,action.property("commandGroup") or "主窗口"))
+        self.entries = list(host.interface.commands.entries(host.interface.language))
         editor = host.workbenches.get("editor")
         self.editing = editor is not None and editor.window() is parent
-        if editor is not None and editor.isVisible():
-            for name,action in editor.actions.items():
-                self.entries.append((action,"editor_"+name,"Python 编辑器"))
         self.query.textChanged.connect(self.filter)
         for action, _, _ in self.entries:
             action.changed.connect(self._refresh)
@@ -115,12 +112,13 @@ class CommandFinder(W.QDialog):
         terms = search_key(query).split()
         matches = []
         for action, name, group in self.entries:
-            if not action.isVisible() or not action.isEnabled():
+            if not isValid(action) or not action.isVisible() or not action.isEnabled():
                 continue
             label = action.text().replace("&", "")
             hotkey = action.shortcut().toString()
             primary = search_key(label)
-            words = search_key(f"{label} {group} {name} {ALIASES.get(name,'')} {hotkey}")
+            key = action.property("commandId")
+            words = search_key(f"{label} {group} {name} {key} {text(key)} {text(key,'en')} {ALIASES.get(name,'')} {hotkey}")
             if all(term in words for term in terms):
                 score = sum(3 if term in primary else 1 for term in terms)
                 if terms and primary == " ".join(terms):
@@ -140,8 +138,7 @@ class CommandFinder(W.QDialog):
                 selected = item
         if matches:
             self.results.setCurrentItem(selected or self.results.topLevelItem(0))
-        self.note.setText(f"{len(matches)} 项可用命令    ↑↓ 选择    Enter 执行    Esc 关闭"
-                          if matches else "没有匹配的可用命令")
+        self.note.setText(self.tr_ui("finder.count", count=len(matches)) if matches else self.tr_ui("finder.none"))
 
     def eventFilter(self, obj, event):
         if (obj is self.query and event.type()==C.QEvent.Type.KeyPress
@@ -159,11 +156,12 @@ class CommandFinder(W.QDialog):
         if item is None:
             return
         action = item.data(0,C.Qt.ItemDataRole.UserRole)
-        if not action.isEnabled() or not action.isVisible():
+        if not isValid(action) or not action.isEnabled() or not action.isVisible():
             self.filter(self.query.text())
             return
+        key = action.property("commandId")
         self.accept()
-        action.trigger()
+        self.commands.trigger(key)
 
 
 class Workspace(C.QObject):
@@ -201,7 +199,7 @@ class Workspace(C.QObject):
             button = W.QToolButton()
             button.setObjectName("layout_"+key)
             button.setDefaultAction(action)
-            button.setStyleSheet("QToolButton { padding: 5px 12px; } QToolButton:checked { color: #073f7d; background: #d9e9fc; font-weight: 600; }")
+            button.setStyleSheet("QToolButton { padding: 5px 10px; }")
             row.addWidget(button)
         self.pages = W.QComboBox()
         self.pages.setObjectName("workspacePage")
@@ -345,7 +343,7 @@ class Workspace(C.QObject):
         self.pages.blockSignals(True)
         self.pages.clear()
         for key,label in PAGES[self.mode]:
-            self.pages.addItem(label,key)
+            self.pages.addItem(caption(label, self.host.property("uiLanguage")), key)
         self.pages.setCurrentIndex(self.pages.findData(self.last_page[self.mode]))
         self.pages.blockSignals(False)
 
@@ -390,11 +388,20 @@ class Workspace(C.QObject):
             if control:
                 self.middle.setSizes(self.heights)
 
+    def update_search(self, small=None):
+        if small is None:
+            small = self.central.width() < 680
+        language = self.host.property("uiLanguage")
+        hotkey = self.search.defaultAction().shortcut().toString()
+        label = text("finder.search" if small else "finder.title", language)
+        self.search.setText(label if small or not hotkey else f"{label}   {hotkey}")
+        self.save_button.setText(caption("保存布局…", language))
+
     def eventFilter(self, obj, event):
         if obj is self.central and event.type()==C.QEvent.Type.Resize:
             compact = event.size().width()<900
             small = event.size().width()<680
-            self.search.setText("搜索" if small else "搜索命令   Ctrl+K")
+            self.update_search(small)
             self.pad_button.setVisible(not small)
             if compact != self.compact:
                 self._remember_size()

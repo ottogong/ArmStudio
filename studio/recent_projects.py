@@ -127,16 +127,18 @@ class RecentMenu(W.QMenu):
             item.setObjectName(f"recentEntry{index}")
             item.setToolTip(str(path))
             item.triggered.connect(self.host._guard(lambda file=path: self.open(file)))
+        from .interface_resources import text
+        lang = self.host.property("uiLanguage")
         if not recent:
-            self.addAction("尚未打开个人工程").setEnabled(False)
+            self.addAction(text("ui.no_recent", lang)).setEnabled(False)
         self.addSeparator()
-        self.resume = self.addAction("下次启动恢复上次工程(&L)")
+        self.resume = self.addAction(text("ui.resume_open", lang))
         self.resume.setObjectName("resumeLastProject")
         self.resume.setCheckable(True)
         self.resume.setChecked(self.store.data["restore"])
         self.resume.triggered.connect(self.restore_changed)
         if recent:
-            action = self.addAction("清空最近记录…")
+            action = self.addAction(text("ui.forget_recent", lang))
             action.triggered.connect(self.clear_recent)
 
     def notice(self):

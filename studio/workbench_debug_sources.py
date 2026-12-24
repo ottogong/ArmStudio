@@ -69,6 +69,7 @@ class DebugSources:
             self.helper.cursorPositionChanged.connect(e._cursor)
             self.helper.breakpointRequested.connect(e.toggle_breakpoint)
             self.colors=PythonColors(self.helper.document())
+            self.colors.colors = e.coloring.colors
             self.stack.addWidget(self.helper)
         signature=(path,snap.get("sha256"))
         if signature!=self.signature:

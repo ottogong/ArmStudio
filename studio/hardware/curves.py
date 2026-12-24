@@ -139,7 +139,7 @@ def preview_axis(profile, name, delta_deg):
                  search_s=abs(delta_deg)/plan["search_deg_s"], motor_rpm=peak*entry["hardware"]["ratio"]/6)
 
 
-def observation_series(records, device_id, name):
+def observation_series(records, device_id, name, unit="deg"):
     """最近一个连接中的连续观测。保留来源，不拼接跨连接、跨缺测和时间倒退的数据。"""
     rows, connection, mock, motion = [], None, None, None
     gap = False
@@ -152,7 +152,7 @@ def observation_series(records, device_id, name):
             rows.clear()
             connection, mock, motion = key, row.get("is_mock"), current
         t = row.get("host_s")
-        value = row.get("measured_deg", {}).get(name)
+        value = row.get("measured_"+unit, {}).get(name)
         if not key or type(mock) is not bool or any(type(v) not in (int, float) or not isfinite(v)
                                                    for v in (value, t)):
             gap = True

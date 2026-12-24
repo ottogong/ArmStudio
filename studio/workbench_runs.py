@@ -11,6 +11,8 @@ from threading import Event
 
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
+from .interface_theme import widget_theme
+from .interface_resources import theme
 from .board_feedback import MAX_AGE, parse_mt6701, raw_reading
 
 
@@ -379,7 +381,7 @@ class Loader(C.QThread):
             self.error=str(exc)
 
 
-COLORS = {"目标":"#ba4e00","反馈":"#0f62fe","编码器":"#198038"}
+COLORS = theme()["chart"]
 SERIES = (("目标","target"),("反馈","feedback"),("编码器","encoder"))
 
 
@@ -431,7 +433,8 @@ class TrackingPlot(W.QWidget):
 
     def paintEvent(self,event):
         ratio=self.devicePixelRatioF()
-        key=(self.width(),self.height(),ratio,self.font().key())
+        colors = widget_theme(self)
+        key=(self.width(),self.height(),ratio,self.font().key(),colors["surface"])
         if self._background is None or key!=self._background_size:
             self._background=G.QPixmap(round(self.width()*ratio),round(self.height()*ratio))
             self._background.setDevicePixelRatio(ratio)
@@ -453,19 +456,20 @@ class TrackingPlot(W.QWidget):
         def x(t): return rect.left()+rect.width()*(t-self.t0)/(self.t1-self.t0)
         point=self.data.points[self.selected]
         xx=x(point["t"])
-        p.setPen(G.QPen(G.QColor("#161616"),1,C.Qt.PenStyle.DashLine))
+        p.setPen(G.QPen(G.QColor(colors["foreground"]),1,C.Qt.PenStyle.DashLine))
         p.drawLine(C.QPointF(xx,rect.top()),C.QPointF(xx,rect.bottom()))
         for name,field in SERIES:
             if point[field] is not None:
                 dot_x=x(point["encoder_time"]) if field=="encoder" and point["encoder_time"] is not None else xx
                 dot_y=rect.bottom()-rect.height()*(point[field]-low)/(high-low)
-                p.setBrush(G.QColor(COLORS[name]))
+                p.setBrush(G.QColor(colors["chart"][name]))
                 p.drawEllipse(C.QPointF(dot_x,dot_y),3.5,3.5)
 
     def _draw_curves(self,p):
-        p.fillRect(self.rect(),G.QColor("#ffffff"))
+        colors = widget_theme(self)
+        p.fillRect(self.rect(),G.QColor(colors["surface"]))
         p.setRenderHint(G.QPainter.RenderHint.Antialiasing)
-        p.setPen(G.QColor("#393939"))
+        p.setPen(G.QColor(colors["foreground"]))
         a=self.data
         if a is None or not a.points:
             p.drawText(self.rect(),C.Qt.AlignmentFlag.AlignCenter,"当前记录没有可绘制的关节样本")
@@ -483,16 +487,16 @@ class TrackingPlot(W.QWidget):
         l,r,h,b=rect.left(),rect.right(),rect.top(),rect.bottom()
         def x(t): return l+(r-l)*(t-t0)/(t1-t0)
         def y(v): return b-(b-h)*(v-low)/(high-low)
-        p.setPen(G.QColor("#161616"))
+        p.setPen(G.QColor(colors["foreground"]))
         p.drawText(C.QPointF(l,h-12),a.unit)
         if self.pair:
             for first,last in a.spans.get(self.pair,[]):
-                p.fillRect(C.QRectF(x(first),h,max(2.,x(last)-x(first)),b-h),G.QColor("#d0e2ff"))
+                p.fillRect(C.QRectF(x(first),h,max(2.,x(last)-x(first)),b-h),G.QColor(colors["selected"]))
         for i in range(5):
             py=h+(b-h)*i/4
-            p.setPen(G.QColor("#e0e0e0"))
+            p.setPen(G.QColor(colors["border"]))
             p.drawLine(C.QPointF(l,py),C.QPointF(r,py))
-            p.setPen(G.QColor("#393939"))
+            p.setPen(G.QColor(colors["foreground"]))
             p.drawText(C.QRectF(1,py-11,l-8,22),C.Qt.AlignmentFlag.AlignRight|C.Qt.AlignmentFlag.AlignVCenter,
                        f"{high-i*(high-low)/4:.4g}")
             tx=t0+i*(t1-t0)/4
@@ -540,7 +544,7 @@ class TrackingPlot(W.QWidget):
                 bucket.append((pos,y(value)))
                 last=int(pos)
             flush()
-            pen=G.QPen(G.QColor(COLORS[name]),2.25)
+            pen=G.QPen(G.QColor(colors["chart"][name]),2.25)
             if key=="encoder":
                 pen.setStyle(C.Qt.PenStyle.DotLine)
             elif key=="target":
@@ -552,7 +556,7 @@ class TrackingPlot(W.QWidget):
                 p.drawPoints(starts)
             if len(a.points)==1 and a.points[0][key] is not None:
                 p.drawPoint(C.QPointF(x(a.points[0]["t"]),y(a.points[0][key])))
-        p.setPen(G.QPen(G.QColor("#da1e28"),1.8,C.Qt.PenStyle.DashDotLine))
+        p.setPen(G.QPen(G.QColor(colors["error"]),1.8,C.Qt.PenStyle.DashDotLine))
         for stamp,_ in a.segment.alerts:
             p.drawLine(C.QPointF(x(stamp),h),C.QPointF(x(stamp),b))
 

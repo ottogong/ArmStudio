@@ -13,6 +13,7 @@ from .simulation import Engine
 from .motion_timing import fixed_steps, timed_segments, validate_limits
 from .transmission import canonical_target
 from .cspace_layers import CspaceAPI
+from .scheduler import advance_fixed, duration_ticks
 
 
 class Session(CspaceAPI):
@@ -503,15 +504,11 @@ class Session(CspaceAPI):
 
     def advance(self, n=1):
         if self.status == "running":
-            for _ in range(n):
-                self.step()
+            advance_fixed(self, n)
 
     def wait(self, seconds):
         """无界面同步推进。桌面脚本代理在相同仿真时钟上等待。"""
-        seconds = float(seconds)
-        if not isfinite(seconds) or seconds < 0:
-            raise ValueError("等待时间必须为有限非负秒数")
-        ticks = fixed_steps(seconds, self.dt)
+        ticks = duration_ticks(seconds, self.dt)
         self.start()
         self.advance(ticks)
 

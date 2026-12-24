@@ -7,9 +7,10 @@ from time import monotonic
 
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
-from .hardware.feedback import MAX_SAMPLES, SOURCES, Observer, Projection, Trace
+from .hardware.feedback import MAX_SAMPLES, SOURCES, Observer, Projection, Trace, positions, units
 from .hardware.feedback_io import load_trace, save_trace
 from .hardware_text import tr
+from .interface_resources import text as ui_text, theme
 from .ui_widgets import Viewport
 from .viewport_ghosts import PosePreview
 
@@ -35,6 +36,8 @@ class Curves(W.QWidget):
     """Plot A/B on independent elapsed time bases, without pairing experimental samples."""
 
     seek = C.Signal(float)
+    colors = theme()
+    language = "zh"
 
     def __init__(self):
         super().__init__()
@@ -44,13 +47,13 @@ class Curves(W.QWidget):
         self.bounds = None
         self.key = None
 
-    def prepare(self, traces, sources, axis, metric, projection):
-        key = (traces, sources, axis, metric, projection)
+    def prepare(self, traces, sources, axis, metric, projection, unit, caption):
+        key = (traces, sources, axis, metric, projection, unit, caption)
         if key == self.key:
             return
         self.key, self.series = key, []
         self.xy = metric == "xy"
-        self.units = METRICS[metric]
+        self.units = caption
         for secondary, trace in enumerate(traces):
             if trace is None:
                 continue
@@ -61,11 +64,11 @@ class Curves(W.QWidget):
                     # Bound FK work on long experiments. A break or an absent observation ends a stroke.
                     stride = max(1, len(trace.frames)//1200)
                     points = [projection.xy(frame, source) if i % stride == 0 or i == len(trace.frames)-1
-                              else False if frame[source+"_deg"] else None
+                              else False if positions(frame, source) else None
                               for i, frame in enumerate(trace.frames)]
                 else:
                     points = [None if value is None else (time, value)
-                              for time, value in zip(trace.times, trace.values(source, axis, metric))]
+                              for time, value in zip(trace.times, trace.values(source, axis, metric, unit))]
                 self.series.append((source, secondary, points, trace.breaks))
         valid = [point for _, _, points, _ in self.series for point in points if point]
         self.bounds = None
@@ -82,10 +85,10 @@ class Curves(W.QWidget):
 
     def paintEvent(self, event):
         with G.QPainter(self) as p:
-            p.fillRect(self.rect(), self.palette().base())
-            p.setPen(self.palette().text().color())
+            p.fillRect(self.rect(), G.QColor(self.colors["surface"]))
+            p.setPen(G.QColor(self.colors["foreground"]))
             if self.bounds is None:
-                p.drawText(self.rect(), C.Qt.AlignCenter, "无有效样本 · 检查数据来源和图层")
+                p.drawText(self.rect(), C.Qt.AlignCenter, ui_text("feedback.empty", self.language))
                 return
             p.setRenderHint(G.QPainter.Antialiasing)
             box = self.box = C.QRectF(self.rect()).adjusted(68, 32, -36, -30)
@@ -103,15 +106,15 @@ class Curves(W.QWidget):
                 fraction = i/4
                 x, y = x0+fraction*dx, y0+fraction*dy
                 point = screen(x, y)
-                p.setPen(self.palette().mid().color())
+                p.setPen(G.QColor(self.colors["border"]))
                 p.drawLine(C.QPointF(box.left(), point.y()), C.QPointF(box.right(), point.y()))
-                p.setPen(self.palette().text().color())
+                p.setPen(G.QColor(self.colors["foreground"]))
                 p.drawText(C.QRectF(0, point.y()-9, 62, 18), C.Qt.AlignRight | C.Qt.AlignVCenter, f"{y:.5g}")
                 if i % 2 == 0:
                     p.drawText(C.QRectF(point.x()-45, box.bottom()+4, 90, 22), C.Qt.AlignCenter, f"{x:.5g}")
-            p.drawText(8, 15, self.units + (" · X / Y" if self.xy else " · 相对主机时间 (s)"))
+            p.drawText(8, 15, self.units + (" · X / Y" if self.xy else " · "+ui_text("feedback.elapsed", self.language)))
             for source, secondary, points, breaks in self.series:
-                pen = G.QPen(G.QColor(COLORS[source]), 1.8, C.Qt.DashLine if secondary else C.Qt.SolidLine)
+                pen = G.QPen(G.QColor(self.colors["feedback"][source]), 1.8, C.Qt.DashLine if secondary else C.Qt.SolidLine)
                 p.setPen(pen)
                 path = G.QPainterPath()
                 active = False
@@ -128,7 +131,7 @@ class Curves(W.QWidget):
                         p.drawPoint(pixel)
                     active = True
                 p.drawPath(path)
-                if not secondary and self.cursor is not None and points[self.cursor]:
+                if not secondary and self.cursor is not None and self.cursor < len(points) and points[self.cursor]:
                     p.drawEllipse(screen(*points[self.cursor]), 3, 3)
 
 
@@ -139,6 +142,7 @@ class HardwareFeedbackDialog(W.QDialog):
         super().__init__(parent)
         self.setWindowTitle(tr("hardware_feedback") + " · ArmStudio")
         self.resize(790, 735)
+        self.language = "zh"
         self.service = service
         self.preview = None
         self.a = self.b = self.playing = self.capture = None
@@ -226,6 +230,33 @@ class HardwareFeedbackDialog(W.QDialog):
         self.timer.timeout.connect(self.tick)
         self.rebind(session)
 
+    def label(self, key, **values):
+        return ui_text("feedback."+key, self.language, **values)
+
+    def set_language(self, language):
+        self.language = self.curves.language = language
+        self.setWindowTitle(tr("hardware_feedback", language) + " · ArmStudio")
+        for key in ("live", "history", "open_a", "open_b", "clear_b", "save"):
+            getattr(self, key).setText(self.label(key))
+        for source, toggle in self.layers.items():
+            toggle.setText(self.label(source))
+        for i, key in enumerate(("overlay", "chart", "details")):
+            self.tabs.setTabText(i, self.label(key))
+        self.table.setHorizontalHeaderLabels([self.label(k) for k in
+            ("axis", "target", "simulation", "command", "measured", "error", "pulse")])
+        self.play.setText(ui_text("ui.play" if self.playing is None else "ui.pause", language))
+        self.view.tools.retranslate()
+        self.controls()
+        self.refresh()
+
+    def set_theme(self, name):
+        tokens = self.curves.colors = theme(name)
+        for key, toggle in self.layers.items():
+            color = tokens["feedback"][key]
+            toggle.setStyleSheet(f"QCheckBox {{color: {color}; font-weight: bold}}")
+        self.curves.update()
+        self.view.dirty = True
+
     def rebind(self, session):
         if self.preview is not None:
             self.preview.close()
@@ -256,7 +287,7 @@ class HardwareFeedbackDialog(W.QDialog):
         self.live.setEnabled(reviewing)
         self.history.setEnabled(not recording)
         self.record.setEnabled(not reviewing)
-        self.record.setText("停止录制" if recording else "开始录制")
+        self.record.setText(self.label("finish" if recording else "record"))
         self.open_a.setEnabled(not recording)
         self.open_b.setEnabled(reviewing)
         self.save.setEnabled(reviewing)
@@ -280,7 +311,7 @@ class HardwareFeedbackDialog(W.QDialog):
         elif self.capture:
             trace = Trace(self.capture)
             self.capture = None
-            self.set_trace(trace, "对照录制 · 仅在内存，导出后保留")
+            self.set_trace(trace, self.label("memory"))
         else:
             self.capture = None
             self.controls()
@@ -291,13 +322,13 @@ class HardwareFeedbackDialog(W.QDialog):
 
     def from_service(self):
         try:
-            self.set_trace(Trace(self.service.records()), "设备记录")
+            self.set_trace(Trace(self.service.records()), self.label("history_title"))
         except (ValueError, OSError) as exc:
             self.report(exc)
 
     def choose(self, secondary):
         self.pause()
-        file, _ = W.QFileDialog.getOpenFileName(self, "打开对照或设备记录", "", "JSONL (*.jsonl)")
+        file, _ = W.QFileDialog.getOpenFileName(self, self.label("open"), "", "JSONL (*.jsonl)")
         if file:
             try:
                 self.set_trace(load_trace(file), Path(file).name, secondary)
@@ -324,17 +355,17 @@ class HardwareFeedbackDialog(W.QDialog):
 
     def export(self):
         self.pause()
-        file, _ = W.QFileDialog.getSaveFileName(self, "导出 A 到新文件", "feedback.jsonl", "JSONL (*.jsonl);;CSV (*.csv)")
+        file, _ = W.QFileDialog.getSaveFileName(self, self.label("export"), "feedback.jsonl", "JSONL (*.jsonl);;CSV (*.csv)")
         if file:
             try:
                 save_trace(file, self.a)
-                self.report("已保存 " + file)
+                self.report(self.label("saved", path=file))
             except (ValueError, OSError) as exc:
                 self.report(exc)
 
     def pause(self):
         self.playing = None
-        self.play.setText("播放")
+        self.play.setText(ui_text("ui.play", self.language))
 
     def play_toggle(self):
         if self.playing is not None:
@@ -343,7 +374,7 @@ class HardwareFeedbackDialog(W.QDialog):
             if self.slider.value() == self.slider.maximum():
                 self.slider.setValue(0)
             self.playing = monotonic() - self.a.times[self.slider.value()]
-            self.play.setText("暂停")
+            self.play.setText(ui_text("ui.pause", self.language))
 
     def seek(self, t):
         if self.a:
@@ -355,7 +386,7 @@ class HardwareFeedbackDialog(W.QDialog):
             self.rebind(self.observer.session)
             return
         if self.a is None:
-            frame = self.observer.snapshot()
+            frame = self.observer.snapshot(first=self.capture == [])
             self.recent.append(frame)
             if self.capture is not None:
                 self.capture.append(frame)
@@ -375,15 +406,17 @@ class HardwareFeedbackDialog(W.QDialog):
             return
         if self.a is None:
             frame, index = self.recent[-1], len(self.recent)-1
-            names = sorted(set().union(*(frame[s+"_deg"] for s in SOURCES), frame["pulses"]))
-            title = "实时观察" if self.capture is None else f"录制对照 · {len(self.capture)} 帧"
+            axis_units = units(frame)
+            names = sorted(axis_units.keys() | frame["pulses"].keys(), key=lambda n: (n not in frame.get("axis_units", {}), n))
+            title = self.label("observer") if self.capture is None else self.label("recording", n=len(self.capture))
         else:
             index = self.slider.value()
             frame = self.a.frames[index]
+            axis_units = (self.b.axis_units if self.b else {}) | self.a.axis_units
             names = sorted(set(self.a.joints) | set(self.b.joints if self.b else ()))
-            title = f"只读回放 A · {self.a_name}"
+            title = self.label("replay", name=self.a_name)
             if self.b:
-                title += f"    B · {self.b_name}（虚线，按各自起点展示）"
+                title += "    "+self.label("compare", name=self.b_name)
             self.position.setText(f"{index+1}/{len(self.a.frames)} · {self.a.times[index]:.3f} s")
         if [self.axis.itemText(i) for i in range(self.axis.count())] != names:
             current = self.axis.currentText()
@@ -391,37 +424,45 @@ class HardwareFeedbackDialog(W.QDialog):
                 self.axis.clear()
                 self.axis.addItems(names)
                 self.axis.setCurrentText(current)
-        state = tr(frame["state"])
+        unit = axis_units.get(self.axis.currentText(), "deg")
+        with C.QSignalBlocker(self.metric_box):
+            for i, metric in enumerate(METRICS):
+                key = "diff" if metric == "error" else metric
+                suffix = "_mm" if unit == "mm" and metric not in ("pulses", "xy") else ""
+                self.metric_box.setItemText(i, self.label(key + suffix))
+        state = tr(frame["state"], self.language)
         phase = frame["telemetry"].get("phase", "")
-        self.mode.setText(f"{title}    {tr(frame['device_id'])} · {state} {tr(frame['action'])} {phase}")
+        self.mode.setText(f"{title}    {tr(frame['device_id'], self.language)} · {state} {tr(frame['action'], self.language)} {phase}")
         board = frame.get("board_ms")
-        clock = "主机相对" if frame.get("clock") == "host_elapsed" else "主机"
-        self.info.setText(f"{clock} {_format(frame['host_s'])} s    仿真 {_format(frame.get('sim_s'))} s    "
-                          f"下位机 {board if board is not None else '—'} ms    {frame['timestamp']}")
+        clock = self.label("relative" if frame.get("clock") == "host_elapsed" else "host")
+        self.info.setText(f"{clock} {_format(frame['host_s'])} s    {self.label('simulation')} {_format(frame.get('sim_s'))} s    "
+                          f"{self.label('board')} {board if board is not None else '—'} ms    {frame['timestamp']}")
         sources = tuple(name for name, layer in self.layers.items() if layer.isChecked())
         poses = {s: self.projection.pose(frame, s) for s in sources}
-        hidden = [LABELS[s] for s, pose in poses.items() if not pose and frame[s+"_deg"]]
-        reason = "角度单位 °，脉冲为累计上升沿。"
-        if not frame["commanded_deg"]:
-            reason += " 指令位置未知。"
+        hidden = [self.label(s) for s, pose in poses.items() if not pose and positions(frame, s)]
+        reasons = [self.label("units")]
+        if not positions(frame, "commanded"):
+            reasons.append(self.label("unknown"))
         if frame["measurement_source"] == "mock":
-            reason += " 反馈为压缩时间的模拟数据。"
+            reasons.append(self.label("mock"))
         elif frame["measurement_source"]:
-            reason += " 独立编码器来源 " + frame["measurement_source"] + "。"
-        if not frame["measured_deg"]:
-            reason += " 无有效测量。"
-        if not frame["error_deg"]:
-            reason += " 缺少时间和坐标均对齐的成对观测，不计算误差。"
-        else:
-            reason += " 模拟同帧误差为测量减指令。"
+            reasons.append(self.label("encoder", source=frame["measurement_source"]))
+        if not positions(frame, "measured"):
+            reasons.append(self.label("no_measurement"))
+        reasons.append(self.label("aligned" if positions(frame, "error") else "unaligned"))
         if hidden:
-            reason += " 轴不全、超限或模型不匹配，未投影 " + "、".join(hidden) + "。"
-        self.note.setText(reason + " 三维与末端 XY 按当前模型推算，未覆盖轴沿用参考姿态。")
+            reasons.append(self.label("hidden", sources=", ".join(hidden)))
+        if frame.get("planar_axes"):
+            reasons.append(self.label("planar"))
+        reasons.append(self.label("projection"))
+        self.note.setText(" ".join(reasons))
         if self.table.rowCount() != len(names):
             self.table.setRowCount(len(names))
         for i, name in enumerate(names):
-            values = [name, *(_format(frame[s+"_deg"].get(name)) for s in SOURCES),
-                      _format(frame["error_deg"].get(name)), str(frame["pulses"].get(name, "—"))]
+            row_unit = axis_units.get(name, "deg")
+            values = [name+(" (mm)" if row_unit == "mm" else " (°)"),
+                      *(_format(frame[s+"_"+row_unit].get(name)) for s in SOURCES),
+                      _format(frame["error_"+row_unit].get(name)), str(frame["pulses"].get(name, "—"))]
             for column, value in enumerate(values):
                 cell = self.table.item(i, column)
                 if cell is None:
@@ -435,7 +476,7 @@ class HardwareFeedbackDialog(W.QDialog):
         elif self.tabs.currentIndex() == 1:
             self.curves.cursor = index
             self.curves.prepare((self.a or Trace(self.recent), self.b), sources, self.axis.currentText(),
-                                self.metric_box.currentData(), self.projection)
+                                self.metric_box.currentData(), self.projection, unit, self.metric_box.currentText())
             self.curves.update()
         else:
             scroll = self.details.verticalScrollBar()
@@ -444,7 +485,7 @@ class HardwareFeedbackDialog(W.QDialog):
             scroll.setValue(y)
 
     def draw(self, poses):
-        layers = [(pose, (*G.QColor(COLORS[s]).getRgbF()[:3], .54)) for s, pose in poses.items() if pose]
+        layers = [(pose, (*G.QColor(self.curves.colors["feedback"][s]).getRgbF()[:3], .54)) for s, pose in poses.items() if pose]
         view = self.view
         scale = min(1., 760 / max(1, view.width(), view.height()))
         w, h = max(48, round(view.width()*scale)), max(48, round(view.height()*scale))

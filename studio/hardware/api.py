@@ -22,7 +22,7 @@ class Robot:
         return self._request("capabilities", {})
 
     def joints(self):
-        """按轴名读取 commanded_deg、measured_deg 与脉冲数。未知为 None。"""
+        """按轴名读取指令、测量和脉冲数。旋转轴为 deg，直线轴为 mm。"""
         return self._request("joints", {})
 
     def motion_profile(self):
@@ -56,6 +56,12 @@ class Robot:
             if status is not None:
                 return status
             sleep(.025)
+
+    def execute(self, action, *, confirmed=False, **params):
+        """按设备声明的动作名和字段调用一次。通过 robot.wait() 取得结果。"""
+        if type(action) is not str or action not in self.capabilities()["motion_modes"]:
+            raise DeviceError("unsupported", str(action))
+        return self._request(action, dict(params, confirmed=confirmed))
 
     def test_line(self, angle, distance, *, confirmed=False):
         """固定起姿往返。方向 0～359 整数度，距离 10 或 35 mm。需新保持。"""
@@ -127,10 +133,12 @@ class RobotEndpoint:
 
 
 @contextmanager
-def mock_robot():
+def mock_robot(driver=None):
     """Run a self-contained simulated device without a project, GUI or serial port."""
     from .service import HardwareService
-    service = HardwareService()
+    if driver is not None and driver.capabilities().get("is_mock") is not True:
+        raise DeviceError("permission")
+    service = HardwareService(driver)
     try:
         service.connect().result(timeout=3)
         service.enable(True)

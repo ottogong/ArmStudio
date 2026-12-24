@@ -15,6 +15,7 @@ from PySide6.QtTest import QTest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from studio.block_sync import undo_blocks
+from studio import __version__
 from studio.desk_frame import read_edge
 from studio.desk_window import SAMPLES, STALE
 from studio.recent_projects import RecentProjects
@@ -61,7 +62,7 @@ def check(folder, image, captures):
     w.show()
     QTest.qWait(150)
     board = w.workspace.board
-    assert "V3.1" in w.windowTitle()
+    assert f"ArmStudio V{__version__}" in w.windowTitle()
     w.findChild(G.QAction, "action_desk_cv").trigger()
     QTest.qWait(90)
     desk = w.workbenches["desk_cv"]

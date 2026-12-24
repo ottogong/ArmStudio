@@ -1,20 +1,21 @@
 """主工作台中的自由布局。Qt 分隔条组成二叉树，区域只借用现场。"""
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
+from .interface_resources import caption
 from .region_layout import LayoutStore, LIMIT, PRESETS, DEFAULT, validate
 from .region_panels import registry
 from .tool_areas import TITLES, ToolAreas
 from .tool_drag import ToolDrag
 
 
-def glyph(name):
+def glyph(name, dark=False):
     """与系统缩放一起绘制的分区和还原图标。"""
     pix = G.QPixmap(36, 36)
     pix.fill(C.Qt.GlobalColor.transparent)
     pix.setDevicePixelRatio(2.)
     p = G.QPainter(pix)
     p.setRenderHint(G.QPainter.RenderHint.Antialiasing)
-    p.setPen(G.QPen(G.QColor("#345269"), 1.35))
+    p.setPen(G.QPen(G.QColor("#e4edf7" if dark else "#345269"), 1.35))
     if name == "float":
         p.drawPolyline([C.QPoint(8,4), C.QPoint(2,4), C.QPoint(2,16), C.QPoint(14,16), C.QPoint(14,10)])
         p.drawLine(7, 11, 16, 2)
@@ -25,7 +26,7 @@ def glyph(name):
         p.drawLine(14, 4, 4, 14)
     elif name == "restore":
         p.drawRect(5, 2, 10, 10)
-        p.setBrush(G.QColor("#f2f6fa"))
+        p.setBrush(G.QColor("#2b3440" if dark else "#f2f6fa"))
         p.drawRect(2, 5, 10, 10)
     else:
         p.drawRoundedRect(2, 3, 14, 12, 1., 1.)
@@ -110,9 +111,19 @@ class Header(W.QFrame):
         zoom.setEnabled(count > 1)
         zoom.setText("还原区域" if enlarged else "最大化区域")
         zoom.setIcon(glyph("restore" if enlarged else "maximize"))
-        self.chooser.setText(self.area.board.panels[self.area.kind].title)
+        self.retranslate()
         self.setToolTip("拖动空白处移出工具 · 双击最大化或还原" if tool else "双击空白处最大化或还原 · 右键管理分区")
         self.fit_buttons(self.width())
+
+    def retranslate(self):
+        board = self.area.board
+        self.chooser.setText(board.panel_title(self.area.kind))
+        for key, source in (("float","移到独立窗口"), ("H","左右拆分"), ("V","上下拆分"),
+                            ("close", "关闭工具" if self.area.kind in TITLES else "关闭区域，合并到相邻区域"),
+                            ("maximize", "还原区域" if board.enlarged else "最大化区域")):
+            self.actions[key].setText(caption(source, board.host.property("uiLanguage")))
+            icon = "restore" if key == "maximize" and board.enlarged else key
+            self.actions[key].setIcon(glyph(icon, board.host.property("uiTheme") == "dark"))
 
     def close_area(self):
         if self.area.kind in TITLES:
@@ -143,17 +154,17 @@ class Header(W.QFrame):
         self.menu.clear()
         board = self.area.board
         if board.enlarged:
-            switch = self.menu.addMenu("转到其他区域")
+            switch = self.menu.addMenu(caption("转到其他区域",board.host.property("uiLanguage")))
             for i, area in enumerate(board.leaves(), 1):
                 if area is not self.area:
-                    switch.addAction(f"{i}   {board.panels[area.kind].title}",
+                    switch.addAction(f"{i}   {board.panel_title(area.kind)}",
                                      board.host._guard(lambda a=area: board.focus_area(a)))
             self.menu.addSeparator()
         for key, spec in board.panels.items():
             if key == "editor":
                 self.menu.addSeparator()
             swap = spec.shared and key != self.area.kind and board.find(key)
-            action = self.menu.addAction(spec.title + ("   ·   交换位置" if swap else ""))
+            action = self.menu.addAction(board.panel_title(key) + ("   ·   "+caption("交换位置",board.host.property("uiLanguage")) if swap else ""))
             action.setData(key)
             action.setCheckable(True)
             action.setChecked(key == self.area.kind)
@@ -245,19 +256,14 @@ class RegionBoard(W.QScrollArea):
         self.row.setContentsMargins(0, 0, 0, 0)
         self.row.setSizeConstraint(W.QLayout.SizeConstraint.SetMinimumSize)
         self.setWidget(self.canvas)
-        self.setStyleSheet("""
-            QFrame#workspaceArea { border: 1px solid #bbc8d4; background: white; }
-            QFrame#areaHeader { background: #eaf0f5; border-bottom: 1px solid #ccd7e0; }
-            QFrame#areaHeader QToolButton { padding: 3px; border-radius: 3px; }
-            QFrame#areaHeader QToolButton:hover { background: #d6e7f6; border-color: #97b7d6; }
-            QFrame#areaHeader QToolButton#areaKind { color: #1b435e; font-weight: 600; padding: 3px 14px 3px 6px; }
-            QFrame#areaHeader QToolButton#area_close:hover { background: #f9d9d9; border-color: #dda5a5; }
-            QSplitter#areaSplitter::handle { background: #d9e1e7; }
-            QSplitter#areaSplitter::handle:hover { background: #3781b0; }
-            QFrame#panel { border: none; }
-            QTableWidget { background: white; alternate-background-color: #f1f6fa; gridline-color: #e5ecf1; }
-        """)
         self.hide()
+
+    def panel_title(self, kind):
+        from .interface_resources import caption, text
+        language = self.host.property("uiLanguage")
+        if kind in TITLES:
+            return text("tools.float_" + kind, language)
+        return caption(self.panels[kind].title, language)
 
     def leaves(self):
         def walk(node):
@@ -495,8 +501,9 @@ class RegionBoard(W.QScrollArea):
 
     def layouts_menu(self, menu):
         menu.clear()
+        language = self.host.property("uiLanguage")
         for name, tree in PRESETS.items():
-            menu.addAction(name, self.host._guard(lambda t=tree: self.load(t)))
+            menu.addAction(caption(name, language), self.host._guard(lambda t=tree: self.load(t)))
         if self.store.saved:
             menu.addSeparator()
             for name, tree in self.store.saved.items():
@@ -504,9 +511,9 @@ class RegionBoard(W.QScrollArea):
                 if name == self.store.active:
                     action.setText(action.text() + "    ·    启动")
             menu.addSeparator()
-            remove = menu.addMenu("移除已存布局")
+            remove = menu.addMenu(caption("移除已存布局", language))
             for name in self.store.saved:
                 remove.addAction(name.replace("&", "&&"), self.host._guard(lambda n=name: self.remove(n)))
         menu.addSeparator()
-        menu.addAction("保存当前布局…", self.host._guard(self.save_as))
-        menu.addAction("恢复标准布局", self.host._guard(lambda: self.load(DEFAULT)))
+        menu.addAction(self.workspace.save_layout)
+        menu.addAction(caption("恢复标准布局", language), self.host._guard(lambda: self.load(DEFAULT)))

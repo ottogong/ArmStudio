@@ -6,7 +6,7 @@ from math import isfinite
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from . import profile_xh09
+from . import cartesian, profile_xh09
 
 
 SCHEMA = "armstudio.motion-profile/v1"
@@ -27,12 +27,25 @@ GROUPS = {
 }
 
 
+# Device-specific schema registrations. The legacy angular profile remains the default.
+SCHEMAS = {cartesian.ID: cartesian}
+
+
+def layout(device_id):
+    schema = SCHEMAS.get(device_id)
+    return (schema.GROUPS, schema.RANGES) if schema else (GROUPS, RANGES)
+
+
 def default_profile(device_id, joints):
     """XH09 与同构虚拟台架使用实验参考值。其他设备使用可替换的示例值。"""
     names = list(joints)
     bench = profile_xh09.compatible(device_id, names)
     result = dict(schema=SCHEMA, device_id=device_id, joints={})
+    schema = SCHEMAS.get(device_id)
     for name in names:
+        if schema:
+            result["joints"][name] = schema.parameters(name)
+            continue
         if bench:
             hardware, short, long, search = profile_xh09.parameters(name)
         else:
@@ -70,9 +83,10 @@ def validate_profile(profile, device_id=None, joints=None):
         raise ValueError("至少需要一个具名关节")
     if joints is not None and sorted(entries) != sorted(joints):
         raise ValueError("关节名称与所选设备不匹配")
+    groups, ranges = layout(profile["device_id"])
     for axis, entry in entries.items():
-        _keys(entry, GROUPS, axis)
-        for group, keys in GROUPS.items():
+        _keys(entry, groups, axis)
+        for group, keys in groups.items():
             _keys(entry[group], keys, f"{axis} / {group}")
             for field, value in entry[group].items():
                 if field.endswith("_curve"):
@@ -81,7 +95,7 @@ def validate_profile(profile, device_id=None, joints=None):
                     continue
                 if field == "average_deg_s" and value is None:
                     continue
-                low, high = RANGES[field]
+                low, high = ranges[field]
                 if field == "microsteps" and type(value) is not int:
                     raise ValueError("细分必须是正整数")
                 if type(value) not in (float, int) or not low <= value <= high or not isfinite(value):

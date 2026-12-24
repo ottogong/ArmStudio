@@ -108,7 +108,12 @@ class TakeRecorder:
     def save(self, path, reason):
         if len(self.frames) < 2:
             raise ValueError("有效输入不足两帧")
-        _atomic_json(path, dict(schema=SCHEMA, axes=list(AXES), stage="calibrated_before_deadzone",
+        extra = {}
+        if __package__:
+            from .record_metadata import metadata
+            extra["metadata"] = metadata("gamepad", device={"kind":self.source["kind"]},
+                                         clock="relative_ns", units={"time":"ns","axis":"normalized"})
+        _atomic_json(path, dict(**extra, schema=SCHEMA, axes=list(AXES), stage="calibrated_before_deadzone",
                                 source=self.source, ended=reason, frames=self.frames))
 
 

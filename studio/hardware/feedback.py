@@ -4,6 +4,7 @@ from math import degrees, isfinite, radians
 from time import perf_counter
 
 from ..board_feedback import MAX_AGE
+from ..record_metadata import metadata
 from ..encoder_pose import _signature
 from .contracts import DeviceState
 
@@ -33,7 +34,7 @@ def normalize(row):
     frame = dict(row)
     frame["event"] = "sample"
     _number(frame["host_s"], positive=True)
-    for key in ("received_host_s", "sim_s", "board_ms", "age_s"):
+    for key in ("received_host_s", "sim_s", "board_ms", "age_s", "sample_time_s"):
         if frame.get(key) is not None:
             _number(frame[key], positive=True)
     for name in ("device_id", "connection_id", "timestamp", "action", "model_sha256",
@@ -43,11 +44,24 @@ def normalize(row):
             raise ValueError(f"样本 {name} 需要文本")
         frame[name] = value
     for field in ("target_si", "simulation_si", "target_deg", "simulation_deg",
-                  "commanded_deg", "measured_deg", "pulses"):
+                  "commanded_deg", "measured_deg", "target_mm", "simulation_mm",
+                  "commanded_mm", "measured_mm", "pulses"):
         frame[field] = _named(frame.get(field, {}))
     if any(type(count) is not int or count < 0 for count in frame["pulses"].values()):
         raise ValueError("脉冲累计量需要非负整数")
-    for key in ("device_axes", "measured_axes"):
+    declared = frame.get("axis_units", {})
+    if (not isinstance(declared, dict) or len(declared) > 256
+            or not all(isinstance(n, str) and 0 < len(n) <= 256 and unit in ("deg", "mm")
+                       for n, unit in declared.items())):
+        raise ValueError("无效轴单位")
+    for unit in ("deg", "mm"):
+        for source in ("commanded", "measured"):
+            for n in frame[source+"_"+unit]:
+                if declared.get(n, unit) != unit and not (source == "measured" and frame["board_id"]):
+                    raise ValueError("反馈与声明的轴单位不符")
+    if not isinstance(frame.get("planar_axes", []), (list, tuple)) or len(frame.get("planar_axes", [])) not in (0, 2):
+        raise ValueError("平面投影需要两个具名轴")
+    for key in ("device_axes", "measured_axes", "planar_axes"):
         axes = frame.get(key, [])
         if (not isinstance(axes, (list, tuple)) or len(axes) > 256
                 or not all(isinstance(n, str) and 0 < len(n) <= 256 for n in axes)):
@@ -60,25 +74,40 @@ def normalize(row):
               telemetry.get("reason") in (None, "IDLE", "RUN", "DONE"))
     if not active:
         frame["commanded_deg"] = {}
+        frame["commanded_mm"] = {}
         frame["pulses"] = {}
     # A second, explicitly shared sensor may still be fresh when the motion board is offline.
     board = bool(frame["board_id"])
     if board:
+        frame["measured_mm"] = {}
         if (frame.get("board_status") not in ("fresh", "partial") or
                 frame.get("board_ms") is None or frame.get("age_s") is None or frame["age_s"] > MAX_AGE):
             frame["measured_deg"] = {}
     elif not active or frame.get("is_mock") is not True:
+        frame["measured_mm"] = {}
         frame["measured_deg"] = {}
     if frame.get("is_mock") is True and not board:
         frame["measurement_source"] = "mock"
-    # Only the mock driver currently supplies a verified, same-frame coordinate and clock pair.
+    # Only same-frame simulated pairs are aligned. Never infer alignment from matching names.
     frame["aligned"] = bool(active and not board and frame.get("aligned") is True
-                            and frame.get("is_mock") is True and frame["device_id"] == "mock")
-    frame["error_deg"] = {}
-    if frame["aligned"]:
-        command, observed = frame["commanded_deg"], frame["measured_deg"]
-        frame["error_deg"] = {name: observed[name] - command[name] for name in command.keys() & observed.keys()}
+                            and frame.get("is_mock") is True)
+    for unit in ("deg", "mm"):
+        frame["error_"+unit] = {}
+        if frame["aligned"]:
+            command, observed = frame["commanded_"+unit], frame["measured_"+unit]
+            frame["error_"+unit] = {n: observed[n] - command[n] for n in command.keys() & observed.keys()}
     return frame
+
+
+def units(frame):
+    result = {n: "deg" for s in SOURCES for n in frame[s+"_deg"]}
+    result.update({n: "mm" for s in SOURCES for n in frame[s+"_mm"]})
+    result.update(frame.get("axis_units", {}))
+    return result
+
+
+def positions(frame, source):
+    return frame[source+"_deg"] | frame[source+"_mm"]
 
 
 class Observer:
@@ -89,19 +118,27 @@ class Observer:
         self.engine = session.engine
         self.signature = _signature(self.engine)
 
-    def snapshot(self):
+    def snapshot(self, *, first=False):
         status = self.service.status()
         state = self.engine.state()
         board = self.session.board_encoders()
+        caps = self.service.capabilities()
         frame = dict(status, event="sample", received_host_s=status.get("host_s"),
                      host_s=perf_counter(), timestamp=datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
                      model_sha256=self.signature, sim_s=state["time"],
-                     reset=self.session.reset_generation, device_axes=self.service.capabilities()["joints"])
+                     reset=self.session.reset_generation, device_axes=caps["joints"])
+        if first:
+            frame["metadata"] = metadata(
+                "feedback", project=self.session.project, clock="host_monotonic_s",
+                device={k: caps[k] for k in ("id", "name", "kind", "is_mock")},
+                units=dict(hinge="deg", slide="mm", host_s="s", sim_s="s", board_ms="ms", sample_time_s="s"))
         for source, key in (("simulation", "value"), ("target", "target")):
             values = {n: j[key] for n, j in state["joints"].items() if j[key] is not None}
             frame[source+"_si"] = values
             frame[source+"_deg"] = {n: degrees(q) for n, q in values.items()
                                     if state["joints"][n]["kind"] == "hinge"}
+            frame[source+"_mm"] = {n: q * 1000 for n, q in values.items()
+                                   if state["joints"][n]["kind"] == "slide"}
         if board.get("connection_id") and not (status["is_mock"] and status["state"] in ACTIVE):
             info = board.get("calibration_info") or {}
             valid = board["calibration"] == "selected" and info.get("model_sha256") == self.signature
@@ -132,13 +169,15 @@ class Projection:
             if not values.keys() <= joints.keys():
                 return {}
         else:
-            angles = frame[source+"_deg"]
+            angles, offsets = frame[source+"_deg"], frame[source+"_mm"]
             required = (frame.get("measured_axes") if source == "measured" else None) or (
                 frame.get("device_axes") if source in ("commanded", "measured") else None)
-            if (not angles or (required and not set(required) <= angles.keys())
+            if (not (angles or offsets) or (required and not set(required) <= angles.keys() | offsets.keys())
+                    or any(n not in joints or joints[n].kind != "slide" for n in offsets)
                     or any(n not in joints or joints[n].kind != "hinge" for n in angles)):
                 return {}
             values = {n: radians(v) for n, v in angles.items()}
+            values.update({n: v / 1000 for n, v in offsets.items()})
         if source in ("commanded", "measured") and any(
                 n in self.engine._coupling or not joints[n].minimum-1e-8 <= v <= joints[n].maximum+1e-8
                 for n, v in values.items()):
@@ -148,6 +187,12 @@ class Projection:
         return {**self.reference, **context, **values}
 
     def xy(self, frame, source):
+        axes = frame.get("planar_axes")
+        if axes and source in ("commanded", "measured"):
+            readings = frame[source+"_mm"]
+            if all(n in readings for n in axes):
+                return tuple(readings[n] for n in axes)
+            return None
         values = self.pose(frame, source)
         if values:
             x, y, _ = self.engine.forward(values)["pos"]
@@ -159,6 +204,8 @@ def _clock(frame, source):
         return frame.get("sim_s")
     if source == "measured" and frame["board_id"]:
         return None if frame.get("board_ms") is None else frame["board_ms"] / 1000
+    if frame.get("sample_time_s") is not None:
+        return frame["sample_time_s"]
     return frame.get("received_host_s") if frame.get("received_host_s") is not None else frame["host_s"]
 
 
@@ -177,6 +224,7 @@ class Trace:
         self.times = []
         self.breaks = set()
         names = set()
+        self.axis_units = {}
         for row in records:
             if row.get("event") not in ("sample", "fault", "disconnected"):
                 continue
@@ -187,6 +235,7 @@ class Trace:
                 previous = self.frames[-1]
                 elapsed = frame["host_s"] - previous["host_s"]
                 if (not 0 <= elapsed <= MAX_GAP or _segment(frame) != _segment(previous)
+                        or frame.get("axis_units") != previous.get("axis_units")
                         or any(frame.get(k) is not None and previous.get(k) is not None
                                and frame[k] < previous[k] for k in ("sim_s", "board_ms", "received_host_s"))):
                     self.breaks.add(len(self.frames))
@@ -194,18 +243,20 @@ class Trace:
             else:
                 self.times.append(0.)
             self.frames.append(frame)
-            for key in ("pulses", *(s+"_deg" for s in SOURCES)):
-                names.update(frame[key])
+            self.axis_units.update(units(frame))
+            names.update(self.axis_units)
+            names.update(frame["pulses"])
         if not self.frames:
             raise ValueError("没有可回放的设备或对照样本")
         self.joints = sorted(names)
 
-    def values(self, source, axis, metric):
+    def values(self, source, axis, metric, unit=None):
+        unit = unit or self.axis_units.get(axis, "deg")
         if metric == "pulses":
             return [f["pulses"].get(axis) for f in self.frames]
         if metric == "error":
-            return [f["error_deg"].get(axis) for f in self.frames]
-        angles = [f[source+"_deg"].get(axis) for f in self.frames]
+            return [f["error_"+unit].get(axis) for f in self.frames]
+        angles = [f[source+"_"+unit].get(axis) for f in self.frames]
         if metric == "angle":
             return angles
         if metric not in ("velocity", "acceleration"):
@@ -220,7 +271,8 @@ class Trace:
                 output.append(None)  # a stale/repeated sensor instant is not a new derivative sample
                 continue
             v = a = mid = None
-            if q is not None and old_q is not None and t is not None and old_t is not None and 1e-7 < t-old_t <= MAX_GAP:
+            if (q is not None and old_q is not None and t is not None and old_t is not None and 1e-7 < t-old_t
+                    and (t-old_t <= MAX_GAP or frame.get("sample_time_s") is not None)):
                 v = (q-old_q)/(t-old_t)
                 mid = (t+old_t)*.5
                 if old_v is not None:

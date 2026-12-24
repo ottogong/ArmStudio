@@ -1,24 +1,34 @@
 """ArmStudio desktop workspace. Physics and script calls go through one Session."""
-from copy import deepcopy
 from math import degrees, radians
 from pathlib import Path
-from time import monotonic, strftime
+from time import strftime
 import xml.etree.ElementTree as ET
 
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
-from . import __version__, robot, scene
-from .control import Session
-from .project import Project
+from . import __version__, robot
+from .project_service import ProjectService
+from .model_service import ModelService, RobotImport, binding_conflicts
+from .editor_storage import save_with_registry
 from .recent_projects import RecentMenu, RecentProjects
 from .scripting import ScriptRunner
+from .scheduler import SimulationScheduler
 from .hardware.service import HardwareService
 from .ui_widgets import Fields, FormDialog, STYLE, Viewport
+from .interface_resources import text as ui_text
+from .interface import Interface
 
 
 KINDS = {"table": "桌面", "block": "方块", "obstacle": "障碍物", "target": "目标区"}
 STATUS = {"running": "运行中", "paused": "已暂停", "stopped": "已停止", "error": "错误"}
 WORLD = "（世界）"
+
+
+def _field_values(fields):
+    values = {key: fields.value(key) for key in fields.widgets}
+    if values.get("parent") == WORLD:
+        values["parent"] = None
+    return values
 
 
 def heading(text):
@@ -46,7 +56,7 @@ class MainWindow(W.QMainWindow):
         available = self.screen().availableGeometry()
         self.resize(min(1300, available.width()-24), min(810, available.height()-55))
         self.setMinimumSize(min(475,available.width()-24),min(370,available.height()-55))
-        self.session = None
+        self.session = self.project_service = None
         self.hardware = HardwareService()
         self.runner = None
         self.workbenches = {}
@@ -55,11 +65,7 @@ class MainWindow(W.QMainWindow):
         self._last_clock = None
         self._last_view_revision = None
         self._render_failed = False
-        self._acc = 0.
-        self.live_speed = 1.
-        self._rate_origin = self.actual_speed = None
-        self._transport_paused = False
-        self._last_tick = monotonic()
+        self.scheduler = SimulationScheduler()
         self.recent = RecentProjects() if recent is None else recent
         self._build_ui()
         self.device_banner = W.QLabel()
@@ -70,7 +76,7 @@ class MainWindow(W.QMainWindow):
         self.device_timer.timeout.connect(self._device_status)
         self.device_timer.start()
         self._device_status()
-        self._switch(project, session if session is not None else Session(project))
+        self._switch(project, session)
         if remember_start:
             self.recent.record(project)
         self.recent_menu.notice()
@@ -82,11 +88,13 @@ class MainWindow(W.QMainWindow):
         self.display_timer.timeout.connect(self._display)
         self._resume_display_timer = False
         self.display_timer.start()
+        self.interface = Interface(self)
 
     def _device_status(self):
         from .hardware_ui import summary
         status = self.hardware.status()
-        self.device_banner.setText("仿真工作台  |  "+summary(status))
+        language = self.ui_language
+        self.device_banner.setText(ui_text("readout.board", language)+"  |  "+summary(status, language))
         self.device_banner.setToolTip(status["fault"] or status["port"])
         self.device_banner.setVisible(status["state"] != "disconnected")
         self.device_stop.setVisible(status["state"] in ("connected", "holding", "running"))
@@ -511,6 +519,8 @@ class MainWindow(W.QMainWindow):
             else:
                 raise ValueError(f"未知工具 {key}")
             self.workbenches[key] = window
+            if hasattr(self, "interface"):
+                self.interface.bind_tool(key, window)
             instance = id(window)
             def forget(*_):
                 if id(self.workbenches.get(key)) == instance:
@@ -585,7 +595,28 @@ class MainWindow(W.QMainWindow):
             tools.discard(key,window)
         return True
 
+    @property
+    def _saved_project_data(self):
+        return self.project_service.saved
+
+    @_saved_project_data.setter
+    def _saved_project_data(self, data):
+        # 视觉冻结的未保存副本须继续比较原磁盘基线。
+        self.project_service.saved = data
+
     def _switch(self, project, session, keep_view=False, placement=False):
+        candidate = ProjectService(project, session, render=None, writer=save_with_registry)
+        self._activate(candidate, keep_view=keep_view, placement=placement)
+
+    def _activate(self, candidate, *, keep_view=False, placement=False):
+        try:
+            self._bind_project(candidate, keep_view, placement)
+        finally:
+            if self.project_service is not candidate:
+                candidate.close()
+
+    def _bind_project(self, candidate, keep_view, placement):
+        project, session = candidate.project, candidate.session
         if self.session and project.root!=self.project.root:
             self.window_health.stop("project_changed")
         previous = self.project.root if self.session is not None else None
@@ -610,14 +641,17 @@ class MainWindow(W.QMainWindow):
                 self.hardware = HardwareService()
             elif self.hardware.status()["enabled"]:
                 self.hardware.enable(False)
-        if self.session is not None:
-            if placement and previous == project.root:
-                # 同步实拍方块、撤销同步或移动物体会在当前桌面重建模型。
-                session.engine.viewport_rects = self.session.engine.viewport_rects.copy()
-                session.engine.dead_zone = self.session.engine.dead_zone
-            self.session.close()
+        if self.project_service is not None:
+            if placement:
+                candidate.carry_display(self.project_service)
+            try:
+                self.project_service.close()
+            except Exception as exc:
+                # 旧会话收尾失败时底层资源已经释放，仍须接管有效的新现场。
+                self.log(f"旧仿真会话收尾失败 · {exc}")
+        self.project_service = candidate
         self.session, self.project = session, project
-        self._saved_project_data = deepcopy(project.data)
+        self.setWindowModified(candidate.dirty)
         self.statusBar().clearMessage()
         self.viewport.tools.bind(project.root)
         session.image_sink = self._show_processed_image
@@ -629,7 +663,7 @@ class MainWindow(W.QMainWindow):
         self.tip_drag.rebind()
         if self.configuration_dock:
             self.configuration_dock.invalidate()
-        self.description = robot.describe(project)
+        self.description = candidate.description
         self.setWindowTitle(f"{project.data.get('name', project.root.name)}  ·  ArmStudio V{__version__}")
         self._rebuild_tree()
         self.joint_select.blockSignals(True)
@@ -649,9 +683,7 @@ class MainWindow(W.QMainWindow):
             self._home()
         self._last_clock, self._render_failed = None, False
         self.viewport.dirty = True
-        self._acc = 0.
-        self._last_tick = monotonic()
-        self._rate_origin = self.actual_speed = None
+        self.scheduler.bind(session, self.runner)
         self._readouts(self.session.state())
         self.log(f"已载入 {project.data.get('name', project.root.name)} · {len(joints)} 个关节")
         if project.root/"project.json" in self.recent.workspaces:
@@ -661,81 +693,40 @@ class MainWindow(W.QMainWindow):
             self.recent_menu.notice()
 
     def _change(self, edit, selection=None, placement=False):
-        # Robot revisions are immutable files. Compile the candidate before moving the manifest pointer.
-        candidate = Project(self.project.root, deepcopy(self.project.data))
-        edit(candidate)
-        candidate.validate()
-        new_session = Session(candidate)
-        try:
-            if selection and selection[0] == "base" and self.session.engine.dead_zone is not None:
-                from .planar_motion import PlanarArm
-                new_session.engine.dead_zone = self.session.engine.dead_zone.rebind(PlanarArm(new_session.engine))
-                new_session.engine.viewport_rects = self.session.engine.viewport_rects.copy()
-            candidate.save()
-        except Exception:
-            new_session.close()
-            raise
-        self._switch(candidate, new_session, keep_view=True, placement=placement)
+        candidate = self.project_service.change(edit, base_changed=bool(selection and selection[0] == "base"))
+        self._activate(candidate, keep_view=True, placement=placement)
         if selection:
             self.select_node(*selection)
 
     def new_project(self, folder):
-        if not self._close_tools():
-            return
-        p = Project.create(folder)
-        self._switch(p, Session(p))
+        if self._close_tools():
+            self._activate(ProjectService.create(folder, render=None, writer=save_with_registry))
 
     def open_project(self, file):
-        from .example_workspace import ensure_example_workspace
-        p = Project.open(ensure_example_workspace(file,self.recent.profile))
-        candidate = Session(p)
+        candidate = ProjectService.open(file, profile=self.recent.profile, render=None, writer=save_with_registry)
         try:
             if not self._close_tools():
                 return False
-            if p.root == self.project.root:
-                # A script saved while closing can update this manifest.
-                latest = Project.open(p.root)
-                if latest.data != p.data:
-                    candidate.close()
-                    candidate = None
-                    p, candidate = latest, Session(latest)
-            self._switch(p, candidate)
-            candidate = None
+            if candidate.project.root == self.project.root:
+                candidate = candidate.refreshed()
+            self._activate(candidate)
             return True
         finally:
-            if candidate is not None and candidate is not self.session:
+            if candidate is not self.project_service:
                 candidate.close()
 
     def save_project(self):
-        from .editor_storage import save_with_registry
-        save_with_registry(self.project, self._saved_project_data)
-        self._saved_project_data = deepcopy(self.project.data)
+        self.project_service.save()
+        self.setWindowModified(self.project_service.dirty)
         self._populate_scripts(self.scripts.currentData())
         self.log(f"已保存 {self.project.root / 'project.json'}")
 
     def save_as(self, folder):
-        if not self._close_tools():
-            return
-        p = self.project.save_as(folder)
-        self._switch(p, Session(p))
+        if self._close_tools():
+            self._activate(self.project_service.save_as(folder))
 
     def _binding_conflicts(self, model_xml):
-        links = {b.get("name") for b in model_xml.findall(".//worldbody//body")}
-        types = {j.get("name"):j.get("type","hinge") for j in model_xml.findall(".//body/joint")}
-        old_types = {j["name"]:j["kind"] for j in self.description["joints"]}
-        conflicts = {}
-        for camera in self.project.data.get("cameras", []):
-            mount = camera.get("mount", "world")
-            if mount != "world" and mount not in links:
-                conflicts[("cameras",camera["name"])] = f"缺少连杆 {mount}"
-        for sensor in self.project.data.get("sensors", []):
-            joint = sensor["joint"]
-            if joint not in types:
-                conflicts[("sensors",sensor["name"])] = f"缺少关节 {joint}"
-            elif types[joint] != old_types[joint]:
-                conflicts[("sensors",sensor["name"])] = (
-                    f"{joint} 类型改变（{old_types[joint]} → {types[joint]}），测量单位已改变")
-        return conflicts
+        return binding_conflicts(self.project, self.description, model_xml)
 
     def _confirm_binding_removal(self, conflicts):
         dialog = W.QDialog(self)
@@ -762,30 +753,14 @@ class MainWindow(W.QMainWindow):
         return dialog.exec() == W.QDialog.DialogCode.Accepted
 
     def import_robot(self, path, urdf_options=None):
-        # 先核对引用；用户取消前不写模型版本或复制网格。
-        explicit = bool(self.project.data.get("cameras") or self.project.data.get("sensors"))
-        approved = {}
-        source, notes = robot.load_description(path, urdf_options)
-        if explicit:
-            approved = self._binding_conflicts(source)
-            if approved and not self._confirm_binding_removal(approved):
-                return False
-
-        def edit(project):
-            robot.import_robot(project, path, prepared=source)
-            if explicit:
-                loaded = self._binding_conflicts(ET.fromstring(robot.read_robot(project)))
-                if loaded != approved:
-                    raise ValueError("模型在核对绑定后发生变化，请重新选择文件")
-                for field in ("cameras","sensors"):
-                    if field in project.data:
-                        project.data[field] = [d for d in project.data[field]
-                                               if (field,d["name"]) not in approved]
-
-        self._change(edit)
+        proposal = RobotImport.prepare(self.project, path, urdf_options)
+        approved = proposal.conflicts
+        if approved and not self._confirm_binding_removal(approved):
+            return False
+        self._change(lambda p: proposal.install(p, approved=approved))
         self._home()
         self.log(f"已导入机器人 {Path(path).name} · 末端 {self.project.data['tip']}")
-        for note in notes:
+        for note in proposal.notes:
             self.log(note)
         if approved:
             self.log("已移除不适用的仪器绑定：" + "、".join(name for _,name in approved))
@@ -867,19 +842,13 @@ class MainWindow(W.QMainWindow):
         self.session.teach.stop("切换到脚本")
         self.runner.start(path, breakpoints=breakpoints, command_clock=self.script_clock.isChecked(),
                           device_control=device_control,
-                          confirm=lambda op,params: confirm_motion(self, self.hardware, op, params))
-        self._transport_paused = False
-        self._acc = 0.
-        self._rate_origin = self.actual_speed = None
-        self._last_tick = monotonic()
+                          confirm=lambda op,params: confirm_motion(self, self.hardware, op, params, self.ui_language))
+        self.scheduler.epoch()
         self._readouts(self.session.state())
 
     def resume_debug(self, mode, breakpoints=None):
         self.runner.resume_debug(mode, breakpoints)
-        self._transport_paused = False
-        self._acc = 0.
-        self._rate_origin = self.actual_speed = None
-        self._last_tick = monotonic()
+        self.scheduler.epoch()
         self._readouts(self.session.state())
 
     def _script_clock_changed(self):
@@ -889,12 +858,8 @@ class MainWindow(W.QMainWindow):
     def _set_live_speed(self,speed):
         if speed==self.live_speed:
             return
-        # Credit the time before the click at its old rate and keep the fractional fixed step.
-        if self.session.status=="running" and not (self.runner.active and self.runner.command_clock):
-            self._tick()
-        self.live_speed=speed
-        self.play_action.setText(f"开始 {speed:g}×")
-        self._rate_origin = self.actual_speed = None
+        self.scheduler.set_speed(speed)
+        self.play_action.setText(ui_text("simulation.start", self.ui_language, speed=f"{speed:g}"))
         text=f"现场仿真速度 {speed:g}×"
         if self.runner.active and self.runner.command_clock:
             text+=" · 当前脚本使用指令时钟"
@@ -911,36 +876,31 @@ class MainWindow(W.QMainWindow):
         if hasattr(self,"transport_buttons"):
             self._fit_transport()
 
-    def _measure_speed(self,now):
-        sim=self.session.clock
-        if self.session.status!="running" or self.runner.active and self.runner.command_clock:
-            self._rate_origin=self.actual_speed=None
-        elif self._rate_origin is None or sim<self._rate_origin[1]:
-            self._rate_origin=(now,sim)
-            self.actual_speed=None
-        else:
-            wall,then=self._rate_origin
-            if now-wall>=.5:
-                self.actual_speed=(sim-then)/(now-wall)
-                self._rate_origin=(now,sim)
+    @property
+    def live_speed(self):
+        return self.scheduler.speed
+
+    @property
+    def actual_speed(self):
+        return self.scheduler.actual_speed
+
+    @property
+    def _transport_paused(self):
+        return self.scheduler.transport_paused
+
+    @_transport_paused.setter
+    def _transport_paused(self, paused):
+        self.scheduler.epoch(paused=paused)
 
     def _transport(self, action):
         if action in ("reset", "stop"):
             self.tip_drag.clear()
-        if self.runner.debug_pause is not None and action in ("start", "step", "pause"):
+        if action in ("reset", "stop", "pause", "step") and (
+                action in ("reset", "stop") or not self.scheduler.breakpoint):
+            self._release_gamepad()
+        if not self.scheduler.transport(action):
             self.statusBar().showMessage("脚本停在断点，请在 Python 编辑器按 F5 继续或 F10 逐行执行。", 6000)
             return
-        if action in ("reset", "stop", "pause", "step"):
-            self._release_gamepad()
-        self._transport_paused = action in ("pause", "step")
-        if action in ("reset","stop"):
-            self.runner.stop()
-        if action == "step":
-            self.session.pause()
-        getattr(self.session, action)()
-        self._last_tick = monotonic()
-        self._acc = 0.
-        self._rate_origin = self.actual_speed = None
         self.viewport.dirty = True
         self._readouts(self.session.state())
 
@@ -962,28 +922,11 @@ class MainWindow(W.QMainWindow):
         export_recording(self)
 
     def _tick(self):
-        now = monotonic()
-        elapsed = min(.08, now - self._last_tick)
-        self._last_tick = now
         was_active = self.runner.active
         previous_pause = self.runner.debug_pause
         try:
-            if not self._transport_paused:
-                self.runner.poll()
-            if self.session.status == "running" and self.runner.debug_pause is None:
-                speed=1. if self.runner.active and self.runner.command_clock else self.live_speed
-                self._acc += elapsed*speed
-                due = int(self._acc / self.session.dt + 1e-10)
-                count = min(200, due)
-                if count:
-                    self.runner.advance_clock(count)
-                    self._acc = max(0.,self._acc - due*self.session.dt)
-            else:
-                self._acc = 0.
-            self._measure_speed(now)
+            self.scheduler.tick()
         except Exception as exc:
-            self.runner.stop()
-            self.session.pause()
             self.log(f"仿真错误 · {exc}")
         # A finished script can be run again immediately, even between viewport frames.
         # A newly reached breakpoint also changes the editor's F5/F10 commands.
@@ -1037,23 +980,32 @@ class MainWindow(W.QMainWindow):
                 self.log(f"三维渲染失败 · {exc}")
                 self.statusBar().showMessage(str(exc), 12000)
 
+    @property
+    def ui_language(self):
+        return self.property("uiLanguage") or "zh"
+
     def _readouts(self, state):
+        language = self.ui_language
+
+        def label_for(key, **values):
+            return ui_text("readout."+key, language, **values)
+
         self.placement.sync()
         debug_pause = self.runner.debug_pause
-        status = STATUS.get(self.session.status, self.session.status)
+        status = label_for(self.session.status) if self.session.status in STATUS else self.session.status
         if debug_pause is not None:
-            status = f"脚本断点 · 第 {debug_pause['line']} 行"
+            status = label_for("break", line=debug_pause["line"])
         if self.runner.active and self.runner.command_clock:
-            status+=" · 指令时钟"
-        speed="" if self.actual_speed is None else f"   实速 {self.actual_speed:.2f}×"
+            status += label_for("command")
+        speed="" if self.actual_speed is None else label_for("speed", speed=f"{self.actual_speed:.2f}")
         self.clock_text.setText(f"{status}   {state['time']:.3f} s{speed}   ")
         editor = self.workbenches.get("editor")
         if editor is not None and editor.isVisible():
             editor.sync_debug()
         tip = state["tip"]["pos"]
-        pose="末端 XYZ  "+"   ".join(f"{x*1000:.1f}" for x in tip)+f"  mm    接触点 {len(state['contacts'])}"
+        pose=label_for("tip")+"  "+"   ".join(f"{x*1000:.1f}" for x in tip)+f"  mm    {label_for('count')} {len(state['contacts'])}"
         if self.width()<650:
-            concise="TCP "+" ".join(f"{x*1000:.0f}" for x in tip)+f" mm · 接触 {len(state['contacts'])}"
+            concise="TCP "+" ".join(f"{x*1000:.0f}" for x in tip)+f" mm · {label_for('contacts')} {len(state['contacts'])}"
             self.pose_text.setText(concise)
             self.pose_text.setToolTip(pose)
         else:
@@ -1064,35 +1016,35 @@ class MainWindow(W.QMainWindow):
         if self.selected and self.selected[0] == "scene":
             actual = state["objects"].get(self.selected[1])
             if actual is not None:
-                lines.append("位置   " + "   ".join(f"{v*1000:.1f}" for v in actual) + " mm")
+                lines.append(label_for("position")+"   " + "   ".join(f"{v*1000:.1f}" for v in actual) + " mm")
         shown = list(contact_pairs)[:3]
         if len(contact_pairs) > 3:
-            shown.append(f"另有 {len(contact_pairs)-3} 对")
-        lines.append("接触   " + ("、".join(shown) if shown else "无"))
+            shown.append(label_for("more", n=len(contact_pairs)-3))
+        lines.append(label_for("contacts")+"   " + ("、".join(shown) if shown else label_for("none")))
         self.contacts_text.setText("\n".join(lines))
         feedback = state["joints"].get(self.joint_select.currentText())
         if feedback:
             display = degrees if feedback["kind"] == "hinge" else lambda x: x*1000
             unit = "°" if feedback["kind"] == "hinge" else " mm"
             target = feedback["target"]
-            text = "无独立驱动" if target is None else f"{display(target):.2f}{unit}"
-            self.feedback.setText(f"反馈 {display(feedback['value']):.2f}{unit}    目标 {text}")
+            text = label_for("passive") if target is None else f"{display(target):.2f}{unit}"
+            self.feedback.setText(f"{label_for('actual')} {display(feedback['value']):.2f}{unit}    {label_for('target')} {text}")
             drive = feedback.get("drive")
-            self.feedback.setToolTip(f"关节输出 {drive['joint_effort']:.4g} {drive['unit']}    "
-                                     f"机械功率 {drive['power_w']:.4g} W" if drive else "被动或联动关节，仅显示反馈")
+            self.feedback.setToolTip(f"{label_for('effort')} {drive['joint_effort']:.4g} {drive['unit']}    "
+                                     f"{label_for('power')} {drive['power_w']:.4g} W" if drive else label_for("coupled"))
         else:
-            self.feedback.setText("导入机器人或添加可动连杆后可控制关节。")
+            self.feedback.setText(label_for("empty"))
         if self.workspace.mode == "observe":
-            pair = next(iter(contact_pairs),"无")
-            more = f" 等 {len(contact_pairs)} 对" if len(contact_pairs)>1 else ""
+            pair = next(iter(contact_pairs),label_for("none"))
+            more = label_for("pairs", n=len(contact_pairs)) if len(contact_pairs)>1 else ""
             label=self.workspace.live
-            reading=f"{self.joint_select.currentText()}   {self.feedback.text()}     接触   {pair}{more}"
+            reading=f"{self.joint_select.currentText()}   {self.feedback.text()}     {label_for('contacts')}   {pair}{more}"
             label.setToolTip(reading)
             label.setText(label.fontMetrics().elidedText(reading,C.Qt.TextElideMode.ElideMiddle,label.width()))
         self.run_btn.command.setEnabled(not self.runner.active and self.scripts.count()>0)
         self.abort_btn.command.setEnabled(self.runner.active)
         self.teach_action.setEnabled(not self.runner.active)
-        self.teach_action.setText("结束示教" if self.session.teach.active else "录制示教")
+        self.teach_action.setText(ui_text("simulation.teach_end" if self.session.teach.active else "simulation.teach", language))
 
     def _home(self):
         self.viewport.home(self.project.data["scene"], self.session.engine.framing())
@@ -1211,23 +1163,8 @@ class MainWindow(W.QMainWindow):
         if not self.selected:
             return
         kind, name = self.selected
-        f = self.fields
-        def apply(p):
-            if kind == "joint":
-                robot.set_joint(p, name, f.numbers("pos",3), f.numbers("axis",3), f.numbers("range",2), f.numbers("ref",1)[0])
-            elif kind == "link":
-                parent = f.value("parent")
-                robot.update_link(p, name, None if parent==WORLD else parent, f.numbers("pos",3))
-            elif kind == "base":
-                p.data["base"].update(pos=f.numbers("pos",3), euler=f.numbers("euler",3))
-            elif kind == "scene":
-                obj = next(x for x in p.data["scene"] if x["name"]==name)
-                for key in ("pos","euler","size","rgba"):
-                    obj[key] = f.numbers(key,4 if key=="rgba" else 3)
-                for key in ("friction","mass"):
-                    if key in f.widgets:
-                        obj[key] = f.numbers(key,1)[0]
-        self._change(apply, self.selected)
+        values = _field_values(self.fields)
+        self._change(lambda p: ModelService.apply(p, kind, name, values), self.selected)
         self.log(f"已应用 {name} 的参数并重置仿真")
 
     def _link_choice(self):
@@ -1246,10 +1183,8 @@ class MainWindow(W.QMainWindow):
         f.add("range", "限位 / rad 或 m", (-.8,.8))
         f.add("ref", "零位 / rad 或 m", 0)
         if dlg.exec():
-            parent, name = f.value("parent"), f.value("name")
-            self._change(lambda p: robot.add_link(p, name, None if parent==WORLD else parent,
-                         f.value("kind"), f.numbers("pos",3), f.numbers("axis",3),
-                         f.numbers("range",2), f.numbers("ref",1)[0]), ("link",name))
+            fields = _field_values(f)
+            self._change(lambda p: ModelService.add_link(p, fields), ("link", fields["name"]))
 
     def _add_mesh(self):
         path, _ = W.QFileDialog.getOpenFileName(self,"选择分件网格",str(self.project.root),"三角网格 (*.stl *.obj)")
@@ -1262,9 +1197,8 @@ class MainWindow(W.QMainWindow):
         f.add("pos","局部位置 / m",(0,0,0))
         f.add("euler","姿态 XYZ / rad",(0,0,0))
         if dlg.exec():
-            name = f.value("link")
-            self._change(lambda p: robot.import_mesh(p,path,name,f.value("unit"),
-                         f.numbers("pos",3),f.numbers("euler",3)), ("link",name))
+            fields = _field_values(f)
+            self._change(lambda p: ModelService.add_mesh(p, path, fields), ("link", fields["link"]))
 
     def _set_tip(self):
         dlg = FormDialog("设置末端参考点", self)
@@ -1272,8 +1206,8 @@ class MainWindow(W.QMainWindow):
         f.add("link","所属连杆",self._link_choice(),self.description["links"])
         f.add("pos","局部位置 / m",(0,0,0))
         if dlg.exec():
-            self._change(lambda p: robot.set_tip(p,f.value("link"),f.numbers("pos",3)),
-                         ("link",f.value("link")))
+            fields = _field_values(f)
+            self._change(lambda p: ModelService.set_tip(p, fields), ("link", fields["link"]))
 
     def _edit_xml(self):
         dlg = W.QDialog(self)
@@ -1290,7 +1224,8 @@ class MainWindow(W.QMainWindow):
         buttons = W.QDialogButtonBox(W.QDialogButtonBox.StandardButton.Save | W.QDialogButtonBox.StandardButton.Cancel)
         def save():
             try:
-                self._change(lambda p: robot.apply_robot(p,editor.toPlainText()))
+                text = editor.toPlainText()
+                self._change(lambda p: robot.apply_robot(p, text))
                 dlg.accept()
             except Exception as exc:
                 message.setText(str(exc))
@@ -1307,8 +1242,8 @@ class MainWindow(W.QMainWindow):
         f.add("kind","类型","方块",list(KINDS.values()))
         if dlg.exec():
             name = f.value("name")
-            kind = next(k for k,v in KINDS.items() if v==f.value("kind"))
-            self._change(lambda p: p.data["scene"].append(scene.make_object(name,kind)), ("scene",name))
+            kind = tuple(KINDS)[f.widgets["kind"].currentIndex()]
+            self._change(lambda p: ModelService.add_object(p,name,kind), ("scene",name))
 
     def _remove_object(self):
         if not self.selected or self.selected[0] != "scene":
@@ -1316,9 +1251,7 @@ class MainWindow(W.QMainWindow):
         name = self.selected[1]
         answer = W.QMessageBox.question(self, "移除场景物体", f"从项目中移除 {name} 并保存？")
         if answer == W.QMessageBox.StandardButton.Yes:
-            def remove(p):
-                p.data["scene"] = [obj for obj in p.data["scene"] if obj["name"]!=name]
-            self._change(remove)
+            self._change(lambda p: ModelService.remove_object(p, name))
 
     def closeEvent(self, event):
         if not self._close_tools():
@@ -1333,5 +1266,5 @@ class MainWindow(W.QMainWindow):
         self.tip_drag.trial.shutdown()
         self.runner.stop()
         self.hardware.close()
-        self.session.close()
+        self.project_service.close()
         super().closeEvent(event)

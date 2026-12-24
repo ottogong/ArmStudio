@@ -7,7 +7,8 @@ from PySide6 import QtCore as C, QtWidgets as W
 
 from .teach import export_teach
 from .teach_keyframes import Recording
-from .waypoints import check_model, export_script
+from .waypoints import check_model
+from .teaching import export
 from .workbench_teach_fit import FitPanel
 
 
@@ -163,8 +164,7 @@ class TeachExportDialog(W.QDialog):
     def _generate(self):
         try:
             plan = self.fit.preview.plan
-            check_model(self.host.session, plan.model)
-            path = export_script(self.project, plan)
+            path = export(self.host.session, plan)
             self.host.add_script(path)
             self.accept()
             editor = self.host.show_tool("editor")
