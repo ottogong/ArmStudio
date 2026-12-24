@@ -14,9 +14,10 @@ from .encoder_samples import EncoderSamples
 from .project import atomic_write
 from .firmware import inside
 from .simulation import Engine
-from .workbench_runs import read_serial_segments
 
 def read_capture(path, cancelled=None):
+    from .workbench_runs import read_serial_segments
+
     segments = read_serial_segments(path, cancelled, capture=True)
     if cancelled and cancelled.is_set():
         raise InterruptedError("已取消读取串口记录")

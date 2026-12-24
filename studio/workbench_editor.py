@@ -668,7 +668,7 @@ class ScriptEditor(W.QMainWindow):
         self.statusBar().showMessage(f"已保存 {self.path.relative_to(root).as_posix()}", 3000)
         return True
 
-    def run(self, *, entry=None):
+    def run(self, *, entry=None, device_control=False):
         if self._pause() is not None:
             self._resume("continue")
             return
@@ -684,6 +684,10 @@ class ScriptEditor(W.QMainWindow):
         self.code.setExtraSelections([])
         self.layout_tools.output.setChecked(True)
         marks=self.project_breakpoints()
+        if device_control:
+            self.host.run_script(target, breakpoints=marks, device_control=True)
+            self.sync_debug()
+            return
         if marks:
             self.host.run_script(target,breakpoints=marks)
             self.sync_debug()

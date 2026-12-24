@@ -329,6 +329,11 @@ def main():
         os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
         os.environ.setdefault("QT_SCALE_FACTOR","1.5")
         app = W.QApplication([])
+        if C.__version__ == "6.12.1" and app.platformName() == "offscreen":
+            # This fixture can crash in lazy QtWidgets enum creation as the first
+            # modal callback unwinds. Resolve wrappers before the nested event loop.
+            from inspect import getmembers
+            getmembers(W)
         font = app.font()
         font.setFamily(_film_font(app))
         app.setFont(font)

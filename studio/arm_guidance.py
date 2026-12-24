@@ -1,11 +1,11 @@
 """Only the viewport gets this layer. Sensor and script renders remain clean."""
 from math import hypot
 
-import mujoco as mj
 import numpy as np
 from PySide6 import QtCore as C, QtGui as G
 
 from .gamepad_forecast import HORIZON, Prediction, forecast
+from .viewport_ghosts import GhostGeometry
 
 COLORS = {"ok": "#56e18d", "near": "#ffd053", "blocked": "#ff695b", "invalid": "#ff695b"}
 BLUE = "#8cc9ff"
@@ -17,51 +17,10 @@ def predict(jog, arm, joints, *, known=None) -> Prediction:
     return forecast(jog,arm,joints,known=known)
 
 
-class GhostModel:
-    """Reuse mesh resources and lighting, but keep physics state completely separate."""
-    def __init__(self, engine):
-        self.engine = engine
-        model = engine.model
-        self.data = mj.MjData(model)
-        self.perturb = mj.MjvPerturb()
-        self.mask = np.zeros(model.nbody, bool)
-        for j in engine._joints.values():
-            self.mask[model.jnt_bodyid[j.index]] = True
-        for body in range(1, model.nbody):
-            self.mask[body] |= self.mask[model.body_parentid[body]]
-        self.moving = self.mask[model.geom_bodyid]
-
+class GhostModel(GhostGeometry):
+    """Keep the drag preview's QColor interface."""
     def append(self, scene, opt, targets, color):
-        e, d = self.engine, self.data
-        m = e.model
-        if scene.maxgeom-scene.ngeom < m.ngeom:
-            return False
-        d.qpos[:] = e.data.qpos
-        d.mocap_pos[:] = e.data.mocap_pos
-        d.mocap_quat[:] = e.data.mocap_quat
-        for n, value in targets.items():
-            if n in e._joints:
-                d.qpos[e._joints[n].q] = value
-        for follower, (master, poly) in e._coupling.items():
-            if master in targets and follower not in targets:
-                i, j = e._joints[follower].q, e._joints[master].q
-                d.qpos[i] = m.qpos0[i] + np.polynomial.polynomial.polyval(d.qpos[j]-m.qpos0[j], poly)
-        mj.mj_fwdPosition(m, d)
-        e._sync_pinions(d)
-        first = scene.ngeom
-        mj.mjv_addGeoms(m, d, opt, self.perturb, mj.mjtCatBit.mjCAT_DYNAMIC, scene)
-        tint = G.QColor(color).getRgbF()[:3]
-        for g in scene.geoms[first:scene.ngeom]:
-            g.segid = -1
-            g.castshadow = 0
-            if g.objtype != mj.mjtObj.mjOBJ_GEOM or g.objid < 0 or not self.moving[g.objid]:
-                g.rgba[3] = 0.
-                continue
-            g.matid = -1
-            g.rgba[:] = (*tint, .38)
-            g.emission = .26
-            g.specular = .08
-        return True
+        return super().append(scene, opt, targets, (*G.QColor(color).getRgbF()[:3], .38))
 
 
 class Overlay:

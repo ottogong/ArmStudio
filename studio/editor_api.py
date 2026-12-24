@@ -9,6 +9,7 @@ import re
 import tokenize
 
 from .scripting import _RemoteArm
+from .hardware.api import Robot
 
 
 HELP = {
@@ -60,9 +61,9 @@ HELP = {
 }
 
 
-def methods():
+def methods(cls=_RemoteArm):
     out={}
-    for name,func in inspect.getmembers(_RemoteArm,inspect.isfunction):
+    for name,func in inspect.getmembers(cls,inspect.isfunction):
         if not name.startswith("_"):
             signature=inspect.signature(func)
             out[name]=signature.replace(parameters=list(signature.parameters.values())[1:])
@@ -70,6 +71,9 @@ def methods():
 
 
 METHODS=methods()
+ROBOT_METHODS=methods(Robot)
+ROBOT_HELP={n: inspect.getdoc(getattr(Robot,n)) for n in ROBOT_METHODS}
+_ROBOT_MEMBER=re.compile(r"(?<![\w.])robot\s*\.\s*(?P<stem>[a-zA-Z_]\w*)?\Z")
 _HEAD=r"(?<![\w.])arm\s*\.\s*"
 _QUOTED=r"(?P<quote>['\"])(?P<stem>(?:\\[^\r\n]|(?!(?P=quote))[^\\\r\n])*)\Z"
 _CALL=re.compile(_HEAD+r"(?P<api>set_target|capture|start_recording|frames)\s*\(\s*(?:names?\s*=\s*)?"+_QUOTED)
@@ -109,24 +113,27 @@ class Context:
     used: tuple=()
 
     def replacement(self,name,after):
-        if self.kind!="method":
+        if self.kind not in ("method","robot_method"):
             text=repr(name)
             return text,len(text)
         text=self.prepend+name
         if after[len(self.right):].lstrip().startswith("("):
             return text,len(text)
         text+="()"
-        return text,len(text)-int(bool(METHODS[name].parameters))
+        catalogue = ROBOT_METHODS if self.kind == "robot_method" else METHODS
+        return text,len(text)-int(bool(catalogue[name].parameters))
 
 
 def context(before,after="",explicit=False):
-    for pattern in (_CALL,_RESET,_BLOCKS,_GET,_GEAR,_MEMBER):
+    for pattern in (_CALL,_RESET,_BLOCKS,_GET,_GEAR,_MEMBER,_ROBOT_MEMBER):
         m=pattern.search(before)
         if m is None:
             continue
         if not _code_at(before[:m.start()]):
             return None
         stem=m.group("stem") or ""
+        if pattern is _ROBOT_MEMBER:
+            return Context("robot_method",stem,stem,re.match(r"\w*",after).group())
         if pattern is _MEMBER:
             return Context("method",stem,stem,re.match(r"\w*",after).group())
         quote=m.group("quote")
@@ -158,6 +165,8 @@ def _flat_blocks(session):
 
 
 def candidates(ctx,session):
+    if ctx.kind=="robot_method":
+        return [(n,n+str(sig),ROBOT_HELP[n]) for n,sig in ROBOT_METHODS.items() if n.startswith(ctx.prefix)]
     if ctx.kind=="method":
         return [(n,n+str(sig),HELP.get(n,"")) for n,sig in METHODS.items() if n.startswith(ctx.prefix)]
     if ctx.kind=="transmission":
@@ -230,6 +239,29 @@ def _cspace_example(name, session):
     title, color = ("示例点", "orange") if name == "draw_cspace_points" else ("示例路径", "green")
     return (f'points = {points!r}  # 两轴角度，单位为度\n'
             f'arm.{name}("{title}", points, color="{color}")')
+
+
+def robot_example(name):
+    if name in ("status", "capabilities", "joints", "motion_profile", "presets"):
+        return f"print(robot.{name}())"
+    calls = {
+        "test_joint": '1, "A", 32, 12, "ramp", both=False',
+        "test_line": "angle=90, distance=35",
+        "test_elbow": '160, 10, "ramp"',
+        "test_leg": '"A", 4, "quintic"',
+        "test_circle": '5, "quintic", mounted=False',
+        "test_sweep": '15',
+    }
+    # F1 samples never grant or assume physical-device permission.
+    code = ["# 仅用于已授权的模拟设备", 'if robot.status()["is_mock"] and robot.status()["script_allowed"]:']
+    if name in ("hold", "test_line", "test_elbow", "test_leg"):
+        code += ["    import time", "    robot.hold(confirmed=True)", "    time.sleep(1.1)"]
+    if name == "wait":
+        name = "test_joint"
+    if name in calls:
+        code += [f"    robot.{name}({calls[name]}, confirmed=True)", "    print(robot.wait())"]
+    code.append("    robot.stop()" if name == "stop" else "    robot.release()")
+    return "\n".join(code)
 
 
 def example(name,session):

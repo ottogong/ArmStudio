@@ -14,6 +14,8 @@ from threading import RLock, Thread
 from time import monotonic
 
 from .motion_replay import start_metadata
+from .hardware.api import Robot, RobotEndpoint
+from .hardware.service import HardwareService
 from .motion_timing import fixed_steps
 from .script_cspace import ConfigurationJob, TRANSFER, read_rows
 from .cspace_layers import CspaceAPI
@@ -172,7 +174,7 @@ class _ScriptInput(io.TextIOBase):
             return "".join(parts)
 
 
-def execute_script(filename, arm, project_root):
+def execute_script(filename, arm, project_root, *, robot=None):
     """Run a project file with normal Python script semantics in GUI and CLI alike."""
     filename = Path(filename).resolve(strict=True)
     previous_path, previous_args = sys.path[:], sys.argv
@@ -182,7 +184,9 @@ def execute_script(filename, arm, project_root):
         sys.path[:0] = [str(filename.parent), str(project_root)]
         sys.argv = [str(filename)]
         try:
-            runpy.run_path(str(filename), init_globals={"arm": arm}, run_name="__main__")
+            if robot is None:
+                robot = Robot(RobotEndpoint(HardwareService()).request)
+            runpy.run_path(str(filename), init_globals={"arm": arm, "robot": robot}, run_name="__main__")
         except SystemExit as exc:
             if exc.code is not None and exc.code != 0:
                 raise
@@ -208,6 +212,16 @@ def _worker(pipe, filename, project_root, breakpoints, input_pipe):
     if not native_job:
         Thread(target=_exit_with_owner,args=(parent_process(),),name="ArmStudio script owner",daemon=True).start()
     pipe=_WorkerChannel(pipe)
+    # Trusted scripts share the host service. Disallow accidental physical pySerial opens
+    # in this process, while leaving software loop:// tests available.
+    try:
+        import serial
+    except ModuleNotFoundError:
+        pass  # The compute-only runtime has no pySerial.
+    else:
+        def reject_open(_):
+            raise serial.SerialException("F5 子进程不能打开物理串口，请使用 robot 或共享板载反馈")
+        serial.Serial.open = reject_open
     from .script_errors import FailureSources
     from .run_sources import ExecutedSources
     sources = FailureSources(project_root)
@@ -227,7 +241,9 @@ def _worker(pipe, filename, project_root, breakpoints, input_pipe):
             from .script_debug import ScriptTrace
             trace = ScriptTrace(pipe, filename, breakpoints, project_root)
         with contextlib.redirect_stdout(stream), contextlib.redirect_stderr(errors), trace:
-            execute_script(filename, _RemoteArm(pipe), project_root)
+            arm = _RemoteArm(pipe)
+            execute_script(filename, arm, project_root,
+                           robot=Robot(lambda op, params: arm._call("_robot", op, params)))
         stream.flush()
         errors.flush()
         pipe.send(("done",))
@@ -248,8 +264,11 @@ def _worker(pipe, filename, project_root, breakpoints, input_pipe):
 
 
 class ScriptRunner:
-    def __init__(self, session, log, input_changed=None, log_batch=None):
+    def __init__(self, session, log, input_changed=None, log_batch=None, *, hardware=None):
         self.session, self.log = session, log
+        self.hardware = hardware or HardwareService()
+        self._device = None
+        self._in_device_call = False
         self.log_batch = log_batch
         self.process = self.pipe = self.record = None
         self._worker_job = None
@@ -282,7 +301,7 @@ class ScriptRunner:
         if self.record:
             write_event(self.record, self.session.clock, event, **fields)
 
-    def start(self, path, breakpoints=(), *, command_clock=False):
+    def start(self, path, breakpoints=(), *, command_clock=False, device_control=False, confirm=None):
         if self.active:
             raise RuntimeError("请先结束当前脚本")
         source = Path(path).resolve(strict=True)
@@ -303,6 +322,10 @@ class ScriptRunner:
         self.pipe, child = ctx.Pipe()
         self.input_pipe, input_child = ctx.Pipe()
         try:
+            if device_control and not source.is_relative_to(self.session.project.root.resolve()):
+                raise ValueError("仅可授权当前工程中的脚本")
+            grant = self.hardware.claim_script() if device_control else None
+            self._device = RobotEndpoint(self.hardware, grant, confirm)
             self.record = self.last_record.open("x", encoding="utf-8")
             from .run_inputs import InputLedger, SCHEMA
             self.input_ledger = InputLedger(self.session,self.last_record)
@@ -344,6 +367,17 @@ class ScriptRunner:
                     self._event("worker_lifetime", method="parent_sentinel", reason=str(exc))
                     self.log("Linux 未提供可用 pidfd，宿主关闭后须等脚本释放 Python 解释器锁才能自动结束")
             self.pipe.send(self._worker_job is not None)
+            if grant is not None:
+                from multiprocessing.connection import wait
+                sentinel = self.process.sentinel
+                def watch_exit():
+                    try:
+                        wait([sentinel])
+                    except (OSError, ValueError):
+                        pass
+                    finally:
+                        self.hardware.end_script(grant)
+                Thread(target=watch_exit, name="ArmStudio robot script", daemon=True).start()
             self.session._signal_units.clear()
             self.session.start()
         except BaseException:
@@ -437,6 +471,18 @@ class ScriptRunner:
         return max(0, self._wait_ticks - round((self.session.clock-self._wait_start)/self.session.dt))
 
     def _dispatch(self, name, args):
+        if name == "_robot":
+            self._in_device_call = True
+            pipe, endpoint = self.pipe, self._device
+            try:
+                reply = (True, endpoint.request(*args))
+            except (ValueError, KeyError, TypeError, RuntimeError) as exc:
+                reply = (False, str(exc))
+            finally:
+                self._in_device_call = False
+            if pipe is self.pipe and endpoint is self._device:
+                pipe.send(reply)
+            return
         if name == "_configuration_received":
             job = self.preview_job
             if not isinstance(job,ConfigurationJob) or not job.awaiting_receipt or args != (str(job.path),):
@@ -587,7 +633,7 @@ class ScriptRunner:
                 self.log(text)
 
     def poll(self):
-        if not self.active:
+        if not self.active or self._in_device_call:
             return
         output=[]
         try:
@@ -663,7 +709,7 @@ class ScriptRunner:
                         self._dispatch(*items)
                     except (ValueError, KeyError, TypeError, RuntimeError) as exc:
                         self.pipe.send((False, str(exc)))
-                    if self.until is not None or self.preview_job or items[0] in {"capture", "capture_set", "read_input", "show_image", "teach_steps", "_cspace"}:
+                    if self.until is not None or self.preview_job or items[0] in {"capture", "capture_set", "read_input", "show_image", "teach_steps", "_cspace", "_robot"}:
                         return
                 elif kind == "debug_pause":
                     info = items[0]
@@ -689,6 +735,9 @@ class ScriptRunner:
             self._finish(f"脚本通信或仿真中断 {exc}", True)
 
     def _finish(self, reason, terminate=False):
+        if self._device is not None:
+            self.hardware.end_script(self._device.grant)
+            self._device = None
         preview = self.preview_job
         for job in (self.file_job, self.preview_job):
             if job is not None:

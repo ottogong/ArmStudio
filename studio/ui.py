@@ -12,6 +12,7 @@ from .control import Session
 from .project import Project
 from .recent_projects import RecentMenu, RecentProjects
 from .scripting import ScriptRunner
+from .hardware.service import HardwareService
 from .ui_widgets import Fields, FormDialog, STYLE, Viewport
 
 
@@ -46,6 +47,7 @@ class MainWindow(W.QMainWindow):
         self.resize(min(1300, available.width()-24), min(810, available.height()-55))
         self.setMinimumSize(min(475,available.width()-24),min(370,available.height()-55))
         self.session = None
+        self.hardware = HardwareService()
         self.runner = None
         self.workbenches = {}
         self.selected = None
@@ -60,6 +62,14 @@ class MainWindow(W.QMainWindow):
         self._last_tick = monotonic()
         self.recent = RecentProjects() if recent is None else recent
         self._build_ui()
+        self.device_banner = W.QLabel()
+        self.statusBar().addPermanentWidget(self.device_banner)
+        self.device_stop = self._button("软件中止", "deviceStop", lambda: self.hardware.stop())
+        self.statusBar().addPermanentWidget(self.device_stop)
+        self.device_timer = C.QTimer(self, interval=120)
+        self.device_timer.timeout.connect(self._device_status)
+        self.device_timer.start()
+        self._device_status()
         self._switch(project, session if session is not None else Session(project))
         if remember_start:
             self.recent.record(project)
@@ -72,6 +82,14 @@ class MainWindow(W.QMainWindow):
         self.display_timer.timeout.connect(self._display)
         self._resume_display_timer = False
         self.display_timer.start()
+
+    def _device_status(self):
+        from .hardware_ui import summary
+        status = self.hardware.status()
+        self.device_banner.setText("仿真工作台  |  "+summary(status))
+        self.device_banner.setToolTip(status["fault"] or status["port"])
+        self.device_banner.setVisible(status["state"] != "disconnected")
+        self.device_stop.setVisible(status["state"] in ("connected", "holding", "running"))
 
     def _guard(self, func):
         def guarded(*_):
@@ -442,6 +460,15 @@ class MainWindow(W.QMainWindow):
             elif key == "desk_cv":
                 from .desk_window import DeskWindow
                 window = DeskWindow(self)
+            elif key in ("hardware", "hardware_motion", "hardware_records", "hardware_log"):
+                from .hardware_ui import DevicePanel
+                window = DevicePanel(self, key)
+            elif key == "hardware_profile":
+                from .motion_profile_ui import MotionProfileDialog
+                window = MotionProfileDialog(self.hardware, self)
+            elif key == "hardware_feedback":
+                from .hardware_feedback_ui import HardwareFeedbackDialog
+                window = HardwareFeedbackDialog(self.hardware, self.session, self)
             elif key == "runs":
                 from .workbench_runs import RunAnalysisWindow
                 window = RunAnalysisWindow(self.project,self)
@@ -578,6 +605,11 @@ class MainWindow(W.QMainWindow):
                 pad.deleteLater()
         if self.runner is not None:
             self.runner.stop()
+            if previous != project.root or not keep_view:
+                self.hardware.close()
+                self.hardware = HardwareService()
+            elif self.hardware.status()["enabled"]:
+                self.hardware.enable(False)
         if self.session is not None:
             if placement and previous == project.root:
                 # 同步实拍方块、撤销同步或移动物体会在当前桌面重建模型。
@@ -589,7 +621,10 @@ class MainWindow(W.QMainWindow):
         self.statusBar().clearMessage()
         self.viewport.tools.bind(project.root)
         session.image_sink = self._show_processed_image
-        self.runner = ScriptRunner(session, self.log, self._sync_script_input, self._log_output)
+        self.runner = ScriptRunner(session, self.log, self._sync_script_input, self._log_output, hardware=self.hardware)
+        feedback = self.workbenches.get("hardware_feedback")
+        if feedback is not None:
+            feedback.rebind(session)
         self.placement.rebind()
         self.tip_drag.rebind()
         if self.configuration_dock:
@@ -821,13 +856,18 @@ class MainWindow(W.QMainWindow):
             else:
                 self.run_script(path)
 
-    def run_script(self, path, breakpoints=()):
+    def run_script(self, path, breakpoints=(), *, device_control=False):
+        from .hardware_ui import confirm_run, confirm_motion
+        if device_control and not confirm_run(self, path):
+            return
         waypoints = self.workbenches.get("waypoints")
         if waypoints is not None:
             waypoints.stop_owned()
         self._release_gamepad()
         self.session.teach.stop("切换到脚本")
-        self.runner.start(path, breakpoints=breakpoints, command_clock=self.script_clock.isChecked())
+        self.runner.start(path, breakpoints=breakpoints, command_clock=self.script_clock.isChecked(),
+                          device_control=device_control,
+                          confirm=lambda op,params: confirm_motion(self, self.hardware, op, params))
         self._transport_paused = False
         self._acc = 0.
         self._rate_origin = self.actual_speed = None
@@ -1286,10 +1326,12 @@ class MainWindow(W.QMainWindow):
             return
         self.physics_timer.stop()
         self.display_timer.stop()
+        self.device_timer.stop()
         self.window_health.shutdown()
         if self.configuration_dock:
             self.configuration_dock.shutdown()
         self.tip_drag.trial.shutdown()
         self.runner.stop()
+        self.hardware.close()
         self.session.close()
         super().closeEvent(event)

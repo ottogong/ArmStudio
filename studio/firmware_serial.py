@@ -18,6 +18,7 @@ from serial.tools.list_ports import comports
 from .firmware import inside
 from .board_feedback import BoardFeed
 from .board_feedback_ui import BoardSharePanel
+from .hardware.ports import PortLease
 
 
 class Reader(C.QThread):
@@ -36,7 +37,9 @@ class Reader(C.QThread):
 
     def run(self):
         handle=None
+        lease=PortLease(self.port)
         try:
+            lease.acquire()
             handle=serial.serial_for_url(self.port,self.baud,timeout=.035,write_timeout=.25,do_not_open=True)
             handle.dtr=False
             handle.rts=False
@@ -67,8 +70,11 @@ class Reader(C.QThread):
         finally:
             if self.feed.connected:
                 self.feed.close()
-            if handle is not None:
-                handle.close()
+            try:
+                if handle is not None:
+                    handle.close()
+            finally:
+                lease.release()
 
 
 class SerialMonitor(W.QDialog):

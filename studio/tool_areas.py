@@ -4,6 +4,7 @@ from shiboken6 import isValid
 
 from .region_layout import LIMIT
 from .region_panels import Panel
+from .hardware_text import tr
 
 
 TITLES = {
@@ -12,6 +13,8 @@ TITLES = {
     "planning": "路径试算", "encoder_live": "编码器实时对照",
     "waypoints": "关节路点编排", "arduino": "Arduino 工作台",
     "desk_cv": "计算机视觉数据清洗",
+    **{key: tr(key) for key in ("hardware", "hardware_motion", "hardware_profile", "hardware_feedback",
+                                 "hardware_records", "hardware_log")},
 }
 
 

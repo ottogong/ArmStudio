@@ -1,7 +1,7 @@
 """Qt 补全弹窗与可运行的工程内 Python 接口示例。"""
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
-from .editor_api import HELP, METHODS, candidates, context, example
+from .editor_api import HELP, METHODS, ROBOT_HELP, ROBOT_METHODS, candidates, context, example, robot_example
 
 
 def _units(text):
@@ -43,12 +43,12 @@ class ApiCompletion:
             popup.hide()
             self.request=None
             if explicit:
-                self.editor.statusBar().showMessage("在 arm. 后查看接口，或在关节和相机名称的引号内补全。",4500)
+                self.editor.statusBar().showMessage("在 arm. 或 robot. 后查看接口，或在关节和相机名称的引号内补全。",4500)
             return
         self.request=ctx
         self.model.clear()
         for name,title,detail in rows:
-            text=title+("    "+detail if ctx.kind!="method" else "")
+            text=title+("    "+detail if ctx.kind not in ("method","robot_method") else "")
             item=G.QStandardItem(text)
             item.setData(name,C.Qt.ItemDataRole.UserRole)
             item.setToolTip(detail)
@@ -81,6 +81,8 @@ class ApiCompletion:
         self.suggestions.popup().hide()
         if ctx.kind=="method":
             self.editor.statusBar().showMessage(f"arm.{name}{METHODS[name]}    "+HELP.get(name,""),8500)
+        elif ctx.kind=="robot_method":
+            self.editor.statusBar().showMessage(f"robot.{name}{ROBOT_METHODS[name]}    "+ROBOT_HELP[name],8500)
 
     def before_key(self,event):
         if event.key()==C.Qt.Key.Key_Space and event.modifiers()==C.Qt.KeyboardModifier.ControlModifier:
@@ -150,6 +152,11 @@ class ApiReference(W.QDialog):
             if all(k in (label+" "+HELP.get(method,"")).lower() for k in terms):
                 item=W.QListWidgetItem(label,self.list)
                 item.setData(C.Qt.ItemDataRole.UserRole,method)
+        for method,sig in ROBOT_METHODS.items():
+            label=f"robot.{method}{sig}"
+            if all(k in (label+" "+ROBOT_HELP[method]).lower() for k in terms):
+                item=W.QListWidgetItem(label,self.list)
+                item.setData(C.Qt.ItemDataRole.UserRole,"robot."+method)
         if self.list.count():
             self.list.setCurrentRow(0)
         else:
@@ -157,8 +164,13 @@ class ApiReference(W.QDialog):
 
     def describe(self,item,*_):
         name=item.data(C.Qt.ItemDataRole.UserRole) if item else None
-        code=example(name,self.editor.host.session) if name else ""
-        self.title.setText(HELP.get(name,"没有匹配的方法。"))
+        if name and name.startswith("robot."):
+            key=name.split(".")[1]
+            code=robot_example(key)
+            self.title.setText(ROBOT_HELP[key]+" 普通 F5 只读，运动须从设备管理授权本次运行。")
+        else:
+            code=example(name,self.editor.host.session) if name else ""
+            self.title.setText(HELP.get(name,"没有匹配的方法。"))
         self.source.setPlainText(code if code or not name else "当前工程没有此示例所需的设备或主动关节。")
         self.insert.setEnabled(bool(code) and not self.editor.code.isReadOnly())
 

@@ -14,6 +14,8 @@ PRESETS = {
     "场景与路径试算": ["H", .42, "view", "planning"],
     "场景与虚拟仪器": ["H", .45, "view", "instruments"],
     "视觉清洗与场景": ["H", .64, "desk_cv", "view"],
+    "实机控制": ["H", .29, "hardware", ["H", .45, "hardware_motion", "view"]],
+    "运动与反馈": ["H", .48, "hardware_profile", "hardware_feedback"],
 }
 DEFAULT = next(iter(PRESETS.values()))
 LIMIT = 16

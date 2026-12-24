@@ -1,5 +1,46 @@
 # Python 控制接口
 
+## 设备对象 robot
+
+`arm` 始终控制仿真，`arm.robot()` 仍查询模型。`robot` 单独访问工程设备服务。普通 F5、普通命令行脚本均不授予实机运动权限。编辑器输入 `robot.` 可补全，按 F1 搜索完整方法名。设备参数均为度、毫米、毫秒或脉冲，区别于仿真接口的弧度、米和秒。
+
+```python
+print(robot.status())          # state、script_allowed、connection_id、telemetry
+print(robot.capabilities())    # 设备信息、关节名、actions
+print(robot.presets())         # 参数的候选值，不保证任意组合均合法
+print(robot.joints())          # commanded_deg、measured_deg、pulses，未知为 None
+print(robot.motion_profile())  # 当前设备离线参数的副本
+```
+
+从源码目录运行 `.\.venv\Scripts\python.exe -B -X utf8 tools/robot_mock.py` 即可在无界面模拟设备上完成一轮直线往返。[完整示例](../tools/robot_mock.py) 也可复制到自己的工程。用编辑器时，先在 [设备管理](设备工作区.md) 连接 MockRobot 并允许当前工程控制，保存脚本，点 **授权并运行编辑器入口一次**，确认实际入口。固定入口规则与多标签保存规则同 F5。以下示例只运行于模拟设备。
+
+```python
+from time import sleep
+
+status = robot.status()
+if status["is_mock"] and status["script_allowed"]:
+    robot.hold(confirmed=True)
+    sleep(1.1)  # 主机时间。arm.wait() 只涉及仿真
+    robot.test_line(angle=90, distance=35, confirmed=True)
+    print(robot.wait()["pulses"])
+    robot.release()
+```
+
+运动请求通过校验后异步提交，调用 `robot.wait()` 获取本次完成回执。未取回结果前不能再提交运动。保持、释放和中止会等待各自的回执。`robot.stop()` 请求停止释放并撤销授权，无法代替硬件急停。运行中的释放也会中止动作。若脚本先结束，服务将请求中止。禁止在 F5 子进程另开物理串口。只运行可信本地 Python，工程授权约束的是平台 API，不提供操作系统沙箱。
+
+| 预设 | 参数与单位 |
+| --- | --- |
+| `test_joint(axis, direction, count, period_ms, curve, both=..., confirmed=True)` | 轴号、A/B、脉冲、峰值间隔 ms、曲线、是否双轴保持 |
+| `test_leg(direction, period_ms, curve, confirmed=True)` | 肩轴单程 A 或 B，峰值间隔 ms |
+| `test_elbow(count, period_ms, curve, confirmed=True)` | 肘轴往返，单程脉冲数、峰值间隔 ms |
+| `test_line(angle, distance, confirmed=True)` | 固定起姿，0～359 整数度，10 或 35 mm |
+| `test_sweep(degrees, confirmed=True)` | 肩轴长程往返，15 或 90 度 |
+| `test_circle(radius, curve, mounted=..., confirmed=True)` | 半径 mm，是否装配执行器。100 mm 档另需 `large_confirmed=True` |
+
+曲线 ID 为 `flat`、`ramp`、`quintic`。参阅 [固件有效组合和起姿限制](XH09.md)。脚本中的确认值不能替代真板的每次人工确认。工程脚本若权限不足、参数不合法、前置条件不满足、通信异常或动作被中止会收到异常。没有自动重试和近似替代。暂不支持任意目标或轨迹下发。
+
+## 仿真对象 arm
+
 用 `arm.plan_pose(xyz, quat)` 可分别检查工具的世界位置和世界朝向。教学台示例演示在相同位置依次把探头转到 +40° 与 −40°。[位姿逆解、路径预检与误差](完整位姿逆解.md)
 
 工程脚本可用 `snap = arm.frames()` 在同一物理步读取连杆、末端、相机和方块的位姿，再用 `snap.transform_point()` 或 `snap.transform_direction()` 双向换算。[坐标名称、相机轴与 RGB-D 算例](工程坐标系.md)
