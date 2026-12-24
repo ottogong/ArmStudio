@@ -296,6 +296,7 @@ class Interface:
             if key == "editor":
                 window._title()
                 window._cursor()
+                window.intelligence.render_labels()
 
     def show_preferences(self):
         if self.preferences is None:

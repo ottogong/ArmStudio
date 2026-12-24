@@ -20,15 +20,17 @@ class LineNumbers(W.QWidget):
         self.editor = editor
         self.setObjectName("pythonLineNumbers")
         self.setCursor(C.Qt.CursorShape.PointingHandCursor)
-        self.setToolTip("单击行号切换断点，也可在代码中按 F9")
+        self.setToolTip("单击行号切换断点（F9），右击行号编辑条件")
 
     def mousePressEvent(self,event):
-        if event.button() == C.Qt.MouseButton.LeftButton:
+        if event.button() in (C.Qt.MouseButton.LeftButton, C.Qt.MouseButton.RightButton):
             y = int(event.position().y())
             block = self.editor.cursorForPosition(C.QPoint(0,y)).block()
             bounds = self.editor.blockBoundingGeometry(block).translated(self.editor.contentOffset())
             if bounds.top() <= y < bounds.bottom():
-                self.editor.breakpointRequested.emit(block.blockNumber()+1)
+                signal = (self.editor.conditionRequested if event.button() == C.Qt.MouseButton.RightButton
+                          else self.editor.breakpointRequested)
+                signal.emit(block.blockNumber()+1)
                 event.accept()
                 return
         super().mousePressEvent(event)
@@ -41,7 +43,7 @@ class LineNumbers(W.QWidget):
         painter.setFont(editor.font())
         block = editor.firstVisibleBlock()
         current = editor.textCursor().blockNumber()
-        marked = set(editor.breakpoint_lines())
+        marked = editor.mark_conditions()
         while block.isValid():
             top = round(editor.blockBoundingGeometry(block).translated(editor.contentOffset()).top())
             if top > event.rect().bottom():
@@ -58,7 +60,11 @@ class LineNumbers(W.QWidget):
                 if line in marked:
                     painter.setPen(C.Qt.PenStyle.NoPen)
                     painter.setBrush(G.QColor(colors["error"]))
-                    painter.drawEllipse(C.QPoint(8,mid),4,4)
+                    if marked[line]:
+                        painter.drawPolygon(G.QPolygon([C.QPoint(8,mid-6), C.QPoint(14,mid),
+                                                       C.QPoint(8,mid+6), C.QPoint(2,mid)]))
+                    else:
+                        painter.drawEllipse(C.QPoint(8,mid),4,4)
                 if line == editor.paused_line:
                     painter.setPen(C.Qt.PenStyle.NoPen)
                     painter.setBrush(G.QColor(colors["warning"]))
@@ -68,6 +74,7 @@ class LineNumbers(W.QWidget):
 
 class PythonInput(W.QPlainTextEdit):
     breakpointRequested = C.Signal(int)
+    conditionRequested = C.Signal(int)
     indent = "    "
     headers = {"if","elif","else","while","for","def","class","try","except","finally","with","match","case"}
 
@@ -84,7 +91,15 @@ class PythonInput(W.QPlainTextEdit):
         self._fit_gutter()
 
     def breakpoint_lines(self):
-        return sorted({c.blockNumber()+1 for c in self._marks if not c.isNull() and self.can_mark(c.block())})
+        return sorted(self.mark_conditions())
+
+    def mark_conditions(self):
+        return {c.blockNumber()+1: condition for c, condition in self._marks
+                if not c.isNull() and self.can_mark(c.block())}
+
+    def breakpoint_spec(self):
+        marks = self.mark_conditions()
+        return marks if any(marks.values()) else sorted(marks)
 
     def restore_breakpoints(self,lines):
         # Qt text cursors track edits and undo operations in UTF-16 document coordinates.
@@ -92,7 +107,7 @@ class PythonInput(W.QPlainTextEdit):
         for line in sorted(set(lines)):
             block = self.document().findBlockByNumber(line-1)
             if block.isValid() and self.can_mark(block):
-                self._marks.append(G.QTextCursor(block))
+                self._marks.append((G.QTextCursor(block), lines[line] if isinstance(lines, dict) else ""))
         self.gutter.update()
 
     @staticmethod
@@ -399,6 +414,10 @@ class ScriptEditor(W.QMainWindow):
         self.actions["out"].setEnabled(False)
         self.actions["breakpoint"].setToolTip("切换光标所在行的断点（F9）")
         self.actions["next"].setToolTip("执行当前行并停在下一行（F10）")
+        from .debug_tools import DebugTools
+        self.debug_tools = DebugTools(self)
+        from .editor_intelligence import Intelligence
+        self.intelligence = Intelligence(self)
         self.sources.stack.currentChanged.connect(self._source_changed)
         self.code.textChanged.connect(self._text_changed)
 
@@ -446,20 +465,20 @@ class ScriptEditor(W.QMainWindow):
 
     def project_breakpoints(self):
         root=self.host.project.root
-        marks={path:list(lines) for path,lines in self._saved_marks.items()
+        marks={path:lines.copy() for path,lines in self._saved_marks.items()
                if lines and path.is_relative_to(root) and path.is_file()}
         for page in self.tabs.pages():
             if page.path and page.document.isModified():
-                marks[page.path] = list(page.marks)
+                marks[page.path] = dict(page.marks) if isinstance(page.marks, dict) else list(page.marks)
         if self.path:
-            marks[self.path]=self.breakpoints()
+            marks[self.path]=self.code.breakpoint_spec()
         return {path:lines for path,lines in marks.items() if lines}
 
     def _remember_marks(self):
         if self.path is not None and not self.code.document().isModified():
-            self._saved_marks[self.path] = self.breakpoints()
+            self._saved_marks[self.path] = self.code.breakpoint_spec()
 
-    def toggle_breakpoint(self,line):
+    def toggle_breakpoint(self,line,condition=None):
         view=self.sources.stack.currentWidget()
         if self.errors.failure and view is self.sources.helper and not self._debugging():
             self.statusBar().showMessage("先点“编辑文件”，即可在下次运行的工程源码上设置断点。",4000)
@@ -473,13 +492,20 @@ class ScriptEditor(W.QMainWindow):
         if self._debugging() and self._pause() is None:
             self.statusBar().showMessage("调试暂停时可以调整后续断点",5000)
             return
-        marks=set(view.breakpoint_lines())
-        marks.symmetric_difference_update({line})
+        marks=view.mark_conditions()
+        if condition is None and line in marks:
+            del marks[line]
+        else:
+            if condition:
+                from .debug_expressions import validate
+                condition = validate(condition)
+            marks[line]=condition or ""
         if view is self.code:
             self.set_breakpoints(marks)
         else:
             view.restore_breakpoints(marks)
-            self._saved_marks[self.sources.helper_path]=sorted(marks)
+            self._saved_marks[self.sources.helper_path]=view.breakpoint_spec()
+        self.debug_tools.refresh_condition()
         verb="设置" if line in marks else "移除"
         self.statusBar().showMessage(f"已{verb}第 {line} 行断点",2500)
 
@@ -513,6 +539,7 @@ class ScriptEditor(W.QMainWindow):
         self.actions["out"].setEnabled(bool(pause and len(pause.get("stack",()))>1))
         self.drafts.action.setEnabled(not debugging)
         self.actions["breakpoint"].setEnabled(not debugging or pause is not None)
+        self.debug_tools.sync(debugging, pause)
         self.debug_scroll.setVisible(pause is not None)
         self.sources.update(pause)
         if not debugging and self.errors.located:
@@ -740,6 +767,7 @@ class ScriptEditor(W.QMainWindow):
         super().showEvent(event)
         self.layout_tools.update_layout()
         self.script_input.sync()
+        self.intelligence.modified()
         failure=getattr(self.host.runner,"last_failure",None)
         if failure and failure is not self._seen_failure:
             self.observe_log(failure["traceback"])
@@ -755,6 +783,7 @@ class ScriptEditor(W.QMainWindow):
             self.host._transport("stop")
             self.sync_debug()
         if self.may_leave(all_files=True):
+            self.intelligence.shutdown()
             self.tabs.clear_recovery()
             self._remember_marks()
             # 独立窗口关闭后立即解绑，避免主窗口运行或打包时重新保存已经丢弃的内容。

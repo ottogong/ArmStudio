@@ -468,6 +468,9 @@ class MainWindow(W.QMainWindow):
             elif key == "desk_cv":
                 from .desk_window import DeskWindow
                 window = DeskWindow(self)
+            elif key == "python_tools":
+                from .python_tools import PythonTools
+                window = PythonTools(self)
             elif key == "drive_lab":
                 from .drive_lab import DriveLabWindow
                 window = DriveLabWindow(self)

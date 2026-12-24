@@ -43,7 +43,9 @@ class ApiCompletion:
         if not rows:
             popup.hide()
             self.request=None
-            if explicit:
+            if explicit and hasattr(self.editor,"intelligence"):
+                self.editor.intelligence.complete()
+            elif explicit:
                 self.editor.statusBar().showMessage("输入 arm.、robot.、case. 或 experiment. 查看接口。",4500)
             return
         self.request=ctx
@@ -54,6 +56,10 @@ class ApiCompletion:
             item.setData(name,C.Qt.ItemDataRole.UserRole)
             item.setToolTip(detail)
             self.model.appendRow(item)
+        self.show_popup()
+
+    def show_popup(self):
+        popup=self.suggestions.popup()
         self.suggestions.setCompletionPrefix("")
         popup.setCurrentIndex(self.suggestions.completionModel().index(0,0))
         rect=self.code.cursorRect()
@@ -61,6 +67,8 @@ class ApiCompletion:
         self.suggestions.complete(rect)
 
     def accept(self,index):
+        if not self.request and hasattr(self.editor,"intelligence"):
+            return self.editor.intelligence.accept(index)
         name=index.data(C.Qt.ItemDataRole.UserRole)
         if not name or not self.request:
             return
@@ -106,6 +114,10 @@ class ApiCompletion:
         text=event.text()
         if popup.isVisible() or text in (".", "'", '"'):
             self.show()
+        elif self.request:
+            self.request=None
+        if not self.request and hasattr(self.editor,"intelligence"):
+            self.editor.intelligence.schedule_completion(event)
 
 
 class ApiReference(W.QDialog):

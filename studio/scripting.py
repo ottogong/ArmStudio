@@ -34,10 +34,17 @@ class _WorkerChannel:
         with self._send_lock:
             self.connection.send(message)
 
-    def request(self,message):
+    def request(self,message, *, watch=None):
         with self._reply_lock:
             self.send(message)
-            return self.connection.recv()
+            reply = self.connection.recv()
+            # Keep the request lock throughout a pause, including watch updates.
+            # A background arm call cannot consume the debugger's resume command.
+            while watch is not None and reply[0] == "debug_watch":
+                _, index, sources = reply
+                self.send(("debug_values", watch(index, sources)))
+                reply = self.connection.recv()
+            return reply
 
     def close(self):
         self.connection.close()
@@ -284,6 +291,8 @@ class ScriptRunner:
         self._resume_clock = False
         self.debug_entry = None
         self.debug_sources = {}
+        self._watch_sent = None
+        self._resume_after_watch = None
         self.command_clock = False
         self.free_running = False
         self.observed_at = {}
@@ -424,6 +433,23 @@ class ScriptRunner:
         self.input_request = self._input_sequence, prompt
         self.input_changed()
 
+    def watch_debug(self, index, sources):
+        """Asynchronous and coalescing. Only the current pause owns these values."""
+        info = self.debug_pause
+        if info is None or type(index) is not int or not 0 <= index < len(info["stack"]):
+            raise ValueError("请选择已暂停的调试栈帧")
+        from .debug_expressions import validate_watches
+        request = index, validate_watches(sources)
+        info["watch_request"] = request
+        info.pop("watch_results", None)
+        if self._watch_sent is None and request[1]:
+            try:
+                self.pipe.send(("debug_watch", *request))
+                self._watch_sent = request
+            except (EOFError, OSError, RuntimeError) as exc:
+                self._finish(f"读取监视变量失败 {exc}", True)
+                raise
+
     def resume_debug(self, mode="continue", breakpoints=None):
         if self.debug_pause is None:
             raise RuntimeError("脚本当前没有停在断点")
@@ -434,7 +460,13 @@ class ScriptRunner:
             breakpoints = breakpoint_map(breakpoints,self.debug_entry,self.session.project.root)
         info = self.debug_pause
         try:
-            self.pipe.send(("debug_resume", mode, breakpoints))
+            message = ("debug_resume", mode, breakpoints)
+            if self._watch_sent is not None:
+                # Read the reply first. Two simultaneous large writes (watch values,
+                # breakpoint map) can otherwise fill both ends of a duplex pipe.
+                self._resume_after_watch = message
+            else:
+                self.pipe.send(message)
             if self._resume_clock:
                 self.session.start()
             self._event("debug_resume", file=info["file"], line=info["line"], mode=mode)
@@ -442,6 +474,7 @@ class ScriptRunner:
             self._finish(f"调试恢复失败 {exc}", True)
             raise
         self.debug_pause = None
+        self._watch_sent = None
         self._resume_clock = False
 
     def _sample(self):
@@ -722,6 +755,17 @@ class ScriptRunner:
                     self.debug_pause = info
                     self._event("debug_pause", file=info["file"], line=info["line"], function=info["function"])
                     return
+                elif kind == "debug_values":
+                    sent, self._watch_sent = self._watch_sent, None
+                    if self._resume_after_watch is not None:
+                        self.pipe.send(self._resume_after_watch)
+                        self._resume_after_watch = None
+                    elif self.debug_pause is not None and sent is not None:
+                        current = self.debug_pause.get("watch_request")
+                        if current == sent:
+                            self.debug_pause["watch_results"] = items[0]
+                        elif current:
+                            self.watch_debug(*current)
                 elif kind == "failure":
                     self.last_failure = dict(items[1], traceback=items[0])
                     self.log(items[0])
@@ -751,6 +795,8 @@ class ScriptRunner:
         self.debug_sources.clear()
         self.debug_entry = None
         self.debug_pause = None
+        self._watch_sent = None
+        self._resume_after_watch = None
         self._resume_clock = False
         if self.input_pipe is not None:
             self.input_pipe.close()

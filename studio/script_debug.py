@@ -7,6 +7,8 @@ import tokenize
 
 import numpy as np
 
+from .debug_expressions import ExpressionError, evaluate, scope_items, validate, validate_watches
+
 
 def breakpoint_lines(lines):
     result = set()
@@ -28,6 +30,8 @@ def breakpoint_map(spec, entry, root):
             raise ValueError("断点文件须是当前工程内的 Python 源文件")
         keep=breakpoint_lines(lines)
         if keep:
+            if isinstance(lines, dict):
+                keep = {n: validate(lines[n]) if lines[n] != "" else "" for n in keep}
             result[str(path)]=keep
     return result
 
@@ -60,17 +64,21 @@ def _brief(value, level=0):
         return left + ", ".join(pieces)[:220] + right
     # 通过 type 自身的内置描述符读取类名，避开用户定义的元类属性。
     name = type.__dict__["__name__"].__get__(t, type)
-    return "<" + name[:64] + ">"
+    return "<" + str.__getitem__(name, slice(64)) + ">"
 
 
 def _pause_info(frame,preview_image=True):
     # 变量名和采样个数均有上限；只展开内置容器的前几项。
     visible = {}
-    for name,value in islice(frame.f_locals.items(), 256):
-        if type(name) is str and not name.startswith("__"):
-            visible[name] = value
-            if len(visible) == 32:
-                break
+    try:
+        for name,value in scope_items(frame.f_locals, 256):
+            if type(name) is str and len(name) <= 256 and not name.startswith("__"):
+                visible[name] = value
+                if len(visible) == 32:
+                    break
+    except (ExpressionError, RuntimeError):
+        # Do not dispatch to a custom namespace or block on concurrent changes.
+        visible.clear()
     result = dict(file=frame.f_code.co_filename, line=frame.f_lineno,
                   function=frame.f_code.co_name,
                   locals={name[:96]:_brief(value)[:256] for name,value in visible.items()})
@@ -80,6 +88,18 @@ def _pause_info(frame,preview_image=True):
         if preview is not None:
             result["preview"] = preview
     return result
+
+
+def watch_values(frame, sources):
+    rows = []
+    for source in validate_watches(sources):
+        try:
+            rows.append({"value": _brief(evaluate(source, frame))[:256]})
+        except ExpressionError as exc:
+            rows.append({"error": exc.code})
+        except Exception:
+            rows.append({"error": "changed"})
+    return rows
 
 
 class ScriptTrace:
@@ -137,22 +157,39 @@ class ScriptTrace:
             self.step_frame = self.parent(frame)
         elif event == "line":
             filename=self.source(frame)
-            should_stop=(self.mode=="into" or self.step_frame is frame or frame.f_lineno in self.lines.get(filename,()))
+            marks = self.lines.get(filename, ())
+            error = None
+            hit = frame.f_lineno in marks
+            condition = marks.get(frame.f_lineno) if isinstance(marks, dict) else None
+            if condition:
+                try:
+                    hit = evaluate(condition, frame, condition=True)
+                except ExpressionError as exc:
+                    # A broken condition must remain discoverable and editable.
+                    error = exc.code
+            should_stop = self.mode == "into" or self.step_frame is frame or hit
             if should_stop:
                 report=_pause_info(frame)
                 stack=[{k:v for k,v in report.items() if k!="preview"}]
+                frames = [frame]
                 parent=self.parent(frame)
                 while parent is not None and len(stack)<24:
                     stack.append(_pause_info(parent,False))
+                    frames.append(parent)
                     parent=self.parent(parent)
                 report["stack"]=stack
+                if condition:
+                    report["condition"] = condition
+                    report["condition_error"] = error
                 report["sources"]={}
                 for item in stack:
                     absolute=self.files.get(item["file"])
                     if absolute and absolute not in self.sent:
                         report["sources"][absolute]=self.sources.get(absolute,{})
                         self.sent.add(absolute)
-                command, mode, lines = self.pipe.request(("debug_pause", report))
+                def inspect(index, sources):
+                    return watch_values(frames[index], sources)
+                command, mode, lines = self.pipe.request(("debug_pause", report), watch=inspect)
                 if command != "debug_resume" or mode not in ("continue","next","into","out"):
                     raise RuntimeError("无效的调试恢复命令")
                 if lines is not None:

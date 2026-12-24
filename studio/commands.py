@@ -13,6 +13,9 @@ EDITOR_DEFAULTS = {
     "reference": "F1", "stop": "Shift+F5", "save_all": "Ctrl+Alt+S",
     "project_sources": "Ctrl+P", "runtime": "", "find": "Ctrl+F",
     "replace": "Ctrl+H", "findNext": "F3", "findPrev": "Shift+F3", "goto": "Ctrl+G",
+    "diagnostics": "Ctrl+Shift+M", "definition": "F12", "references": "Shift+F12",
+    "hover": "Ctrl+I", "rename": "F2", "undo_symbol": "", "format": "Ctrl+Alt+L",
+    "python_tools": "",
 }
 # Native text editing, window management, file tree, tab traversal and tracebacks.
 RESERVED = {

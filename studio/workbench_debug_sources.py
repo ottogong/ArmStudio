@@ -68,6 +68,8 @@ class DebugSources:
             self.helper.setReadOnly(True)
             self.helper.cursorPositionChanged.connect(e._cursor)
             self.helper.breakpointRequested.connect(e.toggle_breakpoint)
+            self.helper.conditionRequested.connect(e.debug_tools.edit_condition)
+            e.debug_tools.localize()
             self.colors=PythonColors(self.helper.document())
             self.colors.colors = e.coloring.colors
             self.stack.addWidget(self.helper)
@@ -103,6 +105,7 @@ class DebugSources:
         ref=path.relative_to(e.host.project.root).as_posix()
         e.debug_location.setText(f"{'暂停于' if index==0 else '调用于'} {ref} · 第 {line} 行\n{frame['function']}")
         e.debug_vars.setPlainText("\n".join(f"{name} = {value}" for name,value in frame["locals"].items()))
+        e.debug_tools.show_frame(index)
         if e.preview is None:
             from .debug_preview import DebugImageView
             e.preview=DebugImageView(e.debug_panel)

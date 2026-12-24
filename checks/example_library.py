@@ -122,12 +122,25 @@ def check(folder):
     dlg=open_library()
     assert dlg.current.isVisible()
     experiment(dlg,"script","scripts/03_push.py")
+    # Same-project navigation opens another tab. Cancellation and discard
+    # belong to closing the modified tab, not selecting a second script.
+    saved=(dest/"scripts/02_trajectory.py").read_bytes()
+    with patch.object(W.QMessageBox,"question",side_effect=AssertionError("unexpected close prompt")):
+        dlg.current.click()
+    assert ed.path==dest/"scripts/03_push.py" and not host.runner.active
+    assert host.scripts.currentData()=="scripts/03_push.py"
+    draft=ed.tabs.find(dest/"scripts/02_trajectory.py")
+    assert draft>=0 and ed.tabs.tabData(draft).document.isModified()
     modal_answer(W.QMessageBox.StandardButton.Cancel,seen)
-    dlg.current.click()
+    ed.tabs.close_page(draft)
     assert ed.path==dest/"scripts/02_trajectory.py" and ed.code.document().isModified()
-    assert host.scripts.currentData()=="scripts/02_trajectory.py"
+    assert "# unsaved same-project edit" in ed.code.toPlainText()
+    assert (dest/"scripts/02_trajectory.py").read_bytes()==saved
+    ed.tabs.setCurrentIndex(ed.tabs.find(dest/"scripts/03_push.py"))
     modal_answer(W.QMessageBox.StandardButton.Discard,seen)
-    dlg.current.click()
+    ed.tabs.close_page(draft)
+    assert ed.tabs.find(dest/"scripts/02_trajectory.py")==-1
+    assert (dest/"scripts/02_trajectory.py").read_bytes()==saved
     assert ed.path==dest/"scripts/03_push.py" and not host.runner.active
     assert (ROOT/"examples/bench/scripts/02_trajectory.py").read_bytes()==original
 
@@ -157,7 +170,8 @@ def check(folder):
     return dict(examples=sources,menu=True,scale_factor=os.environ["QT_SCALE_FACTOR"],narrow_width=420,
                 narrow_details_scroll=True,folder_dialog_cancel=True,nonempty_preserved=True,
                 unsaved_dialogs=seen,cancel_kept_destination_empty=True,saved_before_switch=True,
-                current_copy_editor_cancel_kept_text_and_selection=True,copy_runs_only_after_click=True,
+                current_copy_kept_unsaved_tab=True,tab_cancel_kept_text=True,discard_preserved_disk=True,
+                copy_runs_only_after_click=True,
                 explicit_run_time_s=finished_time,default_entry_points=len(dlg.entries),relocated_projects=len(dlg.entries))
 
 

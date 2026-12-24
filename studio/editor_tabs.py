@@ -20,7 +20,7 @@ class Page:
     suggested: str = "experiment.py"
     cursor: G.QTextCursor | None = None
     scroll: tuple = (0, 0)
-    marks: tuple = ()
+    marks: tuple | list | dict = ()
 
 
 class EditorTabs(W.QTabBar):
@@ -86,7 +86,7 @@ class EditorTabs(W.QTabBar):
         page.suggested = e.drafts.default_name
         page.cursor = e.code.textCursor()
         page.scroll = e.code.horizontalScrollBar().value(), e.code.verticalScrollBar().value()
-        page.marks = tuple(e.breakpoints())
+        page.marks = e.code.breakpoint_spec()
 
     def _switch(self, index):
         e = self.editor
