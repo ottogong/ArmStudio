@@ -43,7 +43,7 @@ HELP = {
     "plan_pose": "输入末端世界 XYZ（m）与世界四元数 wxyz。分别核对位置（m）、朝向（rad）并检查冻结场景的关节直线路径；通过后可提交 points。",
     "wait": "推进指定仿真时长，单位 s。",
     "step": "推进一个工程设定的固定物理步。",
-    "reset": "将仿真重置到 0 秒，速度清零。用 positions 字典指定主动关节的初始位置和目标，转动轴用 rad，滑动轴用 m。未指定的主动关节和场景物体恢复工程初态。仅本次重置生效。",
+    "reset": "将仿真重置到 0 秒，速度清零。positions 指定主动关节位置与目标（rad 或 m）。blocks 用方块名指定世界坐标 (x 毫米, y 毫米, 俯视角度)，保留初始高度。其余关节和物体恢复工程初态。仅本次生效，摆放前请自行检查相交与边界。",
     "pause": "暂停当前仿真。",
     "start": "启动当前仿真。",
     "stop": "停止仿真并取消后续轨迹。",
@@ -74,6 +74,8 @@ _HEAD=r"(?<![\w.])arm\s*\.\s*"
 _QUOTED=r"(?P<quote>['\"])(?P<stem>(?:\\[^\r\n]|(?!(?P=quote))[^\\\r\n])*)\Z"
 _CALL=re.compile(_HEAD+r"(?P<api>set_target|capture|start_recording|frames)\s*\(\s*(?:names?\s*=\s*)?"+_QUOTED)
 _RESET=re.compile(_HEAD+r"(?P<api>reset)\s*\(\s*(?:positions\s*=\s*)?\{(?P<entries>[^{}]*,)?\s*"+_QUOTED)
+_BLOCKS=re.compile(_HEAD+r"reset\s*\(\s*(?:(?:positions\s*=\s*)?(?:\{[^{}]*\}|\w+)\s*,\s*)?"
+                   r"(?P<api>blocks)\s*=\s*\{(?P<entries>[^{}]*,)?\s*"+_QUOTED)
 _GET=re.compile(_HEAD+r"(?P<api>joints|sensors|cameras|transmission)\s*\(\s*\)\s*\[\s*"+_QUOTED)
 _GEAR=re.compile(_HEAD+r"""(?P<api>transmission)\s*\(\s*\)\s*\[\s*(?P<q>['"])(?P<axis>J[12])(?P=q)\s*\]\s*\[\s*"""+_QUOTED)
 _MEMBER=re.compile(_HEAD+r"(?P<stem>[a-zA-Z_]\w*)?\Z")
@@ -118,7 +120,7 @@ class Context:
 
 
 def context(before,after="",explicit=False):
-    for pattern in (_CALL,_RESET,_GET,_GEAR,_MEMBER):
+    for pattern in (_CALL,_RESET,_BLOCKS,_GET,_GEAR,_MEMBER):
         m=pattern.search(before)
         if m is None:
             continue
@@ -131,7 +133,7 @@ def context(before,after="",explicit=False):
         used=()
         try:
             prefix=ast.literal_eval(quote+stem+quote)
-            if pattern is _RESET and m.group("entries"):
+            if pattern in (_RESET, _BLOCKS) and m.group("entries"):
                 # 只在字典键处补全，排除位置表达式中函数参数之间的逗号。
                 entries=ast.parse("{"+m.group("entries")+"}",mode="eval").body
                 if not isinstance(entries,ast.Dict):
@@ -149,6 +151,12 @@ def context(before,after="",explicit=False):
     return None
 
 
+def _flat_blocks(session):
+    for item in session.project.data.get("scene", []):
+        if item["kind"]=="block" and not any(item.get("euler",[0,0,0])[:2]):
+            yield item
+
+
 def candidates(ctx,session):
     if ctx.kind=="method":
         return [(n,n+str(sig),HELP.get(n,"")) for n,sig in METHODS.items() if n.startswith(ctx.prefix)]
@@ -163,6 +171,10 @@ def candidates(ctx,session):
                "backlash_rad":"齿隙 rad", "speed_rad_s":"速度 rad/s",
                "acceleration_rad_s2":"加速度 rad/s²", "torque_nm":"力矩上限 N·m"}
         return [(k,k,hints.get(k,"")) for k in config if k.startswith(ctx.prefix)]
+    if ctx.kind=="blocks":
+        return [(s["name"],s["name"],"世界坐标 (x mm, y mm, 角度 °)")
+                for s in _flat_blocks(session)
+                if s["name"].startswith(ctx.prefix) and s["name"] not in ctx.used]
     if ctx.kind in ("set_target","reset","joints"):
         out=[]
         for name,j in session.joints().items():
@@ -356,8 +368,15 @@ def example(name,session):
                 setup="from math import radians\n"
                 value=f"radians({angle})"
             fields.append(f"{n!r}: {value}")
-        if fields:
-            return setup+"arm.reset({"+", ".join(fields)+"})\n"+'print(arm.state()["time"], arm.pose()["pos"])'
-    if name in ("start","stop","pause","reset","step"):
+        positions="{"+", ".join(fields)+"}" if fields else ""
+        code=setup+"arm.reset("+positions+")\n"+'print(arm.state()["time"], arm.pose()["pos"])'
+        item=next(_flat_blocks(session),None)
+        if item is not None:
+            x,y,_=item["pos"]
+            yaw=degrees(item.get("euler",[0,0,0])[2])
+            code+="\n# 指定方块世界坐标（毫米、度），请用下行替换上面的 reset"
+            code+=f"\n# arm.reset(blocks={{{item['name']!r}: ({x*1000:.3f}, {y*1000:.3f}, {yaw:.3f})}})"
+        return code
+    if name in ("start","stop","pause","step"):
         return f'arm.{name}()\nprint(arm.state()["time"])'
     return f"print(arm.{name}())"

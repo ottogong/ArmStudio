@@ -114,7 +114,9 @@ class _RemoteArm(CspaceAPI):
     def start(self): return self._call("start")
     def pause(self): return self._call("pause")
     def stop(self): return self._call("stop")
-    def reset(self, positions=None):
+    def reset(self, positions=None, *, blocks=None):
+        if blocks is not None:
+            return self._call("reset", positions, blocks)
         return self._call("reset") if positions is None else self._call("reset", positions)
     def step(self): return self._call("step")
 
@@ -548,7 +550,10 @@ class ScriptRunner:
         elif name in {"state","robot","waypoint_model","plan_position","plan_pose","joints","contacts","pose","frames","set_target","begin_live_jog","update_live_jog","end_live_jog","reset","pause","stop","start","step",
                       "capture","capture_set","cameras","sensors","show_image","project_dir","start_recording","stop_recording",
                       "get_dead_zone","clear_dead_zone"}:
-            result = getattr(self.session, name)(*args)
+            if name == "reset" and len(args) == 2:
+                result = self.session.reset(args[0], blocks=args[1])
+            else:
+                result = getattr(self.session, name)(*args)
             if name == "start_recording":
                 self._sample()
                 self._event("camera_recording", **self.session.recording_reference())
@@ -556,8 +561,8 @@ class ScriptRunner:
             if name == "reset":
                 self.next_sample = self.session.clock + self.session.dt
                 self._event("reset")
-                if args and args[0]:
-                    self._sample()  # 保留自定义起姿，即使下一条语句立即开始运动。
+                if any(args):
+                    self._sample()  # 保留自定义关节和方块起姿，即使下一条语句立即开始运动。
         else:
             raise ValueError(f"无此 API 方法 {name}")
         if self.command_clock:

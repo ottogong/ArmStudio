@@ -42,7 +42,19 @@ for name in ("J1", "J2"):
 
 重置时关节速度清零，主动关节的目标与起始位置一致，场景物体也恢复初态。只写 `arm.reset({"J1": radians(30)})` 时，J2 回到工程默认角度。指定的姿态仅在本次重置生效，之后调用 `arm.reset()`、`arm.reset({})` 或点击工具栏的 **重置** 都会恢复原工程初态。
 
-字典只接受独立驱动的关节名。转动轴用弧度，滑动轴用米。关节名无效、指定从动轴、数值非有限或超出限位时，调用会报错并保留当前仿真状态。
+`positions` 字典只接受独立驱动的关节名。转动轴用弧度，滑动轴用米。关节名无效、指定从动轴、数值非有限或超出限位时，调用会报错并保留当前仿真状态。
+
+## 指定方块初态
+
+在台架推块工程中，输入 `arm.reset(blocks={"` 可补全方块名。每个方块用三个数表示，依次是世界 X、Y（毫米）和绕世界 Z 轴的绝对角度（度，俯视逆时针为正）。只支持初始水平放置的自由方块，保留工程初始高度。
+
+```python
+layout = {"cube": (165, 80, 30)}
+arm.reset(blocks=layout)
+print(arm.frames().pose("object:cube")["pos"])  # 读回位置的单位是米
+```
+
+可以在同一次调用中写入多个方块，也可以同时指定关节，例如 `arm.reset({"J1": 0}, blocks=layout)`。请用当前工程的实际名称。未指定的方块和关节回到工程初态。名称或数值无效时整次复位取消。脚本需先检查位置是否越界、相交及可达。重新运行同一份布局可以复现实验，调用 `arm.reset()` 或点 **重置** 恢复原工程布局。
 
 ## 用 Python 设置末端死区
 
@@ -230,7 +242,7 @@ for name, cells in zones.items():
 | `capture_set(names=None, depth=False, frames=None)` | 一次冻结一个物理步。按名称从 `group["frames"]` 取各相机 BGR、Z 深度和内外参，关节与传感器反馈在顶层。可用 `frames=["site:tip"]` 附加同一步的坐标快照 `poses`。省略 `names` 采集全部已配置相机。[双相机实测与图像点对应](双相机同帧采集.md) |
 | `show_image(title, bgr)` | 在桌面的 Python 图像窗口显示 `uint8` 三通道 BGR 图。无界面模式将最近一次图像写入 `runs/images/last-preview.png` |
 | `start_recording(name="overhead", fps=15, depth=False)`、`stop_recording()` | 在仿真时钟上采集。开始返回录像目录，停止返回路径和帧数。桌面脚本完成、中止或重置时收尾；无界面会话关闭时也会收尾 |
-| `reset(positions=None)` | 重置整个仿真，可用字典指定主动关节的起始位置（rad 或 m）。[从指定角度开始实验](#从指定角度开始实验) |
+| `reset(positions=None, *, blocks=None)` | 重置整个仿真，可指定[关节初态](#从指定角度开始实验)（rad 或 m）和[方块初态](#指定方块初态)（mm、度）。 |
 | `start()/pause()/step()/stop()` | 启动、暂停、推进一个固定步、清除后续轨迹并停在当前帧。无界面程序手动 step/wait/trajectory 推进时钟 |
 
 ## 教学程序

@@ -399,12 +399,17 @@ class Session(CspaceAPI):
         if self.status != "error":
             self.status = "stopped"
 
-    def reset(self, positions=None):
-        """从第 0 秒开始。可用 {关节名: rad 或 m} 覆盖本次复位的独立关节位置。"""
+    def reset(self, positions=None, *, blocks=None):
+        """从零时刻开始，可覆盖关节位置（rad 或 m）及方块平面位姿（x mm, y mm, 角度 °）。"""
         if positions is not None and not isinstance(positions, dict):
             raise ValueError("reset 的 positions 应为关节名到初始位置的字典")
+        if blocks is not None and not isinstance(blocks, dict):
+            raise ValueError("reset 的 blocks 应为方块名到 (x 毫米, y 毫米, 角度) 的字典")
         # 校验失败时也要保留正在运行的轨迹、手柄、录像和示教。
-        initial = self.engine.prepare_reset(positions) if positions else None
+        if blocks:
+            initial = self.engine.prepare_reset(positions or {}, blocks=blocks)
+        else:
+            initial = self.engine.prepare_reset(positions) if positions else None
         self.end_live_jog()
         self.teach.stop("仿真复位")
         self.stop_recording()

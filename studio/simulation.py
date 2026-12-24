@@ -4,7 +4,7 @@ from copy import copy, deepcopy
 from dataclasses import dataclass
 import json
 import os
-from math import isfinite
+from math import cos, isfinite, radians, sin
 from numbers import Real
 from pathlib import Path
 from typing import Protocol
@@ -16,6 +16,7 @@ import numpy as np
 from .instruments import EncoderBank, attach_instruments, camera_metadata, instrument_config
 from .drive_load import DriveMeter
 from .frames import frame_bindings, take_snapshot
+from .viewport_rects import _vector
 from .viewport_raster import resize_region
 from . import transmission
 
@@ -27,7 +28,7 @@ _SCALAR_JOINT_KINDS = {int(mj.mjtJoint.mjJNT_HINGE): "hinge", int(mj.mjtJoint.mj
 class Backend(Protocol):
     """时间戳和反馈从 state 取得，目标命令不会同步改写实际位置。"""
     def step(self): ...
-    def prepare_reset(self, positions: dict) -> np.ndarray: ...
+    def prepare_reset(self, positions: dict, *, blocks: dict | None = None) -> np.ndarray: ...
     def reset(self, *, initial_qpos=None): ...
     def state(self) -> dict: ...
     def frames(self, names=None): ...
@@ -322,7 +323,7 @@ class Engine:
             raise
         return other
 
-    def prepare_reset(self, positions):
+    def prepare_reset(self, positions, *, blocks=None):
         """从工程初态生成独立的 qpos，所有校验通过前不改动仿真。"""
         values = {}
         for name, raw in positions.items():
@@ -341,6 +342,22 @@ class Engine:
             if not joint.minimum <= value <= joint.maximum:
                 raise ValueError(f"从动关节 {name} 初始位置 {value} 超出限位")
             qpos[joint.q] = value
+        # 场景方块的自由关节按世界坐标存放 xyz 和 wxyz。只覆盖 XY 和偏航，Z 沿用工程初态。
+        m = self.model
+        for name, pose in (blocks or {}).items():
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError("初始方块名必须是非空字符串")
+            body = self._objects.get(name)
+            if (body is None or self._scene_geoms.get(m.body_geomadr[body]) != "block"
+                    or m.body_jntnum[body] != 1 or m.jnt_type[m.body_jntadr[body]] != int(mj.mjtJoint.mjJNT_FREE)):
+                raise ValueError(f"{name} 不是可自由移动的场景方块")
+            i = int(m.jnt_qposadr[m.body_jntadr[body]])
+            if np.linalg.norm(qpos[i+4:i+6]) > 1e-9:
+                raise ValueError(f"{name} 的初姿有倾斜，只支持水平放置的方块")
+            x, y, yaw = _vector(pose, 3, f"{name} 方块位姿 (x 毫米, y 毫米, 角度)")
+            half = radians(yaw) / 2
+            qpos[i:i+2] = (x / 1000, y / 1000)
+            qpos[i+3:i+7] = (cos(half), 0., 0., sin(half))
         return qpos
 
     def reset(self, *, initial_qpos=None):
