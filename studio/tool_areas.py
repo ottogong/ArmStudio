@@ -13,6 +13,7 @@ TITLES = {
     "planning": "路径试算", "encoder_live": "编码器实时对照",
     "waypoints": "关节路点编排", "arduino": "Arduino 工作台",
     "desk_cv": "计算机视觉数据清洗",
+    "experiments": "批量实验",
     **{key: tr(key) for key in ("hardware", "hardware_motion", "hardware_profile", "hardware_feedback",
                                  "hardware_records", "hardware_log")},
 }

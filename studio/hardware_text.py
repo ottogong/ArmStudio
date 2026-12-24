@@ -157,6 +157,7 @@ TEXT = {
               "Confirm the full 200 mm diameter sweep. With a mounted tool verify stable return from an 8 mm quintic circle in this connection and setup."),
     "busy": ("设备忙或状态不允许，请检查当前动作和保持状态", "Busy or unavailable in this state"),
     "port_busy": ("端口已被占用，请先断开其他工具", "Port already in use"),
+    "experiment_offline": ("批量实验已禁用设备连接", "Device connections are disabled in batch experiments"),
     "confirmation": ("未确认，本次操作已拒绝", "Confirmation required"),
     "invalid": ("预设或前置条件不符", "Invalid preset or precondition"),
     "expired": ("保持已到期，需重新授权", "Hold expired. Enable again."),

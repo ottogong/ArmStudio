@@ -5,6 +5,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 from itertools import islice
 import json
+import os
 from threading import Condition, Event, Thread
 from time import perf_counter as monotonic
 from uuid import uuid4
@@ -144,6 +145,8 @@ class HardwareService:
 
     def connect(self):
         with self._cv:
+            if os.environ.get("ARMSTUDIO_EXPERIMENT_WORKER") == "1":
+                raise DeviceError("experiment_offline")
             if self._thread is not None:
                 raise DeviceError("busy")
             self._clear(State.CONNECTING)

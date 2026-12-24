@@ -2,6 +2,7 @@
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
 from .editor_api import HELP, METHODS, ROBOT_HELP, ROBOT_METHODS, candidates, context, example, robot_example
+from .experiment_help import API as EXPERIMENT_API, snippet
 
 
 def _units(text):
@@ -43,7 +44,7 @@ class ApiCompletion:
             popup.hide()
             self.request=None
             if explicit:
-                self.editor.statusBar().showMessage("在 arm. 或 robot. 后查看接口，或在关节和相机名称的引号内补全。",4500)
+                self.editor.statusBar().showMessage("输入 arm.、robot.、case. 或 experiment. 查看接口。",4500)
             return
         self.request=ctx
         self.model.clear()
@@ -83,6 +84,8 @@ class ApiCompletion:
             self.editor.statusBar().showMessage(f"arm.{name}{METHODS[name]}    "+HELP.get(name,""),8500)
         elif ctx.kind=="robot_method":
             self.editor.statusBar().showMessage(f"robot.{name}{ROBOT_METHODS[name]}    "+ROBOT_HELP[name],8500)
+        elif ctx.kind in EXPERIMENT_API:
+            self.editor.statusBar().showMessage(EXPERIMENT_API[ctx.kind][name][1],8500)
 
     def before_key(self,event):
         if event.key()==C.Qt.Key.Key_Space and event.modifiers()==C.Qt.KeyboardModifier.ControlModifier:
@@ -157,6 +160,12 @@ class ApiReference(W.QDialog):
             if all(k in (label+" "+ROBOT_HELP[method]).lower() for k in terms):
                 item=W.QListWidgetItem(label,self.list)
                 item.setData(C.Qt.ItemDataRole.UserRole,"robot."+method)
+        for group, entries in EXPERIMENT_API.items():
+            for key,(sig,description) in entries.items():
+                label = group+"."+key+sig
+                if all(k in (label+" "+description).lower() for k in terms):
+                    item = W.QListWidgetItem(label, self.list)
+                    item.setData(C.Qt.ItemDataRole.UserRole, group+"."+key)
         if self.list.count():
             self.list.setCurrentRow(0)
         else:
@@ -164,7 +173,11 @@ class ApiReference(W.QDialog):
 
     def describe(self,item,*_):
         name=item.data(C.Qt.ItemDataRole.UserRole) if item else None
-        if name and name.startswith("robot."):
+        if name and name.partition(".")[0] in EXPERIMENT_API:
+            group, key = name.split(".",1)
+            code = snippet(group,key)
+            self.title.setText(EXPERIMENT_API[group][key][1]+" 批量实验使用独立的脚本快照。")
+        elif name and name.startswith("robot."):
             key=name.split(".")[1]
             code=robot_example(key)
             self.title.setText(ROBOT_HELP[key]+" 普通 F5 只读，运动须从设备管理授权本次运行。")

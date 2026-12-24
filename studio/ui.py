@@ -468,6 +468,9 @@ class MainWindow(W.QMainWindow):
             elif key == "desk_cv":
                 from .desk_window import DeskWindow
                 window = DeskWindow(self)
+            elif key == "experiments":
+                from .experiment_ui import ExperimentWindow
+                window = ExperimentWindow(self)
             elif key in ("hardware", "hardware_motion", "hardware_records", "hardware_log"):
                 from .hardware_ui import DevicePanel
                 window = DevicePanel(self, key)
@@ -985,12 +988,23 @@ class MainWindow(W.QMainWindow):
         return self.property("uiLanguage") or "zh"
 
     def _readouts(self, state):
+        self.placement.sync()
+        editor = self.workbenches.get("editor")
+        if editor is not None and editor.isVisible():
+            editor.sync_debug()
+        self._readout_labels(state)
+        self.run_btn.command.setEnabled(not self.runner.active and self.scripts.count()>0)
+        self.abort_btn.command.setEnabled(self.runner.active)
+        self.teach_action.setEnabled(not self.runner.active)
+        self.teach_action.setText(ui_text("simulation.teach_end" if self.session.teach.active else "simulation.teach", self.ui_language))
+
+    def _readout_labels(self, state):
+        """Refresh only the text. Also used for language changes while display timers are idle."""
         language = self.ui_language
 
         def label_for(key, **values):
             return ui_text("readout."+key, language, **values)
 
-        self.placement.sync()
         debug_pause = self.runner.debug_pause
         status = label_for(self.session.status) if self.session.status in STATUS else self.session.status
         if debug_pause is not None:
@@ -999,9 +1013,6 @@ class MainWindow(W.QMainWindow):
             status += label_for("command")
         speed="" if self.actual_speed is None else label_for("speed", speed=f"{self.actual_speed:.2f}")
         self.clock_text.setText(f"{status}   {state['time']:.3f} s{speed}   ")
-        editor = self.workbenches.get("editor")
-        if editor is not None and editor.isVisible():
-            editor.sync_debug()
         tip = state["tip"]["pos"]
         pose=label_for("tip")+"  "+"   ".join(f"{x*1000:.1f}" for x in tip)+f"  mm    {label_for('count')} {len(state['contacts'])}"
         if self.width()<650:
@@ -1041,10 +1052,6 @@ class MainWindow(W.QMainWindow):
             reading=f"{self.joint_select.currentText()}   {self.feedback.text()}     {label_for('contacts')}   {pair}{more}"
             label.setToolTip(reading)
             label.setText(label.fontMetrics().elidedText(reading,C.Qt.TextElideMode.ElideMiddle,label.width()))
-        self.run_btn.command.setEnabled(not self.runner.active and self.scripts.count()>0)
-        self.abort_btn.command.setEnabled(self.runner.active)
-        self.teach_action.setEnabled(not self.runner.active)
-        self.teach_action.setText(ui_text("simulation.teach_end" if self.session.teach.active else "simulation.teach", language))
 
     def _home(self):
         self.viewport.home(self.project.data["scene"], self.session.engine.framing())

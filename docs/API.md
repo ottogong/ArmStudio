@@ -1,5 +1,22 @@
 # Python 控制接口
 
+## 批量实验 experiment 与 case
+
+在源码根目录使用项目 Python 运行。普通 F5 不会自动调用批量钩子。编辑器支持 `experiment.` 与 `case.` 补全和 F1 检索。
+
+~~~python
+from studio import experiments as experiment
+
+folder = experiment.run(script="examples/experiments/minimal.py",
+                        count=1000, seed=12345, workers=4)
+print(experiment.summary(folder)["success_rate"])
+print(experiment.export(folder))
+~~~
+
+使用 `generate(case)` 返回实际输入，`setup(arm, case)` 初始化，`run(arm, case)` 运行算法，`evaluate(arm, case)` 返回含布尔值 success 的字典。纯算法的 arm 为 None，物理实验传入独立仿真会话。只有 run 必需。请只运行可信脚本。
+
+[完整教程与复现示例](批量实验入门.md) · [后台任务与中断恢复](实验进程与恢复.md) · [指标口径](实验统计与示例.md)
+
 ## 设备对象 robot
 
 `arm` 始终控制仿真，`arm.robot()` 仍查询模型。`robot` 单独访问工程设备服务。普通 F5、普通命令行脚本均不授予实机运动权限。编辑器输入 `robot.` 可补全，按 F1 搜索完整方法名。设备参数均为度、毫米、毫秒或脉冲，区别于仿真接口的弧度、米和秒。

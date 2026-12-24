@@ -1,4 +1,5 @@
 """In-process arbitration complements the OS exclusive serial handle."""
+import os
 from threading import Lock
 from .contracts import DeviceError
 
@@ -14,6 +15,8 @@ class PortLease:
 
     def acquire(self):
         if self.key:
+            if os.environ.get("ARMSTUDIO_EXPERIMENT_WORKER") == "1":
+                raise DeviceError("experiment_offline")
             with _lock:
                 if self.key in _active:
                     raise DeviceError("port_busy", self.key)

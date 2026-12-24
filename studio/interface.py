@@ -248,6 +248,8 @@ class Interface:
             self._tool_language(key, window, initial)
         for area in host.workspace.board.leaves():
             area.header.retranslate()
+        if not initial and host.runner is not None:
+            host._readout_labels(host.session.state())
         host._device_status()
 
     def _action_text(self):

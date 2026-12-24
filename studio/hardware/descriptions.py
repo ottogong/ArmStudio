@@ -35,7 +35,8 @@ def base_fields(caps, *, unit, kind, sensors, preview, modes, state_fields, limi
         connection=dict(transport=caps["transport"], baud=caps["baud"]),
         motion_modes=modes, sensors=sensors, preview=preview, state_fields=state_fields,
         errors={code: code for code in ("communication", "permission", "busy", "timeout", "invalid",
-                                       "unsupported", "confirmation", "cancelled", "port_busy", "expired")},
+                                       "unsupported", "confirmation", "cancelled", "port_busy", "expired",
+                                       "experiment_offline")},
         limits=limits,
     )
     return deepcopy(caps)

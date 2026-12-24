@@ -73,6 +73,7 @@ def methods(cls=_RemoteArm):
 METHODS=methods()
 ROBOT_METHODS=methods(Robot)
 ROBOT_HELP={n: inspect.getdoc(getattr(Robot,n)) for n in ROBOT_METHODS}
+from .experiment_help import API as EXPERIMENT_API, member as _EXPERIMENT_MEMBER
 _ROBOT_MEMBER=re.compile(r"(?<![\w.])robot\s*\.\s*(?P<stem>[a-zA-Z_]\w*)?\Z")
 _HEAD=r"(?<![\w.])arm\s*\.\s*"
 _QUOTED=r"(?P<quote>['\"])(?P<stem>(?:\\[^\r\n]|(?!(?P=quote))[^\\\r\n])*)\Z"
@@ -113,6 +114,11 @@ class Context:
     used: tuple=()
 
     def replacement(self,name,after):
+        if self.kind in EXPERIMENT_API:
+            signature = EXPERIMENT_API[self.kind][name][0]
+            if not signature or after[len(self.right):].lstrip().startswith("("):
+                return name, len(name)
+            return name+"()", len(name)+int(signature=="()")+1
         if self.kind not in ("method","robot_method"):
             text=repr(name)
             return text,len(text)
@@ -125,6 +131,10 @@ class Context:
 
 
 def context(before,after="",explicit=False):
+    match = _EXPERIMENT_MEMBER.search(before)
+    if match and _code_at(before[:match.start()]):
+        stem = match.group("stem") or ""
+        return Context(match.group("kind"), stem, stem, re.match(r"\w*", after).group())
     for pattern in (_CALL,_RESET,_BLOCKS,_GET,_GEAR,_MEMBER,_ROBOT_MEMBER):
         m=pattern.search(before)
         if m is None:
@@ -165,6 +175,9 @@ def _flat_blocks(session):
 
 
 def candidates(ctx,session):
+    if ctx.kind in EXPERIMENT_API:
+        return [(k, k+sig, help_text) for k,(sig,help_text) in EXPERIMENT_API[ctx.kind].items()
+                if k.startswith(ctx.prefix)]
     if ctx.kind=="robot_method":
         return [(n,n+str(sig),ROBOT_HELP[n]) for n,sig in ROBOT_METHODS.items() if n.startswith(ctx.prefix)]
     if ctx.kind=="method":
