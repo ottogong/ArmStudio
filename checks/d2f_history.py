@@ -13,7 +13,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from studio.control import Session
-from studio.hardware.feedback import Observer, Projection
+from studio.hardware.feedback import Observer, Projection, Trace, expand_d2f7
 from studio.hardware.feedback_io import load_trace, save_trace
 
 
@@ -117,6 +117,80 @@ def check_elbow(tmp, read, shoulder):
     assert not old2["j2_sensor_sign"] and new2["j2_sensor_sign"] == "1"
 
 
+def check_board_time(tmp, read):
+    deg = 360 / 16384
+
+    def point(i, ticket="c0000001", raw5=100, raw6=8000, phase="OUT", steps=20):
+        return dict(seq=i, board_us=(2**32-25_000+i*10_000) % 2**32, ticket=ticket,
+                    mode="E45", phase=phase, steps=steps, raw5=raw5, raw6=raw6,
+                    delta=i*deg, drift=deg, j1=None if raw5 < 0 else raw5*deg,
+                    j2=None if raw6 < 0 else raw6*deg)
+
+    def batch(i, items, **changes):
+        status = dict(firmware="D2F7", samples=items, pins_ok=1, mode="E45", phase="OUT",
+                      ticket="c0000001", sample_gap=False, peak=None, seq=i)
+        status.update(changes)
+        return dict(event="sample", device_id="xh09_elbow_feedback", is_mock=False,
+                    action="test_j2_feedback", params=dict(confirmed=True, angle=45),
+                    motion_id=status["ticket"], host_s=i*0.15, connection_id="one",
+                    state="running", telemetry=status, seq=i)
+
+    ticket = "c0000002"
+    first = batch(3, [point(1), point(2, raw5=-1), point(3, raw6=-2)])
+    second = batch(6, [point(2), point(3), point(4), point(5), point(6, phase="BACK")],
+                   peak=45., phase="DONE", final=-deg)
+    another = batch(8, [point(7, phase="DONE", steps=0), point(8, ticket)],
+                    ticket=ticket, peak=44., final=0.)
+    missing = batch(9, [], ticket=ticket, sample_gap=True)
+    last = batch(11, [point(9, ticket), point(11, ticket, raw5=-3, raw6=-4, phase="DONE", steps=0)],
+                 ticket=ticket, phase="DONE", final=.01, peak=44.)
+    fault = dict(last, event="fault", state="fault", telemetry={})
+    rows = [first, second, another, missing, last, fault]
+    trace = read(rows)
+    frames = trace.frames
+    assert len(frames) == 11 and not frames[-1]["measured_deg"]
+    assert [f["telemetry"]["seq"] for f in frames[:-1]] == [*range(1, 10), 11]
+    assert all("samples" not in f["telemetry"] for f in frames)
+    assert all(not f["aligned"] and not f["error_deg"] for f in frames)
+    assert frames == Trace(expand_d2f7(expand_d2f7(rows))).frames
+    assert frames[2]["telemetry"]["board_us"] == 5000
+    assert frames[2]["board_ms"] > frames[1]["board_ms"]
+    assert frames[2]["host_s"] == frames[1]["host_s"] == first["host_s"]
+    assert isclose(trace.times[9], .1)
+    assert trace.breaks == {7, 8, 9, 10}
+    assert frames[1]["sensor_deg"] == {"J2": 8000*deg}
+    assert frames[2]["sensor_deg"] == {"J1": 100*deg} and not frames[2]["measured_deg"]
+    assert frames[2]["commanded_deg"] and not frames[9]["sensor_deg"]
+    assert trace.values("measured", "J2", "sensor")[2] is None
+    speed = trace.values("measured", "J2", "velocity")
+    assert isclose(speed[1], -100*deg) and speed[2] is speed[3] is None
+    assert frames[4]["telemetry"]["peak"] is None and frames[5]["telemetry"]["peak"] == 45.
+    assert frames[6]["motion_id"] == "c0000001" and frames[6]["telemetry"]["peak"] == 45.
+    assert frames[6]["telemetry"]["final"] == -deg
+    assert frames[7]["motion_id"] == ticket and frames[7]["telemetry"]["peak"] is None
+    unknown = read([another]).frames[0]
+    assert not unknown["action"] and not unknown["measured_deg"] and unknown["sensor_deg"]
+    live = read([dict(first, sim_s=0., received_host_s=first["host_s"])])
+    assert len(live.frames) == 1 and "samples" not in live.frames[0]["telemetry"]
+    saved = tmp / "board.jsonl"
+    save_trace(saved, trace)
+    assert load_trace(saved).frames == frames
+    altered = dict(frames[0], telemetry=dict(frames[0]["telemetry"], raw6=-1))
+    checked = read([altered]).frames[0]
+    assert checked["sensor_deg"] == {"J1": 100*deg} and not checked["measured_deg"]
+    csv_path = tmp / "board.csv"
+    save_trace(csv_path, trace)
+    with csv_path.open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))[len(frames):]
+    assert rows[2]["seq"] == "3" and rows[2]["board_us"] == "5000"
+    assert rows[2]["steps"] == "20" and rows[2]["raw6"] == rows[2]["j2_error"] == "-2"
+    assert not rows[2]["approx_measured_minus_commanded_deg"]
+    assert rows[1]["raw5"] == rows[1]["j1_error"] == "-1"
+    assert not rows[1]["measured_minus_commanded_deg"]
+    assert isclose(float(rows[1]["approx_measured_minus_commanded_deg"]), 20*360/11200-2*deg)
+    assert rows[9]["j1_error"] == "-3" and rows[9]["j2_error"] == "-4"
+
+
 def check(tmp):
     path = tmp / "feedback.jsonl"
 
@@ -155,6 +229,7 @@ def check(tmp):
     assert not stale1["sensor_raw_deg"] and not stale2["j2_raw_drift_deg"]
     assert "j2_peak_deg" not in j1
     check_elbow(tmp, read, trace.frames[-1])
+    check_board_time(tmp, read)
     for change in (dict(age_ms=35), dict(j1=360), dict(steps=65), dict(seq=100),
                    dict(ticket="ac000003"), dict(phase="FAULT"), dict(trim_out=1)):
         bad = dict(first[2], status=dict(first[2]["status"], **change))

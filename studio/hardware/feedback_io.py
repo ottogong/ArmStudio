@@ -12,7 +12,7 @@ from .. import encoder_history
 from ..board_feedback import AXES, unique_fields
 from . import d2f_model
 from .d2f_protocol import ELBOW_GOALS, GOALS
-from .feedback import SOURCES, Trace, units
+from .feedback import BOARD_CLOCK, SOURCES, Trace, expand_d2f7, units
 
 
 def _encoder_records(path):
@@ -161,7 +161,7 @@ def _records(path):
 
 def load_trace(path):
     try:
-        return Trace(_records(Path(path)))
+        return Trace(expand_d2f7(_records(Path(path))))
     except (KeyError, TypeError, AttributeError, RecursionError, OverflowError) as exc:
         raise ValueError(f"记录字段不完整 · {exc}") from exc
 
@@ -178,6 +178,18 @@ _SENSOR_COLUMNS = (*(f"sensor_{k}" for k in _SENSOR_FIELDS), "sensor_port", "sen
                    "j1_released_return_deg", "j1_pull_in_deg")
 _ELBOW_COLUMNS = ("j1_raw_drift_deg", "j2_peak_deg", "j2_out_deviation_deg", "j2_held_return_deg",
                   "j2_released_return_deg", "j2_pull_in_deg", "j2_sensor_sign")
+_BOARD_FIELDS = ("board_us", "seq", "ticket", "mode", "steps", "raw5", "raw6",
+                 "j1_error", "j2_error", "sample_gap")
+
+
+def _board_cells(frame, axis):
+    if frame.get("clock") != BOARD_CLOCK:
+        return [None] * (len(_BOARD_FIELDS) + 1)
+    data = frame["telemetry"]
+    measured, commanded = frame["measured_deg"].get(axis), frame["commanded_deg"].get(axis)
+    # The net step count and the encoder reads are close, not synchronous.
+    approximate = measured-commanded if measured is not None and commanded is not None else None
+    return [*(data.get(k) for k in _BOARD_FIELDS), approximate]
 
 
 def _sensor_cells(frame, axis, elbow):
@@ -217,10 +229,12 @@ def _csv(stream, trace):
     suffix = dict(angle="", velocity="_s", acceleration="_s2")
     elbow = any(f["device_id"] == d2f_model.ELBOW_ID for f in trace.frames)
     sensors = elbow or any(f["device_id"] == d2f_model.ID for f in trace.frames)
+    board = any(f.get("clock") == BOARD_CLOCK for f in trace.frames)
     writer.writerow(["sample", "elapsed_s", *metadata, "phase", "joint", "position_unit",
                      *(f"{s}_{unit}{suffix[m]}" for unit in ("deg", "mm") for s, m in columns),
                      "pulses", "measured_minus_commanded_deg", "measured_minus_commanded_mm",
-                     *(_SENSOR_COLUMNS if sensors else ()), *(_ELBOW_COLUMNS if elbow else ())])
+                     *(_SENSOR_COLUMNS if sensors else ()), *(_ELBOW_COLUMNS if elbow else ()),
+                     *((*_BOARD_FIELDS, "approx_measured_minus_commanded_deg") if board else ())])
     for axis in trace.joints or [""]:
         curves = [trace.values(s, axis, m, unit) for unit in ("deg", "mm") for s, m in columns]
         for i, frame in enumerate(trace.frames):
@@ -229,6 +243,8 @@ def _csv(stream, trace):
                       frame["error_deg"].get(axis), frame["error_mm"].get(axis)]
             if sensors:
                 values.extend(_sensor_cells(frame, axis, elbow))
+            if board:
+                values.extend(_board_cells(frame, axis))
             writer.writerow(map(_cell, values))
 
 

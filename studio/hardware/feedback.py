@@ -8,6 +8,7 @@ from ..record_metadata import metadata
 from ..encoder_pose import _signature
 from .contracts import DeviceState
 from . import d2f_model
+from .d2f_history import BOARD_CLOCK, expand_d2f7
 
 
 SOURCES = ("target", "simulation", "commanded", "measured")
@@ -71,6 +72,10 @@ def normalize(row):
     telemetry = frame.get("telemetry") or {}
     if not isinstance(telemetry, dict):
         raise ValueError("回执需要具名字段")
+    if telemetry.get("firmware") == "D2F7" and "samples" in telemetry:
+        # A live observer records one host snapshot. The full batch belongs
+        # to the service history and must not be replayed again for each poll.
+        telemetry = {k: v for k, v in telemetry.items() if k != "samples"}
     frame["telemetry"] = telemetry
     active = (frame["state"] in ACTIVE and bool(frame["connection_id"]) and
               telemetry.get("reason") in (None, "IDLE", "RUN", "DONE"))
@@ -241,7 +246,8 @@ def _segment(frame):
     return (frame["device_id"], frame["connection_id"], frame.get("motion_id"), frame["action"],
             frame["telemetry"].get("ticket"),
             frame["board_id"], frame.get("board_segment"), frame.get("board_revision"),
-            frame["model_sha256"], frame.get("reset"), frame["measurement_source"])
+            frame["model_sha256"], frame.get("reset"),
+            BOARD_CLOCK if frame.get("clock") == BOARD_CLOCK else frame["measurement_source"])
 
 
 class Trace:
@@ -263,6 +269,9 @@ class Trace:
             if self.frames:
                 previous = self.frames[-1]
                 elapsed = frame["host_s"] - previous["host_s"]
+                if (frame.get("clock") == previous.get("clock") == BOARD_CLOCK and
+                        frame["connection_id"] == previous["connection_id"]):
+                    elapsed = frame["sample_time_s"] - previous["sample_time_s"]
                 if (not 0 <= elapsed <= MAX_GAP or _segment(frame) != _segment(previous)
                         or frame.get("axis_units") != previous.get("axis_units")
                         or any(frame.get(k) is not None and previous.get(k) is not None

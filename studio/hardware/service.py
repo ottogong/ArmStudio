@@ -281,9 +281,14 @@ class HardwareService:
         self._cv.notify_all()
         return self._halt[1]
 
-    def _observe(self, data, *, progress=False):
+    def _observe(self, data, *, progress=False, polling=False):
         with self._cv:
-            if self._halt:
+            if self._halt or (polling and self._job):
+                # Never apply stale state to a new request or an interrupt. A
+                # buffered driver can retain timestamped samples without I/O.
+                defer = getattr(self._driver, "defer_capture", None)
+                if defer:
+                    defer(data)
                 return
             if not progress:
                 self._state = State.HOLDING if data["holding"] else State.CONNECTED
@@ -324,11 +329,7 @@ class HardwareService:
                         return
                 continue
             if not job:
-                data = driver.status()
-                with self._cv:
-                    # A request accepted during a read must not inherit that earlier sample.
-                    if not self._job:
-                        self._observe(data)
+                self._observe(driver.status(), polling=True)
                 continue
             action, params, future = job
             try:
@@ -347,8 +348,8 @@ class HardwareService:
                     raise
                 continue
             with self._cv:
+                self._observe(data)
                 if not self._halt:
-                    self._observe(data)
                     if action != "hold":
                         self._outcomes.append((action, params, self._sample["telemetry"]))
                     self._job = None

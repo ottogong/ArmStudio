@@ -295,25 +295,28 @@ class DevicePanel(W.QDialog):
         paired = caps.get("diagnostic") == "mt6701_pair"
         data = status["telemetry"]
         rows = []
-        if paired and status.get("sensor_deg"):
+        raw = data.get("firmware") == "D2F7"
+        if paired and (status.get("sensor_deg") or raw):
             if self.key == "hardware":
-                rows.append(self.text("d2f_raw").format(data["j1"], data["j2"]))
-                rows.append(self.text("d2f_counts").format(data["seq"], data["errors"],
-                            "—" if data["retries"] is None else data["retries"]))
+                angles = ["—" if v is None else f"{v:.3f}°" for v in (data["j1"], data["j2"])]
+                rows.append(self.text("d2f_raw").format(*angles))
+                rows.append(self.text("d2f_attempts" if raw else "d2f_counts").format(
+                    data["seq"], data["errors"], "—" if data["retries"] is None else data["retries"]))
             elif self.key == "hardware_motion":
                 if data["phase"] == "HELD" and data["unheld"] is not None:
                     rows.append(self.text("d2f_energized").format(f'{data["unheld"]:+.3f}°'))
-                elif status["measured_deg"]:
+                elif status["measured_deg"] or (raw and data.get("mode") not in ("NONE", "LOCK")):
                     elbow = caps.get("feedback_axis") == "J2"
                     travel = data["delta"]
-                    if elbow:
+                    if elbow and not raw:
                         sign = data["sign"]
                         if not sign:
                             travel = abs(travel)
                         direction = {1: "d2f_up", -1: "d2f_down", 0: "d2f_pending"}[sign]
                         rows.append(self.text("d2f_direction").format(self.text(direction)))
                     offsets = "d2f_elbow_offsets" if elbow else "d2f_offsets"
-                    rows.append(self.text(offsets).format(f'{travel:+.3f}°', f'{data["drift"]:+.3f}°'))
+                    values = ["—" if v is None else f"{v:+.3f}°" for v in (travel, data["drift"])]
+                    rows.append(self.text(offsets).format(*values))
                 if data["phase"] == "DONE" and data["released"] is not None:
                     rows.append(self.text("d2f_after").format(f'{data["released"]:+.3f}°'))
         self.readout.setVisible(bool(rows))
@@ -405,7 +408,8 @@ class DevicePanel(W.QDialog):
                                     + "\n" + ", ".join(map(self.text, caps["sensors"]))
                                     + ("\n"+self.text("offline") if caps["is_mock"] else ""))
         elif self.key == "hardware_motion":
-            self.limits.setText(self.text(caps["limits"]))
+            raw = d.get("firmware") == "D2F7"
+            self.limits.setText(self.text("d2f_observe" if raw else caps["limits"]))
             identity = (caps["id"], tuple(caps["joints"]))
             if self._caps_id != identity:
                 self._caps_id = identity
@@ -437,12 +441,12 @@ class DevicePanel(W.QDialog):
                     if not plan["supported"]:
                         valid = False
                         info += "\n"+self.text("d2f_span_unavailable")
-                if valid and caps.get("feedback_axis") == "J2" and plan["mode"] != "E5":
+                if valid and not raw and caps.get("feedback_axis") == "J2" and plan["mode"] != "E5":
                     valid = any(t.get("mode") == "E5" and t.get("sign") in (-1, 1)
                                 for _, _, t in self.service.outcomes())
                 if state == "holding" and d["remaining_ms"] < budget:
                     info += "\n"+self.text("d2f_short").format(budget//1000)
-                elif active and not d.get("ready"):
+                elif active and not raw and not d.get("ready"):
                     info += "\n"+self.text("d2f_wait")
                 self.limits.setText(info+"\n"+self.limits.text())
             self.buttons["start"].setEnabled(bool(manual and active and valid))

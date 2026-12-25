@@ -9,6 +9,7 @@ from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
 from .hardware.d2f_model import ELBOW_ID
 from .hardware.feedback import MAX_SAMPLES, SOURCES, Observer, Projection, Trace, positions, units
+from .hardware.feedback import expand_d2f7
 from .hardware.feedback_io import load_trace, save_trace
 from .hardware_text import tr
 from .interface_resources import text as ui_text, theme
@@ -306,14 +307,20 @@ class HardwareFeedbackDialog(W.QDialog):
 
     def record_toggle(self):
         if self.capture is None:
+            self.raw_start = (self.service.record_count() if
+                              self.service.status()["telemetry"].get("firmware") == "D2F7" else None)
             self.capture = []
             self.message.hide()
             self.controls()
             self.tick()
         elif self.capture:
-            trace = Trace(self.capture)
+            frames = self.capture
             self.capture = None
-            self.set_trace(trace, self.label("memory"))
+            self.controls()
+            if self.raw_start is not None:
+                self._device_trace(self.raw_start, self.label("memory"))
+            else:
+                self.set_trace(Trace(frames), self.label("memory"))
         else:
             self.capture = None
             self.controls()
@@ -323,8 +330,22 @@ class HardwareFeedbackDialog(W.QDialog):
         self.message.show()
 
     def from_service(self):
+        self._device_trace(0, self.label("history_title"))
+
+    def _device_trace(self, since, title):
         try:
-            self.set_trace(Trace(self.service.records()), self.label("history_title"))
+            rows = self.service.records(tail=self.service.record_count()-since if since else None)
+            # A 120 s hold fits even after several minutes of idle telemetry.
+            if any((r.get("telemetry") or {}).get("firmware") == "D2F7" for r in rows):
+                recent = deque(maxlen=MAX_SAMPLES+1)
+                for row in expand_d2f7(rows):
+                    if row.get("event") in ("sample", "fault", "disconnected"):
+                        recent.append(row)
+                if len(recent) > MAX_SAMPLES:
+                    recent.popleft()
+                    title += " · " + tr("d2f_last_frames", self.language).format(MAX_SAMPLES)
+                rows = recent
+            self.set_trace(Trace(rows), title)
         except (ValueError, OSError) as exc:
             self.report(exc)
 
