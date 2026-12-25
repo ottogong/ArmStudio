@@ -1,6 +1,13 @@
 """Display resources for device tools. Resource IDs are never read from widgets."""
 TEXT = {
     "xh09_u3": ("XH09 · 三轴与夹爪 U3V1", "XH09 · Three axes and gripper U3V1"),
+    "xh09_u3_v2": ("XH09 · 三轴与夹爪 U3V2", "XH09 · Three axes and gripper U3V2"),
+    "u3_empty_cycle_prompt": ("本轮不放方块。夹爪已全开悬空，转腕和直线进退区域已清空、手和线束已离开？到位会夹合再张开。若齿条弯曲或卡住立即断电。",
+                              "No cube for this test. Fully open, suspended gripper, rotation and feed clear, hands and cables away? Closes and reopens at the endpoint. Cut power on rack flex or a jam."),
+    "u3_empty_cycle": ("不放方块。到位按 16 档夹合、再张开，退出后回中。",
+                       "No cube. Close and reopen at level 16, reverse and recenter."),
+    "u3_bearing_hint": ("可输入 0–359° 整数。俯视向右为 0°，逆时针为正。",
+                        "Enter 0–359 in whole degrees. From above, right is 0°, positive turns counterclockwise."),
     "u3_line": ("三轴直线 · 空爪往返", "Three-axis line · Empty pass"),
     "u3_grasp": ("35 mm 进夹 · 夹合、松开并退出", "35 mm · Enter, close, reopen and retreat"),
     "u3_j1": ("J1 · 肩部往返", "J1 · Shoulder round trip"),

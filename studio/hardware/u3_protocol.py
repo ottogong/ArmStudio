@@ -1,10 +1,10 @@
-"""U3V1 open-loop UART frames and one-shot progress checks. No I/O."""
+"""U3 open-loop UART frames and one-shot progress checks. No I/O."""
 import re
 
 from . import u3_model as model
 
 _FRAME = re.compile(
-    r"XH09 U3V1 ([A-Z]{2,8}) ([A-Z0-9]{1,12}) ([0-9a-f]{8}) "
+    r"XH09 (U3V[12]) ([A-Z]{2,8}) ([A-Z0-9]{1,12}) ([0-9a-f]{8}) "
     + r"(0|-?[1-9][0-9]{0,4}) " * 3
     + r"(0|[1-9][0-9]{0,4}) " * 7
     + r"([A-Z_]{1,24})"
@@ -34,10 +34,8 @@ def _line(code, phase, pos, counts, total, index, enabled):
         return counts == (other if phase == "ALIGN" else tuple(t - n for t, n in zip(total, other)))
     if pos != model.line_pose(code, index):
         return False
-    # U3V1's 16 tables have no reversals WITHIN the feed. J3 may reverse
-    # between alignment and feed, so abs(p3) alone would undercount.
-    start = model.line_pose(code, 0)
-    outbound = tuple(abs(a) + abs(b - a) for a, b in zip(start, pos))
+    # Net displacement undercounts steps when an axis reverses mid-feed.
+    outbound = model.outbound_counts(code, index)
     if phase == "BACK":
         return counts == tuple(t - n for t, n in zip(total, outbound))
     return counts == outbound and (phase == "FEED" or index == last)
@@ -65,13 +63,13 @@ def _axis(code, phase, pos, counts, total, enabled):
     }.get(phase, False)
 
 
-def _valid(phase, code, ticket, fields, reason):
+def _valid(phase, code, ticket, fields, reason, firmware):
     pos, counts = fields[:3], fields[3:6]
     pwm, index, ms, enabled = fields[6:]
     if code == "NONE":
         return (not any(fields) and ticket == "00000000"
                 and ((phase == "IDLE" and reason == "IDLE") or phase == "FAULT"))
-    if code not in model.CODES or not int(ticket, 16) % 2:
+    if code not in model.SUPPORTED[firmware] or not int(ticket, 16) % 2:
         return False
     if phase == "FAULT":
         # Report the original board fault even when its cause was a bad count.
@@ -96,15 +94,15 @@ def _valid(phase, code, ticket, fields, reason):
     return _axis(code, phase, pos, counts, total, enabled)
 
 
-def decode(line: str) -> dict:
+def decode(line: str, firmware="U3V1") -> dict:
     match = _FRAME.fullmatch(line)
-    if not match:
-        raise ValueError("请核对 XH09 U3V1 固件与串口回执格式。")
-    phase, code, ticket, *raw, reason = match.groups()
+    if not match or match[1] != firmware:
+        raise ValueError(f"请核对 XH09 {firmware} 固件与串口回执格式。")
+    _, phase, code, ticket, *raw, reason = match.groups()
     fields = tuple(map(int, raw))
-    if not _valid(phase, code, ticket, fields, reason):
-        raise ValueError("U3V1 阶段、票号、计数、几何帧或输出与预设不一致。")
-    return dict(zip(_FIELDS, fields), firmware="U3V1", phase=phase, code=code, ticket=ticket,
+    if not _valid(phase, code, ticket, fields, reason, firmware):
+        raise ValueError(f"{firmware} 阶段、票号、计数、几何帧或输出与预设不一致。")
+    return dict(zip(_FIELDS, fields), firmware=firmware, phase=phase, code=code, ticket=ticket,
                 reason=reason, holding=False)
 
 
@@ -123,28 +121,28 @@ def check_motion(previous, data):
     """Sampling can skip stages. Never allow time, progress or a ticket to rewind."""
     phase, before = data["phase"], previous["phase"]
     if data["code"] != previous["code"] or data["ticket"] != previous["ticket"]:
-        raise ValueError("U3V1 动作或票号改变。")
+        raise ValueError("U3 动作或票号改变。")
     if phase in ("IDLE", "ARM", "FAULT") or before in ("IDLE", "FAULT", "DONE"):
-        raise ValueError("U3V1 运动状态异常。")
+        raise ValueError("U3 运动状态异常。")
     if before == "ARM":
         if phase == "DONE":
-            raise ValueError("U3V1 未收到动作执行回执。")
+            raise ValueError("U3 未收到动作执行回执。")
         return
     # A final tick 250 us after the last K may freeze the same integer ms.
     if data["ms"] < previous["ms"] or (phase != "DONE" and data["ms"] == previous["ms"]):
-        raise ValueError("U3V1 动作计时停滞或回退。")
+        raise ValueError("U3 动作计时停滞或回退。")
     for p, n in zip(_POS, _COUNTS):
         if data[n] - previous[n] < abs(data[p] - previous[p]):
-            raise ValueError("U3V1 累计脉冲回退或不足。")
+            raise ValueError("U3 累计脉冲回退或不足。")
     if phase == "DONE":
         return
     if _rank(data) < _rank(previous):
-        raise ValueError("U3V1 动作阶段回退。")
+        raise ValueError("U3 动作阶段回退。")
     if phase == before:
         if ((phase == "FEED" and data["index"] < previous["index"])
                 or (phase == "BACK" and data["index"] > previous["index"])):
-            raise ValueError("U3V1 几何帧顺序异常。")
+            raise ValueError("U3 几何帧顺序异常。")
         if data["pwm"] and previous["pwm"]:
             delta = data["pwm"] - previous["pwm"]
             if (phase == "CLOSE" and delta > 0) or (phase == "OPEN" and delta < 0):
-                raise ValueError("U3V1 夹爪 PWM 方向异常。")
+                raise ValueError("U3 夹爪 PWM 方向异常。")

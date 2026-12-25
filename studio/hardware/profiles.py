@@ -46,7 +46,7 @@ def default_profile(device_id, joints):
         if schema:
             result["joints"][name] = schema.parameters(name)
             continue
-        integrated = device_id == "xh09_u3" and name in ("J1", "J2")
+        integrated = device_id in ("xh09_u3", "xh09_u3_v2") and name in ("J1", "J2")
         if bench or integrated:
             hardware, short, long, search = profile_xh09.parameters(name)
             if integrated:
@@ -58,7 +58,7 @@ def default_profile(device_id, joints):
                         threshold_deg=20., search_deg_s=search, accel_ms=200., decel_ms=200.)
         if integrated:
             planning.update(accel_ms=1000., decel_ms=1000.)
-        if device_id in ("xh09_wg2", "xh09_u3") and name == "J3":
+        if device_id in ("xh09_wg2", "xh09_u3", "xh09_u3_v2") and name == "J3":
             # Equivalent output increment. This offline preview never sends an interval.
             hardware = dict(step_deg=360/4096, microsteps=1, ratio=1.)
             planning.update(short_ms=2., long_ms=2., long_curve="trapezoid",

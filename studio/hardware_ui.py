@@ -11,11 +11,16 @@ from .hardware.d2f_model import ELBOW_ACTION, ELBOW_ID, elbow_capabilities, resu
 from .hardware import u3_model, wg2_model
 
 
-def _u3_plan(operation, values, text):
+def _u3_plan(operation, values, text, firmware):
     if operation in ("u3_line", "u3_grasp"):
-        xyw = u3_model.feed_preview(operation, values)
+        xyw = u3_model.feed_preview(operation, values, firmware)
         note = "u3_cube" if operation == "u3_grasp" else "u3_empty"
-        return text("u3_plan").format(*xyw) + "\n" + text(note)
+        if firmware == "U3V2" and operation == "u3_grasp":
+            note = "u3_empty_cycle"
+        parts = [text("u3_plan").format(*xyw), text(note)]
+        if firmware == "U3V2":
+            parts.append(text("u3_bearing_hint"))
+        return "\n".join(parts)
     if operation == "u3_j2" and values["angle"] == 90:
         return text("d2f_span_prompt")
     angle = values["angle"]
@@ -51,7 +56,8 @@ def confirm_motion(parent, service, operation, params, language="zh"):
         if operation.startswith("u3_"):
             fields.append(tr("u3_limits", language))
             if not span:
-                fields.append(_u3_plan(operation, params, lambda key: tr(key, language)))
+                fields.append(_u3_plan(operation, params, lambda key: tr(key, language),
+                                       service.capabilities()["firmware"]))
         detail = "\n".join([tr(operation, language), *fields, "", tr(prompt, language),
                             tr("safety", language)])
         if not _ask(parent, title, detail):
@@ -255,6 +261,9 @@ class DevicePanel(W.QDialog):
         description = self.service.capabilities()["motion_modes"].get(action, {})
         for name, spec in description.get("fields", {}).items():
             field = make_field(name, spec, self.text)
+            if name == "bearing" and isinstance(field, W.QSpinBox):
+                field.setWrapping(True)
+                field.valueChanged.connect(self.refresh)
             self.fields[name] = field
             self.form.addRow(self.text(spec.get("label", name)), field)
             if description.get("hold") == "group":
@@ -460,12 +469,12 @@ class DevicePanel(W.QDialog):
             valid = mode and allowed(mode, {k: read_field(v) for k, v in self.fields.items()})
             if not valid:
                 self.limits.setText(self.text("invalid")+"\n"+self.limits.text())
-            elif caps["id"] in (wg2_model.ID, u3_model.ID):
+            elif caps["id"] in (wg2_model.ID, u3_model.ID, u3_model.V2_ID):
                 operation = self.action.currentData()
                 self.buttons["start"].setText(self.text(operation))
                 if operation.startswith("u3_"):
                     values = {key: read_field(field) for key, field in self.fields.items()}
-                    info = _u3_plan(operation, values, self.text)
+                    info = _u3_plan(operation, values, self.text, caps["firmware"])
                 elif operation == "wg_wrist":
                     direction = self.text("wg_" + read_field(self.fields["direction"]))
                     n = wg2_model.ANGLES[read_field(self.fields["angle"])]

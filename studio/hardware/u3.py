@@ -14,12 +14,25 @@ def _cancelled(cancel):
 
 
 class U3Driver:
+    firmware = "U3V1"
     idle_poll_s = .25
     hold_poll_s = .04
-    capabilities = staticmethod(model.capabilities)
-    presets = staticmethod(model.presets)
-    validate = staticmethod(model.validate)
-    observation = staticmethod(model.observation)
+
+    @classmethod
+    def capabilities(cls):
+        return model.capabilities(cls.firmware)
+
+    @classmethod
+    def presets(cls):
+        return model.presets(cls.firmware)
+
+    @classmethod
+    def validate(cls, action, params, holding):
+        return model.validate(action, params, holding, cls.firmware)
+
+    @classmethod
+    def observation(cls, action, params, data):
+        return model.observation(action, params, data, cls.firmware)
 
     def __init__(self, port, log=lambda direction, text: None):
         self.port, self.log = port, log
@@ -61,36 +74,36 @@ class U3Driver:
             raise RuntimeError("串口尚未连接。")
         packet = (command + "\n").encode("ascii")
         if self._link.write(packet) != len(packet):
-            raise OSError("U3V1 串口写入不完整。")
+            raise OSError(f"{self.firmware} 串口写入不完整。")
         self.log("tx", command)
         raw = self._link.read_until(b"\n", size=150)
         line = raw.removesuffix(b"\n").removesuffix(b"\r").decode("ascii", errors="replace")
         self.log("rx", line)
         if not raw.endswith(b"\n"):
-            raise TimeoutError("U3V1 未收到完整回执。")
-        if line.startswith("XH09 ") and not line.startswith("XH09 U3V1 "):
+            raise TimeoutError(f"{self.firmware} 未收到完整回执。")
+        if line.startswith("XH09 ") and not line.startswith(f"XH09 {self.firmware} "):
             self._owned = None
-            raise RuntimeError("串口固件不匹配，请核对 U3V1 设备。")
-        return decode(line)
+            raise RuntimeError(f"串口固件不匹配，请核对 {self.firmware} 设备。")
+        return decode(line, self.firmware)
 
     def _sample(self, command):
         data = self._request(command)
         if data["phase"] == "FAULT":
             self._owned = None
-            raise RuntimeError(f"U3V1 故障 {data['reason']}，请断开 12 V 后核对机械臂与夹爪。")
+            raise RuntimeError(f"{self.firmware} 故障 {data['reason']}，请断开 12 V 后核对机械臂与夹爪。")
         return data
 
     def status(self):
         data = self._sample("?")
         if data["phase"] not in ("IDLE", "DONE"):
-            raise RuntimeError("U3V1 已有动作或准备票号，不能接管。")
+            raise RuntimeError(f"{self.firmware} 已有动作或准备票号，不能接管。")
         if self._last is not None and self._last != data:
-            raise RuntimeError("U3V1 空闲状态发生变化，可能已复位，请断电核对位置。")
+            raise RuntimeError(f"{self.firmware} 空闲状态发生变化，可能已复位，请断电核对位置。")
         self._last = data.copy()
         return data
 
     def hold(self, cancel):
-        raise ValueError("U3V1 不支持独立保持。")
+        raise ValueError(f"{self.firmware} 不支持独立保持。")
 
     def release(self):
         # STOP latches a board fault. Idle release only verifies zero output.
@@ -107,14 +120,14 @@ class U3Driver:
         try:
             reply = self._request("STOP")
             if reply["phase"] != "FAULT" or (reply["code"], reply["ticket"]) != owned:
-                raise RuntimeError("U3V1 中止回执不匹配。")
+                raise RuntimeError(f"{self.firmware} 中止回执不匹配。")
         except Exception as exc:
             raise RuntimeError(f"{error} 未确认停发，请立即切断 12 V。") from exc
-        raise RuntimeError(f"{error} U3V1 已锁定 {reply['reason']}，断开 12 V 后核对位置。") from error
+        raise RuntimeError(f"{error} {self.firmware} 已锁定 {reply['reason']}，断开 12 V 后核对位置。") from error
 
     def execute(self, action, params, cancel, progress):
         self.validate(action, params, False)
-        code = model.code_for(action, params)
+        code = model.code_for(action, params, self.firmware)
         _cancelled(cancel)
         # Populate the feed cache before the handshake and heartbeat deadlines.
         model.expected_counts(code)
@@ -125,7 +138,7 @@ class U3Driver:
         ticket = previous["ticket"]
         if (previous["phase"] != "ARM" or previous["code"] != code
                 or ticket in self._tickets or time.monotonic() - prepared >= .4):
-            raise RuntimeError("U3V1 准备票号异常、重复或过期，未发送 GO。")
+            raise RuntimeError(f"{self.firmware} 准备票号异常、重复或过期，未发送 GO。")
         self._tickets.add(ticket)
         _cancelled(cancel)
         self._owned = (code, ticket)  # GO might succeed even if the reply is lost.
@@ -145,15 +158,19 @@ class U3Driver:
                     return data
                 _cancelled(cancel)
                 if time.monotonic() >= deadline:
-                    raise TimeoutError("U3V1 动作超时。")
+                    raise TimeoutError(f"{self.firmware} 动作超时。")
                 progress(data.copy())
                 previous = data
                 cancel.wait(self.hold_poll_s)
                 _cancelled(cancel)
                 if time.monotonic() - issued >= .2:
-                    raise TimeoutError("U3V1 心跳超时，不重启运动。")
+                    raise TimeoutError(f"{self.firmware} 心跳超时，不重启运动。")
                 command = "K " + ticket
         except Exception as error:
             if self._owned:
                 self._abort(error)
             raise
+
+
+class U3V2Driver(U3Driver):
+    firmware = "U3V2"
