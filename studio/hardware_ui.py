@@ -8,7 +8,20 @@ from .hardware_fields import make_field, read_field
 from .hardware.contracts import DeviceError
 from .hardware_text import tr, THEMES
 from .hardware.d2f_model import ELBOW_ACTION, ELBOW_ID, elbow_capabilities, result_values
-from .hardware import wg2_model
+from .hardware import u3_model, wg2_model
+
+
+def _u3_plan(operation, values, text):
+    if operation in ("u3_line", "u3_grasp"):
+        xyw = u3_model.feed_preview(operation, values)
+        note = "u3_cube" if operation == "u3_grasp" else "u3_empty"
+        return text("u3_plan").format(*xyw) + "\n" + text(note)
+    if operation == "u3_j2" and values["angle"] == 90:
+        return text("d2f_span_prompt")
+    angle = values["angle"]
+    return text("u3_joint_plan").format("5.14" if angle == 5 else angle,
+                                        text("u3_t" if angle < 20 else "u3_q"),
+                                        4 if angle == 15 else 2.5)
 
 
 def _ask(parent, title, detail):
@@ -33,8 +46,12 @@ def confirm_motion(parent, service, operation, params, language="zh"):
     if not rules:
         return False
     for rule in rules:
-        span = operation == ELBOW_ACTION and params.get("angle") == 90
+        span = operation in (ELBOW_ACTION, "u3_j2") and params.get("angle") == 90
         prompt = "d2f_span_prompt" if span else rule["prompt"]
+        if operation.startswith("u3_"):
+            fields.append(tr("u3_limits", language))
+            if not span:
+                fields.append(_u3_plan(operation, params, lambda key: tr(key, language)))
         detail = "\n".join([tr(operation, language), *fields, "", tr(prompt, language),
                             tr("safety", language)])
         if not _ask(parent, title, detail):
@@ -296,6 +313,13 @@ class DevicePanel(W.QDialog):
         paired = caps.get("diagnostic") == "mt6701_pair"
         data = status["telemetry"]
         rows = []
+        if caps.get("diagnostic") == "u3" and data and data.get("code") != "NONE":
+            if not status["action"]:
+                rows.append(self.text("wg_past"))
+            angles = (data["p1"] * 360 / 11200, 90 + data["p2"] * 360 / 11200, data["p3"] * 360 / 4096)
+            rows.append(self.text("u3_angles").format(*angles))
+            rows.append(self.text("u3_steps").format(sum(angles) % 180, data["index"], data["pwm"]))
+            rows.append(self.text("u3_counts").format(data["n1"], data["n2"], data["n3"]))
         if caps.get("diagnostic") == "wg2" and data and data.get("code") != "NONE":
             if not status["action"]:
                 rows.append(self.text("wg_past"))
@@ -436,10 +460,13 @@ class DevicePanel(W.QDialog):
             valid = mode and allowed(mode, {k: read_field(v) for k, v in self.fields.items()})
             if not valid:
                 self.limits.setText(self.text("invalid")+"\n"+self.limits.text())
-            elif caps["id"] == wg2_model.ID:
+            elif caps["id"] in (wg2_model.ID, u3_model.ID):
                 operation = self.action.currentData()
                 self.buttons["start"].setText(self.text(operation))
-                if operation == "wg_wrist":
+                if operation.startswith("u3_"):
+                    values = {key: read_field(field) for key, field in self.fields.items()}
+                    info = _u3_plan(operation, values, self.text)
+                elif operation == "wg_wrist":
                     direction = self.text("wg_" + read_field(self.fields["direction"]))
                     n = wg2_model.ANGLES[read_field(self.fields["angle"])]
                     info = self.text("wg_wrist_plan").format(direction, n, wg2_model.trip_seconds(n))
