@@ -8,6 +8,7 @@ from .hardware_fields import make_field, read_field
 from .hardware.contracts import DeviceError
 from .hardware_text import tr, THEMES
 from .hardware.d2f_model import ELBOW_ACTION, ELBOW_ID, elbow_capabilities, result_values
+from .hardware import wg2_model
 
 
 def _ask(parent, title, detail):
@@ -295,6 +296,13 @@ class DevicePanel(W.QDialog):
         paired = caps.get("diagnostic") == "mt6701_pair"
         data = status["telemetry"]
         rows = []
+        if caps.get("diagnostic") == "wg2" and data and data.get("code") != "NONE":
+            if not status["action"]:
+                rows.append(self.text("wg_past"))
+            if data["code"] in wg2_model.WRIST:
+                rows.append(self.text("wg_status").format(data["pos"] * 360 / 4096, data["steps"]))
+            else:
+                rows.append(self.text("wg_servo").format(data["pwm"]))
         raw = data.get("firmware") == "D2F7"
         if paired and (status.get("sensor_deg") or raw):
             if self.key == "hardware":
@@ -399,7 +407,9 @@ class DevicePanel(W.QDialog):
             self.buttons["connect"].setEnabled(state != "stopping")
             self.buttons["enable"].setText(self.text("disable" if status["enabled"] else "enable"))
             self.buttons["enable"].setEnabled(status["enabled"] or state == "connected")
-            self.buttons["script"].setEnabled(manual and state == "connected" and not self.host.runner.active)
+            self.buttons["script"].setVisible(not caps.get("manual_only"))
+            self.buttons["script"].setEnabled(not caps.get("manual_only") and manual
+                                              and state == "connected" and not self.host.runner.active)
             version = self.text("verified" if active or state == "running" else "expected")
             link = " · ".join(str(caps[k]) for k in ("name", "kind", "transport", "baud") if caps[k] is not None)
             self.capability.setText(link + "\n" + version + " " + d.get("firmware", caps["firmware"]) + " · "
@@ -426,6 +436,16 @@ class DevicePanel(W.QDialog):
             valid = mode and allowed(mode, {k: read_field(v) for k, v in self.fields.items()})
             if not valid:
                 self.limits.setText(self.text("invalid")+"\n"+self.limits.text())
+            elif caps["id"] == wg2_model.ID:
+                operation = self.action.currentData()
+                self.buttons["start"].setText(self.text(operation))
+                if operation == "wg_wrist":
+                    direction = self.text("wg_" + read_field(self.fields["direction"]))
+                    n = wg2_model.ANGLES[read_field(self.fields["angle"])]
+                    info = self.text("wg_wrist_plan").format(direction, n, wg2_model.trip_seconds(n))
+                else:
+                    info = self.text(operation + "_plan")+"\n"+self.text("wg_pwm_note")
+                self.limits.setText(info+"\n"+self.limits.text())
             elif mode.get("hold") == "group":
                 angle = str(read_field(self.fields["angle"]))
                 plan = mode["options"][angle]
@@ -458,4 +478,5 @@ class DevicePanel(W.QDialog):
         self._measurements(status, caps)
         for key in ("release", "stop"):
             if key in self.buttons:
+                self.buttons[key].setVisible(key in caps["actions"])
                 self.buttons[key].setEnabled((active or state == "running") and key in caps["actions"])

@@ -53,6 +53,11 @@ def default_profile(device_id, joints):
             short, long, search = 20., 10., 10.
         planning = dict(short_curve="trapezoid", short_ms=short, long_curve="quintic", long_ms=long,
                         threshold_deg=20., search_deg_s=search, accel_ms=200., decel_ms=200.)
+        if device_id == "xh09_wg2" and name == "J3":
+            # Equivalent output increment. This offline preview never sends an interval.
+            hardware = dict(step_deg=360/4096, microsteps=1, ratio=1.)
+            planning.update(short_ms=2., long_ms=2., long_curve="trapezoid",
+                            search_deg_s=360/4096/.002)
         result["joints"][name] = dict(hardware=hardware, planning=planning, measured=dict(average_deg_s=None))
     validate_profile(result, device_id, names)
     return result

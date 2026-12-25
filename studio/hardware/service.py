@@ -78,8 +78,9 @@ class HardwareService:
     def status(self):
         with self._cv:
             mask = self._sample["telemetry"].get("enabled")
+            drives = self._caps.get("drive_names", self._caps["joints"])
             active = None if mask is None else [
-                name for i, name in enumerate(self._caps["joints"]) if mask & (1 << i)]
+                name for i, name in enumerate(drives) if mask & (1 << i)]
             return dict(state=self._state.value, device_id=self._caps["id"], port=self._driver.port,
                         is_mock=self._caps["is_mock"], connection_id=self._connection,
                         active_drives=active, planar_axes=list(self._caps.get("planar_axes", [])),
@@ -196,6 +197,8 @@ class HardwareService:
         """A non-serializable grant for a single script run, never passed to the child."""
         with self._cv:
             self._check_owner(None)
+            if self._caps.get("manual_only"):
+                raise DeviceError("unsupported")
             if self._state != State.CONNECTED:
                 raise DeviceError("busy")
             self._owner = object()
