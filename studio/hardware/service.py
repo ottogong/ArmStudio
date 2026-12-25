@@ -24,7 +24,7 @@ def _operation():
 
 def _empty():
     return dict(telemetry={}, commanded_deg={}, measured_deg={}, commanded_mm={}, measured_mm={},
-                sample_time_s=None, aligned=False, pulses={},
+                sample_time_s=None, aligned=False, pulses={}, measurement_source="",
                 host_s=None, action="", params={}, motion_id="")
 
 
@@ -49,6 +49,7 @@ class HardwareService:
             if self._thread is not None:
                 raise DeviceError("busy")
             self._driver = driver
+            self._outcomes = deque(maxlen=100)
             self._caps = deepcopy(driver.capabilities())
             self._profile_key = self._caps["id"], tuple(self._caps["joints"])
             if self._profile_key not in self._profiles:
@@ -120,6 +121,12 @@ class HardwareService:
         with self._cv:
             return self._sequence
 
+    def outcomes(self):
+        """Completed motions on this connection, surviving release and panel changes."""
+        with self._cv:
+            rows = tuple(self._outcomes)
+        return deepcopy(rows)
+
     def recent_events(self, wire, limit, since):
         with self._cv:
             rows = list(islice(reversed(self._records), limit))
@@ -150,6 +157,7 @@ class HardwareService:
             if self._thread is not None:
                 raise DeviceError("busy")
             self._clear(State.CONNECTING)
+            self._outcomes.clear()
             self._connection = uuid4().hex
             self._job = self._halt = None
             self._closing = False
@@ -341,6 +349,8 @@ class HardwareService:
             with self._cv:
                 if not self._halt:
                     self._observe(data)
+                    if action != "hold":
+                        self._outcomes.append((action, params, self._sample["telemetry"]))
                     self._job = None
                     future.set_result(self.status())
 

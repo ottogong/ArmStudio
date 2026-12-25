@@ -7,6 +7,7 @@ from ..board_feedback import MAX_AGE
 from ..record_metadata import metadata
 from ..encoder_pose import _signature
 from .contracts import DeviceState
+from . import d2f_model
 
 
 SOURCES = ("target", "simulation", "commanded", "measured")
@@ -78,7 +79,18 @@ def normalize(row):
         frame["pulses"] = {}
     # A second, explicitly shared sensor may still be fresh when the motion board is offline.
     board = bool(frame["board_id"])
-    if board:
+    frame.pop("sensor_deg", None)
+    if frame["device_id"] == d2f_model.ID and not board:
+        # Recompute on import as well. An old snapshot or a JSONL-provided
+        # measured_deg must never turn into a live joint observation.
+        received = frame.get("received_host_s")
+        fresh = received is None or 0 <= frame["host_s"] - received <= MAX_AGE
+        verified = (frame["state"] in ACTIVE and bool(frame["connection_id"]) and fresh
+                    and frame.get("is_mock") is False)
+        frame.update(d2f_model.observation(frame["action"], frame.get("params"), telemetry if verified else {}))
+        frame["commanded_mm"] = frame["measured_mm"] = {}
+        frame["measured_axes"] = ["J1"]
+    elif board:
         frame["measured_mm"] = {}
         if (frame.get("board_status") not in ("fresh", "partial") or
                 frame.get("board_ms") is None or frame.get("age_s") is None or frame["age_s"] > MAX_AGE):
@@ -101,6 +113,7 @@ def normalize(row):
 
 def units(frame):
     result = {n: "deg" for s in SOURCES for n in frame[s+"_deg"]}
+    result.update({n: "deg" for n in frame.get("sensor_deg", {})})
     result.update({n: "mm" for s in SOURCES for n in frame[s+"_mm"]})
     result.update(frame.get("axis_units", {}))
     return result
@@ -139,7 +152,8 @@ class Observer:
                                     if state["joints"][n]["kind"] == "hinge"}
             frame[source+"_mm"] = {n: q * 1000 for n, q in values.items()
                                    if state["joints"][n]["kind"] == "slide"}
-        if board.get("connection_id") and not (status["is_mock"] and status["state"] in ACTIVE):
+        if board.get("connection_id") and not (
+                (status["is_mock"] or status["device_id"] == d2f_model.ID) and status["state"] in ACTIVE):
             info = board.get("calibration_info") or {}
             valid = board["calibration"] == "selected" and info.get("model_sha256") == self.signature
             measured = {n: degrees(item["joint_rad"]) for n, item in board["axes"].items()
@@ -184,6 +198,14 @@ class Projection:
             return {}
         # A recorded simulation pose supplies the wrist / gripper context if available.
         context = {n: v for n, v in frame["simulation_si"].items() if n in self.reference}
+        if (source == "measured" and frame["device_id"] == d2f_model.ID and not frame["board_id"]
+                and frame["commanded_deg"].get("J2") == 90.):
+            # The J2 direction has not been calibrated. Show the fixed fixture
+            # angle in the overlay only, never in measured data or the CSV.
+            if ("J2" not in joints or joints["J2"].kind != "hinge" or "J2" in self.engine._coupling
+                    or not joints["J2"].minimum <= radians(90) <= joints["J2"].maximum):
+                return {}
+            context["J2"] = radians(90)
         return {**self.reference, **context, **values}
 
     def xy(self, frame, source):
@@ -225,6 +247,7 @@ class Trace:
         self.breaks = set()
         names = set()
         self.axis_units = {}
+        self.has_sensors = False
         for row in records:
             if row.get("event") not in ("sample", "fault", "disconnected"):
                 continue
@@ -243,6 +266,7 @@ class Trace:
             else:
                 self.times.append(0.)
             self.frames.append(frame)
+            self.has_sensors |= bool(frame.get("sensor_deg"))
             self.axis_units.update(units(frame))
             names.update(self.axis_units)
             names.update(frame["pulses"])
@@ -252,6 +276,8 @@ class Trace:
 
     def values(self, source, axis, metric, unit=None):
         unit = unit or self.axis_units.get(axis, "deg")
+        if metric == "sensor":
+            return [f.get("sensor_deg", {}).get(axis) for f in self.frames]
         if metric == "pulses":
             return [f["pulses"].get(axis) for f in self.frames]
         if metric == "error":

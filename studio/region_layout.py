@@ -15,6 +15,7 @@ PRESETS = {
     "场景与虚拟仪器": ["H", .45, "view", "instruments"],
     "视觉清洗与场景": ["H", .64, "desk_cv", "view"],
     "实机控制": ["H", .29, "hardware", ["H", .45, "hardware_motion", "view"]],
+    "关节实测": ["H", .235, "hardware", ["H", .39, "hardware_motion", "hardware_feedback"]],
     "运动与反馈": ["H", .48, "hardware_profile", "hardware_feedback"],
     "批量实验": "experiments",
     "传动与控制实验室": "drive_lab",

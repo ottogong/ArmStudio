@@ -8,7 +8,7 @@ DESCRIPTION = ("D2V15 固定模型\nJ1 0°、J2 90°，J1 分程 B 从 90° 返�
 
 
 def compatible(device_id, joints):
-    return device_id in DEVICE_IDS and tuple(joints) == JOINTS
+    return (device_id in DEVICE_IDS or device_id == "xh09_feedback") and tuple(joints) == JOINTS
 
 
 def parameters(name):

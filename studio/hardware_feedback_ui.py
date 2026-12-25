@@ -58,7 +58,7 @@ class Curves(W.QWidget):
             if trace is None:
                 continue
             for source in sources:
-                if metric in ("pulses", "error") and source != ("commanded" if metric == "pulses" else "measured"):
+                if metric in ("pulses", "error", "sensor") and source != ("commanded" if metric == "pulses" else "measured"):
                     continue
                 if self.xy:
                     # Bound FK work on long experiments. A break or an absent observation ends a stroke.
@@ -146,7 +146,8 @@ class HardwareFeedbackDialog(W.QDialog):
         self.service = service
         self.preview = None
         self.a = self.b = self.playing = self.capture = None
-        self.recent = deque(maxlen=160)
+        self._engaged = False
+        self.recent = deque(maxlen=400)  # ~32 s, a full S90 round trip at the 80 ms display cadence
         root = W.QVBoxLayout(self)
 
         def buttons(*entries):
@@ -385,6 +386,11 @@ class HardwareFeedbackDialog(W.QDialog):
         if self.observer.engine is not self.observer.session.engine:
             self.rebind(self.observer.session)
             return
+        if self.a is not None:
+            current = self.service.status()
+            engaged = not current["is_mock"] and bool(current["active_drives"])
+            if self._engaged != engaged:
+                self.refresh()
         if self.a is None:
             frame = self.observer.snapshot(first=self.capture == [])
             self.recent.append(frame)
@@ -425,13 +431,28 @@ class HardwareFeedbackDialog(W.QDialog):
                 self.axis.addItems(names)
                 self.axis.setCurrentText(current)
         unit = axis_units.get(self.axis.currentText(), "deg")
+        sensors = (any(t.has_sensors for t in (self.a, self.b) if t) if self.a else
+                   self.service.capabilities().get("diagnostic") == "mt6701_pair")
         with C.QSignalBlocker(self.metric_box):
-            for i, metric in enumerate(METRICS):
+            sensor_index = self.metric_box.findData("sensor")
+            if sensors and sensor_index < 0:
+                self.metric_box.addItem(self.label("sensor"), "sensor")
+            elif not sensors and sensor_index >= 0:
+                if self.metric_box.currentIndex() == sensor_index:
+                    self.metric_box.setCurrentIndex(0)
+                self.metric_box.removeItem(sensor_index)
+            for i in range(self.metric_box.count()):
+                metric = self.metric_box.itemData(i)
                 key = "diff" if metric == "error" else metric
-                suffix = "_mm" if unit == "mm" and metric not in ("pulses", "xy") else ""
+                suffix = "_mm" if unit == "mm" and metric not in ("pulses", "xy", "sensor") else ""
                 self.metric_box.setItemText(i, self.label(key + suffix))
         state = tr(frame["state"], self.language)
         phase = frame["telemetry"].get("phase", "")
+        if self.a is not None:
+            current = self.service.status()
+            self._engaged = not current["is_mock"] and bool(current["active_drives"])
+            if self._engaged:
+                title = tr("d2f_caution", self.language)+"\n"+title
         self.mode.setText(f"{title}    {tr(frame['device_id'], self.language)} · {state} {tr(frame['action'], self.language)} {phase}")
         board = frame.get("board_ms")
         clock = self.label("relative" if frame.get("clock") == "host_elapsed" else "host")
@@ -445,6 +466,8 @@ class HardwareFeedbackDialog(W.QDialog):
             reasons.append(self.label("unknown"))
         if frame["measurement_source"] == "mock":
             reasons.append(self.label("mock"))
+        elif frame.get("sensor_deg"):
+            reasons.append(self.label("sensor_note"))
         elif frame["measurement_source"]:
             reasons.append(self.label("encoder", source=frame["measurement_source"]))
         if not positions(frame, "measured"):
@@ -454,7 +477,8 @@ class HardwareFeedbackDialog(W.QDialog):
             reasons.append(self.label("hidden", sources=", ".join(hidden)))
         if frame.get("planar_axes"):
             reasons.append(self.label("planar"))
-        reasons.append(self.label("projection"))
+        if not frame.get("sensor_deg"):
+            reasons.append(self.label("projection"))
         self.note.setText(" ".join(reasons))
         if self.table.rowCount() != len(names):
             self.table.setRowCount(len(names))

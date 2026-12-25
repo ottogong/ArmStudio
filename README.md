@@ -1,4 +1,6 @@
-# ArmStudio V3.6.0 机器人工作台
+# ArmStudio V3.6.1 机器人工作台
+
+**布局方案 → 关节实测**　新增 [XH09 双编码器](docs/XH09反馈.md) 的 J1 固定往返与反馈回放。实机需要匹配的 D2F2 或 D2F3 台架固件和装配。公开版本只提供上位机与离线测试。
 
 **第一次试用 Python 工具**　选择 **项目 → 新建实验 → 写自己的 Python**，打开 `scripts/python_lab/demo.py`。按 F12 查看函数实现，右击行号设条件断点，按 F5 运行。在 **工具 → Python 工程工具** 中运行单元测试、查看函数耗时或创建独立环境。[跟着示例练习](docs/Python开发入门.md) · [语言服务](docs/Python语言服务.md) · [断点与监视](docs/Python断点与监视.md) · [工程环境与包](docs/Python工程工具.md)
 

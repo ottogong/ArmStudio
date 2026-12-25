@@ -1,13 +1,17 @@
 """JSONL adapters for service events, observer snapshots and existing lab captures."""
 import csv
+from datetime import datetime
 import json
 from math import radians
 import os
 from pathlib import Path
+import re
 from tempfile import NamedTemporaryFile
 
 from .. import encoder_history
 from ..board_feedback import AXES, unique_fields
+from . import d2f_model
+from .d2f_protocol import GOALS
 from .feedback import SOURCES, Trace, units
 
 
@@ -58,7 +62,74 @@ def _legacy_line(entry, index):
                    action="test_line", params=params, telemetry=data, **observation)
 
 
+class _FeedbackRuns:
+    """Standalone XH09_Feedback JSONL. Only a reply is a new observation.
+
+    The desktop logger writes one file for many connections. Its wall clock
+    labels are kept, but as with line.jsonl each motion gets its own time base.
+    No derivatives or interpolation across these boundaries.
+    """
+
+    def __init__(self):
+        self.run = None
+
+    def read(self, row, index):
+        key = row["firmware"], row["port"], row["mode"]
+        firmware, port, mode = key
+        if firmware not in ("D2F1", "D2F2", "D2F3"):
+            raise ValueError("不支持的 XH09 反馈版本")
+        event = row["event"]
+        if event != "reply":
+            # Start records contain the *preceding* pose. A terminal marker
+            # repeats the last reply or contains an invalid fault snapshot.
+            self.run = key if event == "start" else None
+            self.motion = f"feedback-{index}"
+            self.previous = None
+            return
+        if mode == "LOCK":
+            return
+        if (key != self.run or mode not in GOALS or
+                firmware == "D2F1" and mode not in ("PROBE", "RAMP", "QUINT")):
+            raise ValueError("反馈记录缺少对应的本次启动事件")
+        data = dict(row["status"], firmware=firmware)
+        if firmware == "D2F1":
+            data.update(group=0, remaining_ms=0)
+        phase, ticket, group = data["phase"], data["ticket"], data["group"]
+        phases = ("SETTLE", "OUT", "WAIT_OUT", "BACK", "WAIT_BACK", "DONE")
+        done = phase == "DONE"
+        if (not d2f_model.valid_sample(data) or data["mode"] != mode or phase not in phases
+                or data["reason"] != ("DONE" if done else "RUN")
+                or not re.fullmatch("[a-f0-9]{8}", ticket) or ticket == "00000000"
+                or group not in (0, 1) or data["enabled"] != int(group or not done)
+                or data["trim_out"] or data["trim_back"] or type(data["steps"]) is not int
+                or not 0 <= data["steps"] <= GOALS[mode]
+                or phase in ("SETTLE", "WAIT_BACK", "DONE") and data["steps"] != 0
+                or phase == "WAIT_OUT" and data["steps"] != GOALS[mode]):
+            raise ValueError("反馈记录的角度、脉冲或状态无效")
+        data.update(holding=bool(group), enabled=3 if data["enabled"] else 0)
+        at = datetime.fromisoformat(row["at"])
+        previous = self.previous
+        if previous is None:
+            self.origin = at
+        else:
+            if data == previous:
+                return
+            if (at < self.at or data["seq"] <= previous["seq"]
+                    or any(data[k] != previous[k] for k in ("ticket", "group", "errors"))
+                    or phases.index(phase) < phases.index(previous["phase"])
+                    or phase == "OUT" and data["steps"] < previous["steps"]
+                    or previous["phase"] == phase == "BACK" and data["steps"] > previous["steps"]):
+                raise ValueError("反馈记录的序号、时刻或动作不连续")
+        self.previous, self.at = data, at
+        state = ("holding" if group else "connected") if done else "running"
+        yield dict(event="sample", host_s=(at-self.origin).total_seconds(), clock="host_elapsed",
+                   timestamp=row["at"], connection_id=self.motion, motion_id=self.motion,
+                   device_id=d2f_model.ID, is_mock=False, port=port, state=state,
+                   action=d2f_model.ACTION, params={"confirmed": True}, telemetry=data)
+
+
 def _records(path):
+    feedback = _FeedbackRuns()
     with path.open("rb") as stream:
         before = os.fstat(stream.fileno())
         if before.st_size > 64 * 1024**2:
@@ -77,6 +148,8 @@ def _records(path):
                     return
                 if row.get("mode") == "line" and "samples" in row:
                     yield from _legacy_line(row, index)
+                elif str(row.get("firmware", "")).startswith("D2F") and "at" in row:
+                    yield from feedback.read(row, index)
                 else:
                     yield row
             except (KeyError, TypeError, AttributeError, RecursionError, OverflowError, ValueError) as exc:
@@ -99,6 +172,25 @@ def _cell(value):
     return value
 
 
+_SENSOR_FIELDS = ("firmware", "mode", "seq", "age_ms", "errors", "retries")
+_SENSOR_COLUMNS = (*(f"sensor_{k}" for k in _SENSOR_FIELDS), "sensor_port", "sensor_raw_deg",
+                   "j2_raw_drift_deg", "j1_peak_deg", "j1_out_deviation_deg", "j1_held_return_deg",
+                   "j1_released_return_deg", "j1_pull_in_deg")
+
+
+def _sensor_cells(frame, axis):
+    # Use normalized data as the validity gate, never fall back to stale raw packets.
+    raw = frame.get("sensor_deg", {}).get(axis)
+    if raw is None:
+        return [None]*len(_SENSOR_COLUMNS)
+    data = frame["telemetry"]
+    row = [data.get(k) for k in _SENSOR_FIELDS]
+    row.extend(("J5" if axis == "J1" else "J6", raw, data["drift"] if axis == "J2" else None))
+    result = d2f_model.result_values(data) if axis == "J1" else {}
+    row.extend(result.get(k) for k in ("peak", "deviation", "final", "released", "unheld"))
+    return row
+
+
 def _csv(stream, trace):
     writer = csv.writer(stream)
     metadata = ("timestamp", "host_s", "received_host_s", "sim_s", "board_ms", "age_s", "device_id",
@@ -106,15 +198,19 @@ def _csv(stream, trace):
                 "board_id", "board_segment", "model_sha256", "aligned", "sample_time_s")
     columns = [(source, metric) for source in SOURCES for metric in ("angle", "velocity", "acceleration")]
     suffix = dict(angle="", velocity="_s", acceleration="_s2")
+    sensors = any(f["device_id"] == d2f_model.ID for f in trace.frames)
     writer.writerow(["sample", "elapsed_s", *metadata, "phase", "joint", "position_unit",
                      *(f"{s}_{unit}{suffix[m]}" for unit in ("deg", "mm") for s, m in columns),
-                     "pulses", "measured_minus_commanded_deg", "measured_minus_commanded_mm"])
+                     "pulses", "measured_minus_commanded_deg", "measured_minus_commanded_mm",
+                     *(_SENSOR_COLUMNS if sensors else ())])
     for axis in trace.joints or [""]:
         curves = [trace.values(s, axis, m, unit) for unit in ("deg", "mm") for s, m in columns]
         for i, frame in enumerate(trace.frames):
             values = [i, trace.times[i], *(frame.get(key) for key in metadata), frame["telemetry"].get("phase"),
                       axis, units(frame).get(axis), *(curve[i] for curve in curves), frame["pulses"].get(axis),
                       frame["error_deg"].get(axis), frame["error_mm"].get(axis)]
+            if sensors:
+                values.extend(_sensor_cells(frame, axis))
             writer.writerow(map(_cell, values))
 
 
