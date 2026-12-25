@@ -3,12 +3,17 @@ import csv
 import json
 import sys
 from datetime import datetime, timedelta
-from math import isclose
+from math import isclose, radians
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import perf_counter
+from types import SimpleNamespace
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from studio.control import Session
+from studio.hardware.feedback import Observer, Projection
 from studio.hardware.feedback_io import load_trace, save_trace
 
 
@@ -37,6 +42,79 @@ def run(firmware, mode, count, hour):
         sample = dict(log, at=(start+timedelta(milliseconds=50*i)).isoformat(), status=status)
         yield dict(sample, event="reply")
     yield dict(sample, event="done")
+
+
+def check_elbow(tmp, read, shoulder):
+    # The J6 magnet can turn either way. The board reports positive travel
+    # once the sign is established. J5 remains a raw shoulder reading.
+    deg = 360/16384
+    samples = []
+    for angle, steps in ((5, 160), (15, 467), (45, 1400)):
+        target = 360*steps/11200
+        data = dict(shoulder["telemetry"], firmware="D2F4", mode=f"E{angle}", sign=-1,
+                    j1=2500*deg, j2=7199*deg, drift=-2*deg, delta=deg,
+                    peak=(round(target/deg)-1)*deg, final=deg, unheld=-3*deg, released=None)
+        samples.append(dict(event="sample", host_s=angle, state="holding", connection_id="elbow",
+                            motion_id=f"motion-{angle}", is_mock=False, device_id="xh09_elbow_feedback",
+                            action="test_j2_feedback", params=dict(angle=angle, confirmed=True), telemetry=data))
+    held = dict(samples[-1], host_s=46, action="hold", params=dict(confirmed=True),
+                telemetry=dict(data, mode="LOCK", reason="HELD", phase="HELD", sign=0,
+                               peak=None, final=None, unheld=2*deg))
+    released = dict(samples[-1], host_s=47, state="connected", action="", params={},
+                    telemetry=dict(data, group=0, holding=False, enabled=0, remaining_ms=0, released=2*deg))
+    stale = dict(samples[-1], host_s=48, state="fault")
+    trace = read([*samples, held, released, stale])
+    assert trace.frames[0]["measured_axes"] == ["J2"]
+    assert trace.frames[0]["measured_deg"] == {"J2": 90-deg}
+    assert not trace.frames[-1]["sensor_deg"]
+    outward = dict(samples[0]["telemetry"], phase="OUT", reason="RUN", delta=-8*deg, sign=0,
+                   ready=0, steps=5, peak=None, final=None, unheld=None)
+    early = read([dict(samples[0], state="running", telemetry=outward)])
+    assert early.frames[0]["measured_deg"] == {"J2": 90-8*deg}
+    assert early.frames[0]["pulses"] == {"J1": 0, "J2": 5}
+    wrong = read([dict(samples[0], device_id="xh09_feedback"),
+                  dict(samples[0], telemetry=dict(samples[0]["telemetry"], firmware="D2F3"))])
+    assert not any(f["measured_deg"] or f["commanded_deg"] for f in wrong.frames)
+    with Session.load(ROOT/"examples/V2_J1_J2") as session:
+        projection = Projection(session.engine)
+        pose = projection.pose(dict(trace.frames[0], simulation_si={"J1": .5}), "measured")
+        assert pose["J1"] == 0 and isclose(pose["J2"], radians(90-deg))
+        assert not projection.pose(trace.frames[-1], "measured")
+        assert projection.pose(shoulder, "measured")["J2"] == radians(90)
+        service = SimpleNamespace(status=lambda: dict(samples[0], host_s=perf_counter()),
+                                  capabilities=lambda: {"joints": ["J1", "J2"]})
+        with patch.object(session, "board_encoders", return_value={"connection_id": "other"}):
+            live = Observer(service, session).snapshot()
+        assert live["measured_deg"] == {"J2": 90-deg} and not live["board_id"]
+    report = tmp / "elbow.csv"
+    save_trace(report, trace)
+    with report.open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == 12
+    for i, sample in enumerate(samples):
+        j1, j2 = rows[i], rows[6+i]
+        source = sample["telemetry"]
+        assert j1["sensor_port"] == "J5" and float(j1["sensor_raw_deg"]) == source["j1"]
+        assert j2["sensor_port"] == "J6" and float(j2["sensor_raw_deg"]) == source["j2"]
+        assert float(j2["measured_deg"]) == 90-deg and not j1["measured_deg"]
+        assert float(j1["j1_raw_drift_deg"]) == -2*deg and not j2["j2_raw_drift_deg"]
+        assert float(j2["j2_peak_deg"]) == source["peak"] and not j1["j1_peak_deg"]
+        assert float(j2["j2_held_return_deg"]) == deg and not j1["j1_held_return_deg"]
+        assert float(j2["j2_pull_in_deg"]) == -3*deg and not j1["j1_pull_in_deg"]
+        assert j2["j2_sensor_sign"] == "-1" and not j1["j2_sensor_sign"]
+    assert isclose(float(rows[8]["j2_out_deviation_deg"]), -deg)
+    assert float(rows[3]["j1_pull_in_deg"]) == 2*deg and not rows[9]["j2_pull_in_deg"]
+    assert not rows[3]["j1_raw_drift_deg"] and not rows[9]["j2_raw_drift_deg"]
+    assert float(rows[10]["j2_released_return_deg"]) == 2*deg and not rows[4]["j1_released_return_deg"]
+    assert not rows[5]["sensor_raw_deg"] and not rows[11]["j2_peak_deg"]
+    mixed = tmp / "mixed.csv"
+    opposite = dict(samples[0], telemetry=dict(samples[0]["telemetry"], sign=1, j2=7201*deg))
+    save_trace(mixed, read([shoulder, opposite]))
+    with mixed.open(encoding="utf-8-sig", newline="") as stream:
+        old1, new1, old2, new2 = csv.DictReader(stream)
+    assert float(old1["j1_peak_deg"]) == 90 and not new1["j1_peak_deg"]
+    assert not old2["j2_peak_deg"] and new2["j2_peak_deg"]
+    assert not old2["j2_sensor_sign"] and new2["j2_sensor_sign"] == "1"
 
 
 def check(tmp):
@@ -75,6 +153,8 @@ def check(tmp):
     assert float(j2["j2_raw_drift_deg"]) == 0 and not j1["j2_raw_drift_deg"]
     assert float(j2["sensor_raw_deg"]) == trace.frames[-1]["sensor_deg"]["J2"]
     assert not stale1["sensor_raw_deg"] and not stale2["j2_raw_drift_deg"]
+    assert "j2_peak_deg" not in j1
+    check_elbow(tmp, read, trace.frames[-1])
     for change in (dict(age_ms=35), dict(j1=360), dict(steps=65), dict(seq=100),
                    dict(ticket="ac000003"), dict(phase="FAULT"), dict(trim_out=1)):
         bad = dict(first[2], status=dict(first[2]["status"], **change))

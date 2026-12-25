@@ -12,6 +12,7 @@ from . import d2f_model
 
 SOURCES = ("target", "simulation", "commanded", "measured")
 ACTIVE = (DeviceState.CONNECTED, DeviceState.HOLDING, DeviceState.RUNNING)
+D2F_DEVICES = (d2f_model.ID, d2f_model.ELBOW_ID)
 MAX_SAMPLES = 20000
 MAX_GAP = .25  # seconds, break a trace instead of estimating across a long gap
 
@@ -80,16 +81,19 @@ def normalize(row):
     # A second, explicitly shared sensor may still be fresh when the motion board is offline.
     board = bool(frame["board_id"])
     frame.pop("sensor_deg", None)
-    if frame["device_id"] == d2f_model.ID and not board:
+    if frame["device_id"] in D2F_DEVICES and not board:
         # Recompute on import as well. An old snapshot or a JSONL-provided
         # measured_deg must never turn into a live joint observation.
         received = frame.get("received_host_s")
         fresh = received is None or 0 <= frame["host_s"] - received <= MAX_AGE
+        elbow = frame["device_id"] == d2f_model.ELBOW_ID
+        action = d2f_model.ELBOW_ACTION if elbow else d2f_model.ACTION
         verified = (frame["state"] in ACTIVE and bool(frame["connection_id"]) and fresh
-                    and frame.get("is_mock") is False)
-        frame.update(d2f_model.observation(frame["action"], frame.get("params"), telemetry if verified else {}))
+                    and frame.get("is_mock") is False and (not elbow or telemetry.get("firmware") == "D2F4"))
+        frame.update(d2f_model.observation(action if frame["action"] == action else "",
+                                           frame.get("params"), telemetry if verified else {}))
         frame["commanded_mm"] = frame["measured_mm"] = {}
-        frame["measured_axes"] = ["J1"]
+        frame["measured_axes"] = ["J2" if elbow else "J1"]
     elif board:
         frame["measured_mm"] = {}
         if (frame.get("board_status") not in ("fresh", "partial") or
@@ -153,7 +157,7 @@ class Observer:
             frame[source+"_mm"] = {n: q * 1000 for n, q in values.items()
                                    if state["joints"][n]["kind"] == "slide"}
         if board.get("connection_id") and not (
-                (status["is_mock"] or status["device_id"] == d2f_model.ID) and status["state"] in ACTIVE):
+                (status["is_mock"] or status["device_id"] in D2F_DEVICES) and status["state"] in ACTIVE):
             info = board.get("calibration_info") or {}
             valid = board["calibration"] == "selected" and info.get("model_sha256") == self.signature
             measured = {n: degrees(item["joint_rad"]) for n, item in board["axes"].items()
@@ -198,14 +202,15 @@ class Projection:
             return {}
         # A recorded simulation pose supplies the wrist / gripper context if available.
         context = {n: v for n, v in frame["simulation_si"].items() if n in self.reference}
-        if (source == "measured" and frame["device_id"] == d2f_model.ID and not frame["board_id"]
-                and frame["commanded_deg"].get("J2") == 90.):
-            # The J2 direction has not been calibrated. Show the fixed fixture
-            # angle in the overlay only, never in measured data or the CSV.
-            if ("J2" not in joints or joints["J2"].kind != "hinge" or "J2" in self.engine._coupling
-                    or not joints["J2"].minimum <= radians(90) <= joints["J2"].maximum):
+        if source == "measured" and frame["device_id"] in D2F_DEVICES and not frame["board_id"]:
+            # The inactive axis belongs to the confirmed fixture pose. It is
+            # used only for projection, never reported as a measured angle.
+            fixed, angle = ("J1", 0.) if frame["device_id"] == d2f_model.ELBOW_ID else ("J2", 90.)
+            if (frame["commanded_deg"].get(fixed) != angle or fixed not in joints
+                    or joints[fixed].kind != "hinge" or fixed in self.engine._coupling
+                    or not joints[fixed].minimum <= radians(angle) <= joints[fixed].maximum):
                 return {}
-            context["J2"] = radians(90)
+            context[fixed] = radians(angle)
         return {**self.reference, **context, **values}
 
     def xy(self, frame, source):

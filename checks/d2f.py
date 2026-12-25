@@ -56,7 +56,7 @@ class Wire:
 
 
 @contextmanager
-def bench(reply, direct=False):
+def bench(reply, direct=False, *, elbow=False):
     wire = Wire(reply)
 
     class Cancel(Event):
@@ -67,7 +67,7 @@ def bench(reply, direct=False):
     with (patch.object(d2f, "ports", return_value=["virtual"]),
           patch.object(d2f.serial, "Serial", return_value=wire) as opened,
           patch.object(service, "Event", Cancel), patch.object(d2f, "time", wire)):
-        driver = d2f.D2FDriver("virtual")
+        driver = d2f.D2FDriver("virtual", elbow=elbow)
         # Disable unsolicited idle reads between explicit worker requests.
         driver.idle_poll_s = 60
         robot = driver if direct else service.HardwareService(driver)

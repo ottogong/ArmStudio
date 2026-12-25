@@ -302,7 +302,16 @@ class DevicePanel(W.QDialog):
                 if data["phase"] == "HELD" and data["unheld"] is not None:
                     rows.append(self.text("d2f_energized").format(f'{data["unheld"]:+.3f}°'))
                 elif status["measured_deg"]:
-                    rows.append(self.text("d2f_offsets").format(f'{data["delta"]:+.3f}°', f'{data["drift"]:+.3f}°'))
+                    elbow = caps.get("feedback_axis") == "J2"
+                    travel = data["delta"]
+                    if elbow:
+                        sign = data["sign"]
+                        if not sign:
+                            travel = abs(travel)
+                        direction = {1: "d2f_up", -1: "d2f_down", 0: "d2f_pending"}[sign]
+                        rows.append(self.text("d2f_direction").format(self.text(direction)))
+                    offsets = "d2f_elbow_offsets" if elbow else "d2f_offsets"
+                    rows.append(self.text(offsets).format(f'{travel:+.3f}°', f'{data["drift"]:+.3f}°'))
                 if data["phase"] == "DONE" and data["released"] is not None:
                     rows.append(self.text("d2f_after").format(f'{data["released"]:+.3f}°'))
         self.readout.setVisible(bool(rows))
@@ -328,7 +337,8 @@ class DevicePanel(W.QDialog):
         self.outcomes.setRowCount(len(options))
         for i, angle in enumerate(options):
             metrics = latest.get(int(angle), {})
-            values = [angle] + ["—" if metrics.get(k) is None else f"{metrics[k]:+.3f}"
+            leg = "5.14" if options[angle]["mode"] == "E5" else angle
+            values = [leg] + ["—" if metrics.get(k) is None else f"{metrics[k]:+.3f}"
                                 for k in ("peak", "deviation", "final")]
             for j, value in enumerate(values):
                 cell = W.QTableWidgetItem(value)
@@ -364,7 +374,8 @@ class DevicePanel(W.QDialog):
         if d.get("total"):
             info.append(f'{d.get("index",0)} / {d["total"]}')
         if caps.get("diagnostic") == "mt6701_pair" and d and state == "running":
-            info.append(self.text("d2f_progress").format(d["steps"]))
+            progress = "d2f_elbow_progress" if caps.get("feedback_axis") == "J2" else "d2f_progress"
+            info.append(self.text(progress).format(d["steps"]))
         if (caps.get("diagnostic") == "mt6701_pair" and state == "running" and not d
                 and status["action"] == "hold"):
             info.append(self.text("d2f_wait"))
@@ -411,10 +422,14 @@ class DevicePanel(W.QDialog):
                 angle = str(read_field(self.fields["angle"]))
                 plan = mode["options"][angle]
                 budget = mode["minimum_hold_ms"][angle]
-                self.buttons["start"].setText(self.text("d2f_run").format(angle))
+                leg = "5.14" if plan["mode"] == "E5" else angle
+                self.buttons["start"].setText(self.text("d2f_run").format(leg))
                 info = self.text("d2f_plan").format(self.text(plan["profile"]), plan["interval_ms"],
                                                     plan["pulses"], plan["degrees"])
                 valid = state == "holding" and d.get("ready") and d["remaining_ms"] >= budget
+                if valid and caps.get("feedback_axis") == "J2" and plan["mode"] != "E5":
+                    valid = any(t.get("mode") == "E5" and t.get("sign") in (-1, 1)
+                                for _, _, t in self.service.outcomes())
                 if state == "holding" and d["remaining_ms"] < budget:
                     info += "\n"+self.text("d2f_short").format(budget//1000)
                 elif active and not d.get("ready"):

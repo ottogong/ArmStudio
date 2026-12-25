@@ -1,10 +1,10 @@
-"""XH09 J1 feedback experiment. Synchronous calls for HardwareService's sole worker."""
+"""XH09 J1/J2 feedback experiments. Synchronous calls for HardwareService's sole worker."""
 import re
 import time
 
 import serial
 
-from .d2f_model import BUDGET_MS, MODES, capabilities, observation, presets, validate
+from . import d2f_model as model
 from .d2f_protocol import check_motion, decode
 from .xh09 import BAUD, ports
 
@@ -17,13 +17,15 @@ def _cancelled(cancel):
 class D2FDriver:
     idle_poll_s = .1
     hold_poll_s = .04
-    capabilities = staticmethod(capabilities)
-    presets = staticmethod(presets)
-    validate = staticmethod(validate)
-    observation = staticmethod(observation)
+    observation = staticmethod(model.observation)
 
-    def __init__(self, port, log=lambda direction, text: None):
+    def __init__(self, port, log=lambda direction, text: None, *, elbow=False):
         self.port, self.log = port, log
+        self._elbow, self._elbow_sign = elbow, 0
+        self._modes = model.ELBOW_MODES if elbow else model.MODES
+        self.capabilities = model.elbow_capabilities if elbow else model.capabilities
+        self.presets = model.elbow_presets if elbow else model.presets
+        self.validate = model.elbow_validate if elbow else model.validate
         self._link = self._last = None
         self._owned = False
         self._tickets = set()
@@ -34,6 +36,7 @@ class D2FDriver:
         if self.port not in ports():
             raise RuntimeError("未找到所选 XH09 的 CH340 串口。")
         self._tickets.clear()
+        self._elbow_sign = 0
         self._last = None
         link = self._link = serial.Serial(port=None, baudrate=BAUD, timeout=.13, write_timeout=.08)
         try:
@@ -54,6 +57,7 @@ class D2FDriver:
             if self._owned:
                 self.release()
         finally:
+            self._elbow_sign = 0
             link, self._link = self._link, None
             if link is not None:
                 link.close()
@@ -79,7 +83,8 @@ class D2FDriver:
         self._owned = False
         try:
             s = decode(self._request("STOP"))
-            if s["phase"] != "FAULT" or s["enabled"] or not s["pins_ok"]:
+            if (s["firmware"] != self._last["firmware"]
+                    or s["phase"] != "FAULT" or s["enabled"] or not s["pins_ok"]):
                 raise RuntimeError("中止回执异常。")
         except Exception as exc:
             raise RuntimeError(f"{error} 未确认释放，请立即切断 12 V。") from exc
@@ -88,12 +93,18 @@ class D2FDriver:
     def _sample(self, command, ticket=None, *, observing_release=False):
         prev = self._last
         s = decode(self._request(command))
+        if self._elbow and s["firmware"] != "D2F4":
+            raise RuntimeError("J2 往返仅支持 D2F4 固件，当前为 " + s["firmware"] + "。")
         if prev and s["firmware"] != prev["firmware"]:
             raise RuntimeError("串口固件在连接期间改变。")
         if s["phase"] == "FAULT":
             if s["pins_ok"] and not s["enabled"]:
                 self._owned = False
-            raise RuntimeError(f"板端故障 {s['reason']}，请断开 12 V 并核对机构与传感器。")
+            detail = ""
+            if s["mode"] in self._modes.values():
+                axis = "J2" if self._elbow else "J1"
+                detail = f"{axis} 净脉冲 {s['steps']}，不能据此认定已回位。"
+            raise RuntimeError(f"板端故障 {s['reason']}，请断开 12 V 并核对机构与传感器。{detail}")
         if not s["pins_ok"]:
             raise RuntimeError("板端引脚状态异常，请断开 12 V。")
         if not self._owned and (s["enabled"] or s["phase"] not in ("IDLE", "DONE")):
@@ -126,7 +137,8 @@ class D2FDriver:
         command = "RELEASE " if release else "K "
         s = self._sample(command + prev["ticket"])
         if s["group"]:
-            if release or s["phase"] != prev["phase"] or s["mode"] != prev["mode"] or s["steps"]:
+            if (release or s["phase"] != prev["phase"] or s["mode"] != prev["mode"]
+                    or s["steps"] or s["sign"] != prev["sign"]):
                 raise RuntimeError("保持期间出现意外动作或未能释放。")
             return s
         # The 120 s deadline may release the drives before an explicit
@@ -137,12 +149,12 @@ class D2FDriver:
         until = time.monotonic() + 2
         mode = "NONE" if prev["mode"] == "LOCK" else prev["mode"]
         while True:
-            if s["enabled"] or s["mode"] != mode or s["steps"]:
+            if s["enabled"] or s["mode"] != mode or s["steps"] or s["sign"] != prev["sign"]:
                 raise RuntimeError("未确认双轴释放。")
             if mode == "NONE":
                 return s
             if s["ready"]:
-                if s["released"] is None or s["peak"] is None or s["final"] is None or s["sign"] != 1:
+                if s["released"] is None or s["peak"] is None or s["final"] is None or not s["sign"]:
                     raise RuntimeError("缺少释放后回位读数或去回测量。")
                 return s
             if time.monotonic() >= until:
@@ -173,11 +185,13 @@ class D2FDriver:
         # group can end it normally, without latching a firmware fault.
         return self.release()
 
-    @staticmethod
-    def check_snapshot(action, params, data):
+    def check_snapshot(self, action, params, data):
         if not data.get("holding") or data.get("phase") not in ("HELD", "DONE") or not data.get("ready"):
             raise ValueError("请先双轴保持并等待吸合稳定。")
-        budget = BUDGET_MS[MODES[params["angle"]]]
+        mode = self._modes[params["angle"]]
+        if self._elbow and mode != "E5" and not self._elbow_sign:
+            raise ValueError("请在本次连接先完成一次 J2 5° 往返，确定传感器方向。")
+        budget = model.BUDGET_MS[mode]
         if data["remaining_ms"] < budget:
             raise ValueError(f"本档至少需剩余 {budget / 1000:g} 秒，请先结束保持。")
 
@@ -191,7 +205,7 @@ class D2FDriver:
         _cancelled(cancel)
         self.validate(action, params, self._owned)
         self.check_snapshot(action, params, self.status())
-        return self._run(MODES[params["angle"]], cancel, progress)
+        return self._run(self._modes[params["angle"]], cancel, progress)
 
     def _run(self, mode, cancel, progress):
         self._gap()
@@ -203,13 +217,13 @@ class D2FDriver:
             now = time.monotonic()
             if not ready or ready[1] in self._tickets or now - prepared >= .4 or now - self._seen >= .2:
                 raise RuntimeError("准备令牌无效、重复或过期，未发送 GO。")
-            if mode != "LOCK" and self._last["remaining_ms"] - (now - self._seen) * 1000 < BUDGET_MS[mode]:
+            if mode != "LOCK" and self._last["remaining_ms"] - (now - self._seen) * 1000 < model.BUDGET_MS[mode]:
                 raise RuntimeError("保持剩余时间不足，未发送 GO。")
             ticket = ready[1]
             self._tickets.add(ticket)
             _cancelled(cancel)
             self._owned = True  # GO might succeed even if its reply is lost.
-            limit = now + BUDGET_MS.get(mode, 12000) / 1000
+            limit = now + model.BUDGET_MS.get(mode, 12000) / 1000
             previous = None
             while True:
                 s = self._sample(("GO " if previous is None else "K ") + ticket, ticket)
@@ -219,13 +233,16 @@ class D2FDriver:
                 if s["mode"] != mode or not s["holding"]:
                     raise RuntimeError("动作回执或整组保持状态不匹配。")
                 if mode == "LOCK":
-                    if s["phase"] not in ("SETTLE", "HELD") or previous is None and s["phase"] != "SETTLE":
+                    if (s["phase"] not in ("SETTLE", "HELD") or s["sign"]
+                            or previous is None and s["phase"] != "SETTLE"):
                         raise RuntimeError("双轴吸合阶段异常。")
                     if s["phase"] == "HELD" and s["ready"]:
                         return s
                 else:
-                    check_motion(s, previous)
+                    check_motion(s, previous, self._elbow_sign)
                     if s["phase"] == "DONE" and s["ready"]:
+                        if mode == "E5":
+                            self._elbow_sign = s["sign"]
                         return s
                     progress(s.copy())
                 previous = s

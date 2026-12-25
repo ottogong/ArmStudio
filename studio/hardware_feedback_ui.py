@@ -7,6 +7,7 @@ from time import monotonic
 
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
+from .hardware.d2f_model import ELBOW_ID
 from .hardware.feedback import MAX_SAMPLES, SOURCES, Observer, Projection, Trace, positions, units
 from .hardware.feedback_io import load_trace, save_trace
 from .hardware_text import tr
@@ -467,7 +468,7 @@ class HardwareFeedbackDialog(W.QDialog):
         if frame["measurement_source"] == "mock":
             reasons.append(self.label("mock"))
         elif frame.get("sensor_deg"):
-            reasons.append(self.label("sensor_note"))
+            reasons.append(self.label("sensor_elbow_note" if frame["device_id"] == ELBOW_ID else "sensor_note"))
         elif frame["measurement_source"]:
             reasons.append(self.label("encoder", source=frame["measurement_source"]))
         if not positions(frame, "measured"):

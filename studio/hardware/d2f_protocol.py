@@ -1,8 +1,10 @@
-"""XH09 D2F2/D2F3 wire format. Angles are converted once, at the UART boundary."""
+"""XH09 D2F2–D2F4 wire format. Angles are converted once, at the UART boundary."""
 import re
 
 DEG = 360 / 16384
-GOALS = {"PROBE": 64, "RAMP": 155, "QUINT": 155, "S15": 467, "S45": 1400, "S90": 2800}
+ELBOW_GOALS = {"E5": 160, "E15": 467, "E45": 1400}
+GOALS = {"PROBE": 64, "RAMP": 155, "QUINT": 155, "S15": 467, "S45": 1400, "S90": 2800,
+         **ELBOW_GOALS}
 _STAGES = ("SETTLE", "OUT", "WAIT_OUT", "BACK", "WAIT_BACK", "DONE")
 _OPTIONAL = {"peak", "final", "released", "unheld"}
 _ANGLES = {"j1", "j2", "delta", "drift", "target"} | _OPTIONAL
@@ -20,11 +22,13 @@ _BOUNDS = {
 
 def decode(line):
     parts = line.split(" ")
-    if len(parts) < 2 or parts[0] != "XH09" or parts[1] not in ("D2F2", "D2F3"):
-        raise ValueError("请选择装有 XH09 D2F2 或 D2F3 测量固件的串口。")
+    if len(parts) < 2 or parts[0] != "XH09" or parts[1] not in ("D2F2", "D2F3", "D2F4"):
+        raise ValueError("请选择装有 XH09 D2F2、D2F3 或 D2F4 测量固件的串口。")
     if len(parts) != 6 + len(_BOUNDS) - (parts[1] == "D2F2"):
         raise ValueError("双路角度回执字段数量与固件不符。")
     _, firmware, phase, reason, mode, ticket, *values = parts
+    if mode in ELBOW_GOALS and firmware != "D2F4":
+        raise ValueError("J2 往返仅支持 D2F4 固件。")
     if (phase not in (*_STAGES, "HELD", "IDLE", "FAULT")
             or not re.fullmatch("[A-Z][A-Z0-9_]{0,31}", reason)
             or mode not in ("LOCK", "NONE", *GOALS)
@@ -62,8 +66,8 @@ def decode(line):
     return s
 
 
-def check_motion(s, previous):
-    """Validate the three group-only, J5-increasing presets against Observer.h."""
+def check_motion(s, previous, elbow_sign=0):
+    """Check J5-increasing shoulder moves and the signed elbow reference from E5."""
     mode, phase, n = s["mode"], s["phase"], s["steps"]
     if phase not in _STAGES or previous is None and phase != "SETTLE":
         raise RuntimeError("启动或运动阶段异常。")
@@ -77,12 +81,22 @@ def check_motion(s, previous):
         if (advance not in (0, 1)
                 or (n - previous["steps"]) * (-1 if returning else 1) < 0):
             raise RuntimeError("往返阶段或脉冲进度异常。")
+    sign = s["sign"]
+    if mode in ELBOW_GOALS:
+        # E5 may learn polarity during the outward leg or at the turnaround.
+        # Never accept a reversal or let a later E5 overwrite a learned sign.
+        prior_sign = previous["sign"] if previous else 0
+        if (mode != "E5" and not elbow_sign
+                or not sign and (returning or mode != "E5" or prior_sign)
+                or sign and (elbow_sign not in (0, sign) or prior_sign not in (0, sign))):
+            raise RuntimeError("J2 传感器方向缺失或与首次 5° 往返不符。")
+    elif sign != int(returning):
+        raise RuntimeError("J1 传感器方向异常。")
     if (phase in ("SETTLE", "WAIT_BACK", "DONE") and n
             or phase == "WAIT_OUT" and n != goal
             or s["target"] != (0 if returning else counts * DEG)
-            or s["sign"] != int(returning)
             or (s["final"] is not None) != (phase == "DONE")):
-        raise RuntimeError("J1 指令角、方向或回位计数异常。")
+        raise RuntimeError("指令角或回位计数异常。")
     if returning:
         if (s["peak"] is None or abs(s["peak"] - counts * DEG) > 42 * DEG
                 or s["unheld"] is None

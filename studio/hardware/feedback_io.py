@@ -11,7 +11,7 @@ from tempfile import NamedTemporaryFile
 from .. import encoder_history
 from ..board_feedback import AXES, unique_fields
 from . import d2f_model
-from .d2f_protocol import GOALS
+from .d2f_protocol import ELBOW_GOALS, GOALS
 from .feedback import SOURCES, Trace, units
 
 
@@ -88,7 +88,7 @@ class _FeedbackRuns:
             return
         if mode == "LOCK":
             return
-        if (key != self.run or mode not in GOALS or
+        if (key != self.run or mode not in GOALS or mode in ELBOW_GOALS or
                 firmware == "D2F1" and mode not in ("PROBE", "RAMP", "QUINT")):
             raise ValueError("反馈记录缺少对应的本次启动事件")
         data = dict(row["status"], firmware=firmware)
@@ -176,18 +176,34 @@ _SENSOR_FIELDS = ("firmware", "mode", "seq", "age_ms", "errors", "retries")
 _SENSOR_COLUMNS = (*(f"sensor_{k}" for k in _SENSOR_FIELDS), "sensor_port", "sensor_raw_deg",
                    "j2_raw_drift_deg", "j1_peak_deg", "j1_out_deviation_deg", "j1_held_return_deg",
                    "j1_released_return_deg", "j1_pull_in_deg")
+_ELBOW_COLUMNS = ("j1_raw_drift_deg", "j2_peak_deg", "j2_out_deviation_deg", "j2_held_return_deg",
+                  "j2_released_return_deg", "j2_pull_in_deg", "j2_sensor_sign")
 
 
-def _sensor_cells(frame, axis):
+def _sensor_cells(frame, axis, elbow):
     # Use normalized data as the validity gate, never fall back to stale raw packets.
     raw = frame.get("sensor_deg", {}).get(axis)
     if raw is None:
-        return [None]*len(_SENSOR_COLUMNS)
+        return [None]*(len(_SENSOR_COLUMNS) + (len(_ELBOW_COLUMNS) if elbow else 0))
     data = frame["telemetry"]
     row = [data.get(k) for k in _SENSOR_FIELDS]
-    row.extend(("J5" if axis == "J1" else "J6", raw, data["drift"] if axis == "J2" else None))
-    result = d2f_model.result_values(data) if axis == "J1" else {}
-    row.extend(result.get(k) for k in ("peak", "deviation", "final", "released", "unheld"))
+    row.extend(("J5" if axis == "J1" else "J6", raw))
+    # Physical channels are fixed, while the board's result and drift fields
+    # refer to the moving and stationary joint respectively.
+    mode = data.get("mode")
+    moving = None
+    if mode in ELBOW_GOALS and frame["device_id"] == d2f_model.ELBOW_ID and data["firmware"] == "D2F4":
+        moving = "J2"
+    elif mode in GOALS and mode not in ELBOW_GOALS and frame["device_id"] == d2f_model.ID:
+        moving = "J1"
+    for joint in (("J1", "J2") if elbow else ("J1",)):
+        row.append(data["drift"] if moving == joint and axis != joint else None)
+        result = d2f_model.result_values(data) if moving == joint and axis == joint else {}
+        if mode == "LOCK" and data["phase"] == "HELD" and joint == axis == "J1":
+            result = {"unheld": data.get("unheld")}
+        row.extend(result.get(k) for k in ("peak", "deviation", "final", "released", "unheld"))
+    if elbow:
+        row.append(data.get("sign") if moving == axis == "J2" else None)
     return row
 
 
@@ -198,11 +214,12 @@ def _csv(stream, trace):
                 "board_id", "board_segment", "model_sha256", "aligned", "sample_time_s")
     columns = [(source, metric) for source in SOURCES for metric in ("angle", "velocity", "acceleration")]
     suffix = dict(angle="", velocity="_s", acceleration="_s2")
-    sensors = any(f["device_id"] == d2f_model.ID for f in trace.frames)
+    elbow = any(f["device_id"] == d2f_model.ELBOW_ID for f in trace.frames)
+    sensors = elbow or any(f["device_id"] == d2f_model.ID for f in trace.frames)
     writer.writerow(["sample", "elapsed_s", *metadata, "phase", "joint", "position_unit",
                      *(f"{s}_{unit}{suffix[m]}" for unit in ("deg", "mm") for s, m in columns),
                      "pulses", "measured_minus_commanded_deg", "measured_minus_commanded_mm",
-                     *(_SENSOR_COLUMNS if sensors else ())])
+                     *(_SENSOR_COLUMNS if sensors else ()), *(_ELBOW_COLUMNS if elbow else ())])
     for axis in trace.joints or [""]:
         curves = [trace.values(s, axis, m, unit) for unit in ("deg", "mm") for s, m in columns]
         for i, frame in enumerate(trace.frames):
@@ -210,7 +227,7 @@ def _csv(stream, trace):
                       axis, units(frame).get(axis), *(curve[i] for curve in curves), frame["pulses"].get(axis),
                       frame["error_deg"].get(axis), frame["error_mm"].get(axis)]
             if sensors:
-                values.extend(_sensor_cells(frame, axis))
+                values.extend(_sensor_cells(frame, axis, elbow))
             writer.writerow(map(_cell, values))
 
 

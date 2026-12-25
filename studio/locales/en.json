@@ -28,6 +28,7 @@
   "feedback.diff": "Measured − commanded (°)",
   "feedback.sensor": "MT6701 raw (°)",
   "feedback.sensor_note": "J1 relative to the settled start. Overlay assumes J2 held at 90°. Select the raw metric for J5/J6.",
+  "feedback.sensor_elbow_note": "J2 shows 90° minus clockwise travel, using magnitude until polarity is known. Overlay assumes J1 held at 0°. Select the raw metric for J5/J6.",
   "feedback.diff_mm": "Measured − commanded (mm)",
   "feedback.xy": "Tip XY (mm)",
   "feedback.empty": "No valid samples. Check sources and layers.",
