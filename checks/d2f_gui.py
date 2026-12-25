@@ -19,10 +19,14 @@ from studio.hardware.d2f_protocol import GOALS
 
 
 class Fake(D2FDriver):
+    def __init__(self, port, firmware):
+        super().__init__(port, elbow=firmware in ("D2F4", "D2F5", "D2F6"))
+        self.version = firmware
+
     def connect(self):
         self._elbow_sign = 0
         self.data = {
-            "firmware": "D2F4" if self._elbow else "D2F3",
+            "firmware": self.version,
             "mode": "NONE", "phase": "IDLE", "reason": "IDLE", "enabled": 0, "ready": 1, "sign": 0,
             "age_ms": 5, "seq": 100, "errors": 0, "retries": 0, "pins_ok": 1, "holding": False, "steps": 0,
             "j1": 45.00, "j2": 180.00, "delta": 0., "drift": 0., "released": None, "remaining_ms": 0,
@@ -62,7 +66,8 @@ class Fake(D2FDriver):
         pass
 
 
-def exercise(tmp, picture, *, elbow=False):
+def exercise(tmp, picture, firmware):
+    elbow = firmware in ("D2F4", "D2F5", "D2F6")
     key, action, joint = (ELBOW_ID, ELBOW_ACTION, "J2") if elbow else (ID, ACTION, "J1")
     angles = (5, 15, 45) if elbow else (15, 45, 90)
     tmp.mkdir()
@@ -97,7 +102,8 @@ def exercise(tmp, picture, *, elbow=False):
     motion.refresh()
     assert "0.022" in motion.readout.text()
     if elbow:
-        for i in (1, 2):
+        assert motion.fields["angle"].count() == 4
+        for i in (1, 2, 3):
             motion.fields["angle"].setCurrentIndex(i)
             motion.refresh()
             assert not motion.buttons["start"].isEnabled()
@@ -112,6 +118,17 @@ def exercise(tmp, picture, *, elbow=False):
         motion.refresh()
         label = "5.14°" if angle == 5 else f"{angle}°"
         assert label in motion.buttons["start"].text() and motion.buttons["start"].isEnabled()
+        if elbow and angle == 45:
+            period, budget = ("1.25 ms", 13) if firmware == "D2F4" else ("2.5 ms", 20)
+            assert period in motion.limits.text() and "1400" in motion.limits.text()
+            short = hw.status()
+            short["telemetry"]["remaining_ms"] = 1000*budget-1
+            with patch.object(hw, "status", return_value=short):
+                motion.refresh()
+                assert not motion.buttons["start"].isEnabled()
+                assert motion.text("d2f_short").format(budget) in motion.limits.text()
+            motion.refresh()
+            assert motion.buttons["start"].isEnabled()
         with patch("studio.hardware_ui._ask", return_value=True):
             motion.buttons["start"].click()
         spin(lambda count=i+1: len(hw.outcomes()) == count)
@@ -119,6 +136,18 @@ def exercise(tmp, picture, *, elbow=False):
         last, params, data = hw.outcomes()[-1]
         assert last == action and params["angle"] == angle and data["sign"] == (-1 if elbow else 1)
         assert motion.outcomes.item(i, 1).text() == f'{data["peak"]:+.3f}'
+        if elbow and angle == 5:
+            motion.fields["angle"].setCurrentIndex(3)
+            motion.refresh()
+            assert motion.buttons["start"].isEnabled() == (firmware == "D2F6")
+            if firmware == "D2F6":
+                assert "90°" in motion.buttons["start"].text() and "2.5 ms" in motion.limits.text()
+                short = hw.status()
+                short["telemetry"]["remaining_ms"] = 35999
+                with patch.object(hw, "status", return_value=short):
+                    motion.refresh()
+                    assert not motion.buttons["start"].isEnabled()
+                    assert motion.text("d2f_short").format(36) in motion.limits.text()
     chart.history.click()
     chart.axis.setCurrentText(joint)
     chart.slider.setValue(chart.slider.maximum())
@@ -140,7 +169,8 @@ def exercise(tmp, picture, *, elbow=False):
     motion.refresh()
     assert "0.022" in motion.readout.text() and not motion.buttons["start"].isEnabled()
     assert window.close()
-    print("PASS", joint, "layout, read-only connection, cancelled prompt, all presets, history, J6 and release")
+    print("PASS", firmware, joint, "layout, read-only connection, cancelled prompt, presets", angles,
+          "and 90-degree availability, history, J6 and release")
 
 
 if __name__ == "__main__":
@@ -148,10 +178,12 @@ if __name__ == "__main__":
     app = W.QApplication([])
     app.setFont(G.QFont(_film_font(app), 9))
     with TemporaryDirectory() as folder, patch.object(serial, "Serial", side_effect=AssertionError) as opened:
-        for i, (key, action) in enumerate(((ID, ACTION), (ELBOW_ID, ELBOW_ACTION)), 1):
+        cases = ((ID, ACTION, "D2F3"), (ELBOW_ID, ELBOW_ACTION, "D2F6"),
+                 (ELBOW_ID, ELBOW_ACTION, "D2F4"), (ELBOW_ID, ELBOW_ACTION, "D2F5"))
+        for i, (key, action, firmware) in enumerate(cases, 1):
             spec = DRIVERS[key]
             assert action in spec.create("OFFLINE").presets() and spec.discover
-            fake = Registration(spec.label, lambda port, j2=i==2: Fake(port, elbow=j2), lambda: ["OFFLINE"])
+            fake = Registration(spec.label, lambda port, v=firmware: Fake(port, v), lambda: ["OFFLINE"])
             with patch.dict(DRIVERS, {key: fake}):
-                exercise(Path(folder)/key, Path(sys.argv[i]) if len(sys.argv) > i else None, elbow=i==2)
+                exercise(Path(folder)/firmware, Path(sys.argv[i]) if len(sys.argv) > i else None, firmware)
         opened.assert_not_called()

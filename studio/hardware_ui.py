@@ -7,7 +7,7 @@ from .hardware.descriptions import allowed, confirmations
 from .hardware_fields import make_field, read_field
 from .hardware.contracts import DeviceError
 from .hardware_text import tr, THEMES
-from .hardware.d2f_model import result_values
+from .hardware.d2f_model import ELBOW_ACTION, ELBOW_ID, elbow_capabilities, result_values
 
 
 def _ask(parent, title, detail):
@@ -32,7 +32,9 @@ def confirm_motion(parent, service, operation, params, language="zh"):
     if not rules:
         return False
     for rule in rules:
-        detail = "\n".join([tr(operation, language), *fields, "", tr(rule["prompt"], language),
+        span = operation == ELBOW_ACTION and params.get("angle") == 90
+        prompt = "d2f_span_prompt" if span else rule["prompt"]
+        detail = "\n".join([tr(operation, language), *fields, "", tr(prompt, language),
                             tr("safety", language)])
         if not _ask(parent, title, detail):
             return False
@@ -351,6 +353,8 @@ class DevicePanel(W.QDialog):
         status = self.service.status()
         caps = self.service.capabilities()
         state, d = status["state"], status["telemetry"]
+        if caps["id"] == ELBOW_ID:
+            caps = elbow_capabilities(d.get("firmware"))
         active = state in ("connected", "holding")
         manual = status["enabled"] and not status["script_owned"]
         self.banner.setText(summary(status, self.language.currentData()))
@@ -427,6 +431,12 @@ class DevicePanel(W.QDialog):
                 info = self.text("d2f_plan").format(self.text(plan["profile"]), plan["interval_ms"],
                                                     plan["pulses"], plan["degrees"])
                 valid = state == "holding" and d.get("ready") and d["remaining_ms"] >= budget
+                if plan["mode"] == "E90":
+                    self.buttons["start"].setText(self.text("d2f_span_run"))
+                    info = self.text("d2f_span_plan")
+                    if not plan["supported"]:
+                        valid = False
+                        info += "\n"+self.text("d2f_span_unavailable")
                 if valid and caps.get("feedback_axis") == "J2" and plan["mode"] != "E5":
                     valid = any(t.get("mode") == "E5" and t.get("sign") in (-1, 1)
                                 for _, _, t in self.service.outcomes())

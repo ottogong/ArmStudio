@@ -192,7 +192,8 @@ def _sensor_cells(frame, axis, elbow):
     # refer to the moving and stationary joint respectively.
     mode = data.get("mode")
     moving = None
-    if mode in ELBOW_GOALS and frame["device_id"] == d2f_model.ELBOW_ID and data["firmware"] == "D2F4":
+    if (mode in ELBOW_GOALS and frame["device_id"] == d2f_model.ELBOW_ID
+            and data["firmware"] in d2f_model.ELBOW_FIRMWARES):
         moving = "J2"
     elif mode in GOALS and mode not in ELBOW_GOALS and frame["device_id"] == d2f_model.ID:
         moving = "J1"

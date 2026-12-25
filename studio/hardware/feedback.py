@@ -89,7 +89,8 @@ def normalize(row):
         elbow = frame["device_id"] == d2f_model.ELBOW_ID
         action = d2f_model.ELBOW_ACTION if elbow else d2f_model.ACTION
         verified = (frame["state"] in ACTIVE and bool(frame["connection_id"]) and fresh
-                    and frame.get("is_mock") is False and (not elbow or telemetry.get("firmware") == "D2F4"))
+                    and frame.get("is_mock") is False
+                    and (not elbow or telemetry.get("firmware") in d2f_model.ELBOW_FIRMWARES))
         frame.update(d2f_model.observation(action if frame["action"] == action else "",
                                            frame.get("params"), telemetry if verified else {}))
         frame["commanded_mm"] = frame["measured_mm"] = {}

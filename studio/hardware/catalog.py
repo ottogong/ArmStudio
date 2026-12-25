@@ -19,6 +19,6 @@ DRIVERS = {
     "mock": Registration("MockRobot", lambda _: MockRobotDriver()),
     ID: Registration("VirtualCartesianRobot", lambda _: VirtualCartesianRobot()),
     "xh09": Registration("XH09", XH09Driver, ports),
-    FEEDBACK_ID: Registration("XH09 · J1 · MT6701 (D2F2 / D2F3 / D2F4)", D2FDriver, ports),
-    ELBOW_ID: Registration("XH09 · J2 · MT6701 (D2F4)", lambda port: D2FDriver(port, elbow=True), ports),
+    FEEDBACK_ID: Registration("XH09 · J1 · MT6701 (D2F2–D2F6)", D2FDriver, ports),
+    ELBOW_ID: Registration("XH09 · J2 · MT6701 (D2F4–D2F6)", lambda port: D2FDriver(port, elbow=True), ports),
 }

@@ -93,8 +93,8 @@ class D2FDriver:
     def _sample(self, command, ticket=None, *, observing_release=False):
         prev = self._last
         s = decode(self._request(command))
-        if self._elbow and s["firmware"] != "D2F4":
-            raise RuntimeError("J2 往返仅支持 D2F4 固件，当前为 " + s["firmware"] + "。")
+        if self._elbow and s["firmware"] not in model.ELBOW_FIRMWARES:
+            raise RuntimeError("J2 往返仅支持 D2F4 至 D2F6 固件，当前为 " + s["firmware"] + "。")
         if prev and s["firmware"] != prev["firmware"]:
             raise RuntimeError("串口固件在连接期间改变。")
         if s["phase"] == "FAULT":
@@ -189,9 +189,11 @@ class D2FDriver:
         if not data.get("holding") or data.get("phase") not in ("HELD", "DONE") or not data.get("ready"):
             raise ValueError("请先双轴保持并等待吸合稳定。")
         mode = self._modes[params["angle"]]
+        if mode == "E90" and data.get("firmware") != "D2F6":
+            raise ValueError("J2 90° 跨度往返需要 D2F6 固件，未发出指令。")
         if self._elbow and mode != "E5" and not self._elbow_sign:
             raise ValueError("请在本次连接先完成一次 J2 5° 往返，确定传感器方向。")
-        budget = model.BUDGET_MS[mode]
+        budget = model.budget_ms(mode, data["firmware"])
         if data["remaining_ms"] < budget:
             raise ValueError(f"本档至少需剩余 {budget / 1000:g} 秒，请先结束保持。")
 
@@ -217,13 +219,14 @@ class D2FDriver:
             now = time.monotonic()
             if not ready or ready[1] in self._tickets or now - prepared >= .4 or now - self._seen >= .2:
                 raise RuntimeError("准备令牌无效、重复或过期，未发送 GO。")
-            if mode != "LOCK" and self._last["remaining_ms"] - (now - self._seen) * 1000 < model.BUDGET_MS[mode]:
+            budget = model.budget_ms(mode, self._last["firmware"])
+            if mode != "LOCK" and self._last["remaining_ms"] - (now - self._seen) * 1000 < budget:
                 raise RuntimeError("保持剩余时间不足，未发送 GO。")
             ticket = ready[1]
             self._tickets.add(ticket)
             _cancelled(cancel)
             self._owned = True  # GO might succeed even if its reply is lost.
-            limit = now + model.BUDGET_MS.get(mode, 12000) / 1000
+            limit = now + budget / 1000
             previous = None
             while True:
                 s = self._sample(("GO " if previous is None else "K ") + ticket, ticket)
